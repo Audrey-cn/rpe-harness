@@ -25,30 +25,42 @@ def test_dispatch_uses_only_pinned_read_only_steps():
     events = workflow.get("on", workflow.get(True))
     assert set(events) == {"workflow_dispatch"}
     inputs = events["workflow_dispatch"]["inputs"]
-    assert set(inputs) == {"inventory_run_sha256"}
+    assert set(inputs) == {"inventory_run_sha256", "runner_instance", "cancellation_probe"}
     assert inputs["inventory_run_sha256"]["required"] is True
+    assert inputs["runner_instance"]["type"] == "string"
+    assert inputs["runner_instance"]["default"] == ""
+    assert not inputs["runner_instance"].get("required", False)
+    assert inputs["cancellation_probe"]["type"] == "boolean"
+    assert inputs["cancellation_probe"]["default"] is False
+    assert not inputs["cancellation_probe"].get("required", False)
+    assert workflow["run-name"] == "Inventory rehearsal ${{ inputs.runner_instance || 'manual' }}"
     assert workflow["permissions"] == {"contents": "read"}
     job, = workflow["jobs"].values()
     assert job["if"] == "github.ref == 'refs/heads/main'"
-    assert job["runs-on"] == "rpe-inventory-rehearsal"
+    assert job["runs-on"] == (
+        "${{ inputs.runner_instance && format('rpe-inventory-rehearsal-{0}', inputs.runner_instance)"
+        " || 'rpe-inventory-rehearsal' }}"
+    )
     assert job["env"] == {
         "RPE_INVENTORY_ENABLED": "true", "RPE_INVENTORY_PHASE": "verify",
         "RPE_INVENTORY_PUBLIC_SUMMARY": "true",
         "RPE_INVENTORY_RUN_SHA256": "${{ inputs.inventory_run_sha256 }}",
         "RPE_INVENTORY_EXPECTED_RELEASE_REF": "${{ github.sha }}",
     }
-    checkout, *checks = job["steps"]
-    assert checkout["uses"] == "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+    checkout, preflight, observation, verify = job["steps"]
+    assert checkout["uses"] == "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
     assert checkout["with"] == {"persist-credentials": False, "path": ".inventory-gate-tool"}
-    assert [step["run"] for step in checks] == COMMANDS
-    assert all(set(step) == {"name", "run"} for step in checks)
+    assert preflight == {"name": "Read-only preflight", "run": COMMANDS[0]}
+    assert observation == {"name": "Cancellation observation window",
+                           "if": "inputs.cancellation_probe", "run": "sleep 90"}
+    assert verify == {"name": "Verify inventory", "run": COMMANDS[1]}
 
 
 def test_actual_commands_hide_private_errors_and_keep_failure_exit(tmp_path):
     shell = shutil.which("bash")
     if not shell or not shutil.which("python3") or os.name == "nt":
         pytest.skip("literal GitHub Actions shell replay needs POSIX bash and python3")
-    commands = re.findall(r"^        run: (.+)$", WORKFLOW.read_text(), re.MULTILINE)
+    commands = re.findall(r"^        run: (python3 .+)$", WORKFLOW.read_text(), re.MULTILINE)
     assert commands == COMMANDS
     scripts = tmp_path / ".inventory-gate-tool/scripts"
     scripts.mkdir(parents=True)

@@ -1,4 +1,5 @@
 name: Inventory Rehearsal (No Publish)
+run-name: Inventory rehearsal ${{ inputs.runner_instance || 'manual' }}
 
 on:
   workflow_dispatch:
@@ -7,6 +8,14 @@ on:
         description: Checkpoint SHA-256 returned by prepare
         type: string
         required: true
+      runner_instance:
+        description: Optional suffix of the dedicated rehearsal runner label
+        type: string
+        default: ''
+      cancellation_probe:
+        description: Pause for 90 seconds after preflight to observe cancellation
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,7 +24,7 @@ jobs:
   inventory_rehearsal:
     name: Verify saved inventory
     if: github.ref == 'refs/heads/main'
-    runs-on: rpe-inventory-rehearsal
+    runs-on: ${{ inputs.runner_instance && format('rpe-inventory-rehearsal-{0}', inputs.runner_instance) || 'rpe-inventory-rehearsal' }}
     timeout-minutes: 5
     defaults:
       run:
@@ -29,11 +38,14 @@ jobs:
       RPE_INVENTORY_EXPECTED_RELEASE_REF: ${{ github.sha }}
       RPE_INVENTORY_PUBLIC_SUMMARY: "true"
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           path: .inventory-gate-tool
       - name: Read-only preflight
         run: python3 -I -B .inventory-gate-tool/scripts/release_inventory_preflight.py --from-env 2>"$RUNNER_TEMP/inventory-preflight.stderr"
+      - name: Cancellation observation window
+        if: inputs.cancellation_probe
+        run: sleep 90
       - name: Verify inventory
         run: python3 -I -B .inventory-gate-tool/scripts/release_inventory_check.py --from-env 2>"$RUNNER_TEMP/inventory-verify.stderr"
