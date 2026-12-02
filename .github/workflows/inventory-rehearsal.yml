@@ -1,0 +1,39 @@
+name: Inventory Rehearsal (No Publish)
+
+on:
+  workflow_dispatch:
+    inputs:
+      inventory_run_sha256:
+        description: Checkpoint SHA-256 returned by prepare
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  inventory_rehearsal:
+    name: Verify saved inventory
+    if: github.ref == 'refs/heads/main'
+    runs-on: rpe-inventory-rehearsal
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    # Start the dedicated runner with RPE_INVENTORY_RUN and RPE_INVENTORY_BATCH
+    # set to the original private directories outside the checkout.
+    env:
+      RPE_INVENTORY_ENABLED: "true"
+      RPE_INVENTORY_PHASE: verify
+      RPE_INVENTORY_RUN_SHA256: ${{ inputs.inventory_run_sha256 }}
+      RPE_INVENTORY_EXPECTED_RELEASE_REF: ${{ github.sha }}
+      RPE_INVENTORY_PUBLIC_SUMMARY: "true"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          path: .inventory-gate-tool
+      - name: Read-only preflight
+        run: python3 -I -B .inventory-gate-tool/scripts/release_inventory_preflight.py --from-env 2>"$RUNNER_TEMP/inventory-preflight.stderr"
+      - name: Verify inventory
+        run: python3 -I -B .inventory-gate-tool/scripts/release_inventory_check.py --from-env 2>"$RUNNER_TEMP/inventory-verify.stderr"
