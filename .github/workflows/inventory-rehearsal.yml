@@ -9,7 +9,7 @@ on:
         type: string
         required: true
       runner_instance:
-        description: Optional suffix of the dedicated rehearsal runner label
+        description: Optional suffix for identifying this dispatch in the run list
         type: string
         default: ''
       cancellation_probe:
@@ -24,7 +24,7 @@ jobs:
   inventory_rehearsal:
     name: Verify saved inventory
     if: github.ref == 'refs/heads/main'
-    runs-on: ${{ inputs.runner_instance && format('rpe-inventory-rehearsal-{0}', inputs.runner_instance) || 'rpe-inventory-rehearsal' }}
+    runs-on: rpe-inventory-rehearsal
     timeout-minutes: 5
     defaults:
       run:
@@ -38,6 +38,11 @@ jobs:
       RPE_INVENTORY_EXPECTED_RELEASE_REF: ${{ github.sha }}
       RPE_INVENTORY_PUBLIC_SUMMARY: "true"
     steps:
+      - name: Confirm runner assignment
+        if: inputs.runner_instance != ''
+        env:
+          EXPECTED_RUNNER: ${{ format('rpe-inventory-rehearsal-{0}', inputs.runner_instance) }}
+        run: test "$RUNNER_NAME" = "$EXPECTED_RUNNER"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

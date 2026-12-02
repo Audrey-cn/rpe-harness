@@ -37,17 +37,20 @@ def test_dispatch_uses_only_pinned_read_only_steps():
     assert workflow["permissions"] == {"contents": "read"}
     job, = workflow["jobs"].values()
     assert job["if"] == "github.ref == 'refs/heads/main'"
-    assert job["runs-on"] == (
-        "${{ inputs.runner_instance && format('rpe-inventory-rehearsal-{0}', inputs.runner_instance)"
-        " || 'rpe-inventory-rehearsal' }}"
-    )
+    assert job["runs-on"] == "rpe-inventory-rehearsal"
     assert job["env"] == {
         "RPE_INVENTORY_ENABLED": "true", "RPE_INVENTORY_PHASE": "verify",
         "RPE_INVENTORY_PUBLIC_SUMMARY": "true",
         "RPE_INVENTORY_RUN_SHA256": "${{ inputs.inventory_run_sha256 }}",
         "RPE_INVENTORY_EXPECTED_RELEASE_REF": "${{ github.sha }}",
     }
-    checkout, preflight, observation, verify = job["steps"]
+    assignment, checkout, preflight, observation, verify = job["steps"]
+    assert assignment == {
+        "name": "Confirm runner assignment",
+        "if": "inputs.runner_instance != ''",
+        "env": {"EXPECTED_RUNNER": "${{ format('rpe-inventory-rehearsal-{0}', inputs.runner_instance) }}"},
+        "run": 'test "$RUNNER_NAME" = "$EXPECTED_RUNNER"',
+    }
     assert checkout["uses"] == "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
     assert checkout["with"] == {"persist-credentials": False, "path": ".inventory-gate-tool"}
     assert preflight == {"name": "Read-only preflight", "run": COMMANDS[0]}
