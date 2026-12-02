@@ -330,10 +330,13 @@ def test_real_isolated_probe_only_locates_module_without_importing_it(
     assert tree(evidence["root"]) == before
 
 
+@pytest.mark.parametrize("bom", [b"", b"\xef\xbb\xbf"])
 def test_local_runner_files_do_not_claim_github_connectivity(
-        preflight, evidence, probe, capsys, monkeypatch):
+        preflight, evidence, probe, capsys, monkeypatch, bom):
     runner = evidence["root"] / "runner"
     dump(runner / ".runner", {"agentId": 42, "agentName": "fixture"})
+    metadata = runner / ".runner"
+    metadata.write_bytes(bom + metadata.read_bytes())
     listener = runner / "bin" / ("Runner.Listener.exe" if os.name == "nt"
                                 else "Runner.Listener")
     listener.parent.mkdir()

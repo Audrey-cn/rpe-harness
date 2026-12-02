@@ -260,7 +260,9 @@ def _runner(helpers):
         config = root / ".runner"
         if not config.exists():
             continue
-        saved = helpers["_json"](helpers["_read"](config, 64 * 1024))
+        # The official Actions runner writes its local metadata with a UTF-8 BOM.
+        raw = helpers["_read"](config, 64 * 1024)
+        saved = helpers["_json"](raw.removeprefix(b"\xef\xbb\xbf"))
         listener = root / "bin" / ("Runner.Listener.exe" if os.name == "nt" else "Runner.Listener")
         helpers["_plain"](listener)
         result.update(status="local_runner_files_observed", root=str(root),
