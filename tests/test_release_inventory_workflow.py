@@ -138,20 +138,32 @@ def replay_step(step, directory, overrides):
                           env=environment, text=True, capture_output=True, timeout=30)
 
 
-@pytest.mark.parametrize(('tag', 'expected_code'), [('version-tag', 0), ('main', 1)])
-def test_existing_version_guard_accepts_matching_tag_and_rejects_branch(workflow, tag, expected_code):
+@pytest.mark.parametrize(('ref_type', 'ref_name', 'mismatch', 'expected_error'), [
+    ('branch', 'codex/review', None, None),
+    ('tag', 'v{version}', None, None),
+    ('tag', 'v0.invalid', None, 'Release tag/version mismatch'),
+    ('branch', 'codex/review', 'dsh', 'Package version mismatch'),
+    ('branch', 'codex/review', 'toml', 'Package version mismatch'),
+])
+def test_release_version_guard(workflow, tmp_path, ref_type, ref_name, mismatch, expected_error):
     if sys.version_info < (3, 11):
-        pytest.skip('existing release guard requires tomllib on its Python3.12 runner')
+        pytest.skip('release guard requires tomllib on its Python 3.12 runner')
     version = json.loads((ROOT / 'integrations/dsh/package.json').read_text())['version']
-    name = f'v{version}' if tag == 'version-tag' else tag
+    toml_version = '0.invalid' if mismatch == 'toml' else version
+    dsh_version = '0.invalid' if mismatch == 'dsh' else version
+    (tmp_path / 'pyproject.toml').write_text(f'[project]\nversion = "{toml_version}"\n')
+    package = tmp_path / 'integrations/dsh/package.json'
+    package.parent.mkdir(parents=True)
+    package.write_text(json.dumps({'version': dsh_version}))
     guard = next(step for step in workflow['jobs']['build-and-release']['steps']
-                 if step.get('name') == 'Verify release tag matches package version')
-    result = replay_step(guard, ROOT, {
-        'GITHUB_REF_NAME': name, 'PYTHONPATH': str(ROOT / 'src'),
+                 if step.get('name') == 'Verify package versions and release tag')
+    result = replay_step(guard, tmp_path, {
+        'GITHUB_REF_TYPE': ref_type, 'GITHUB_REF_NAME': ref_name.format(version=version),
+        'PYTHONPATH': str(ROOT / 'src'),
     })
-    assert result.returncode == expected_code, result.stderr
-    if expected_code:
-        assert 'Release tag/version mismatch' in result.stderr
+    assert result.returncode == (1 if expected_error else 0), result.stderr
+    if expected_error:
+        assert expected_error in result.stderr
 
 
 @pytest.fixture

@@ -6,6 +6,7 @@ build-backend = "hatchling.build"
 name = "rpe-harness"
 version = "2.3.2"
 description = "State-driven capability addressing for persistent learning agents"
+readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
 dependencies = [

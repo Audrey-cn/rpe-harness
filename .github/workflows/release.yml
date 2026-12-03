@@ -35,7 +35,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: .inventory-gate-tool
           clean: false
@@ -64,13 +64,13 @@ jobs:
     if: ${{ always() && (needs.inventory_check.result == 'skipped' || needs.inventory_check.result == 'success') }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Install build & verification tools
         run: python -m pip install --upgrade pip build twine ".[dev]"
-      - name: Verify release tag matches package version
+      - name: Verify package versions and release tag
         run: |
           python - <<'PY'
           import json
@@ -81,10 +81,13 @@ jobs:
 
           version = tomllib.loads(Path('pyproject.toml').read_text())['project']['version']
           dsh_version = json.loads(Path('integrations/dsh/package.json').read_text())['version']
-          tag = os.environ['GITHUB_REF_NAME']
-          if __version__ != version or dsh_version != version or tag != f'v{version}':
-              raise SystemExit(f'Release tag/version mismatch: tag={tag}, package={version}, '
+          if __version__ != version or dsh_version != version:
+              raise SystemExit(f'Package version mismatch: package={version}, '
                                f'python={__version__}, dsh={dsh_version}')
+          if os.environ['GITHUB_REF_TYPE'] == 'tag':
+              tag = os.environ['GITHUB_REF_NAME']
+              if tag != f'v{version}':
+                  raise SystemExit(f'Release tag/version mismatch: tag={tag}, package={version}')
           PY
       - name: Lint with Ruff
         run: ruff check src tests
@@ -120,7 +123,7 @@ jobs:
       - name: Build sdist and wheel
         run: python -m build
       - name: Verify distributions with twine
-        run: twine check dist/*
+        run: twine check --strict dist/*
       - name: Create GitHub Release with dist artifacts
         if: success() && startsWith(github.ref, 'refs/tags/v')
         env:
