@@ -1,0 +1,173 @@
+{
+  "calls": {
+    "original": {
+      "dispatch": 1,
+      "finish_transaction": 1,
+      "gh_other": 1,
+      "gh_read": 47,
+      "listener_start": 1,
+      "log_withheld": 88,
+      "ssh_other": 13
+    },
+    "reconcile": {
+      "absent_container_read": 1,
+      "gh_read": 8,
+      "log_forwarded": 1
+    },
+    "replay": {}
+  },
+  "dispatch": {
+    "matching_github_run_ids": [
+      47036998682
+    ],
+    "run_attempt": 1,
+    "submission_intents": 1
+  },
+  "elapsed_seconds": {
+    "reconcile": 15.366076,
+    "release_to_exit": 15.366318,
+    "terminal_replay": 0.078114
+  },
+  "forwarded_log": {
+    "endpoint": "runs",
+    "exit": 0,
+    "phase": "reconcile",
+    "resource_id": 47036998682,
+    "sha256": "579bc1900dfba1cf5600cc846e4971a200c6d3978e508ea0c276a3de0cd6e955"
+  },
+  "gate_open_ns": 1577774128255666,
+  "observed_check": {
+    "attempts": 1,
+    "records": 1,
+    "sha256": "721ba7479c3265b613b579523cf9a0650d9dd070d02d067b9527fe0f9d60482e"
+  },
+  "official": {
+    "archive_sha256": "579bc1900dfba1cf5600cc846e4971a200c6d3978e508ea0c276a3de0cd6e955",
+    "gate_passed": true,
+    "job_id": 144015591749,
+    "latest_review_passed": 27,
+    "latest_review_total": 27,
+    "preflight_status": "ready",
+    "release_approval": false,
+    "run_id": 47036998682,
+    "status": "passed",
+    "verified_items": 3
+  },
+  "process": {
+    "original": {
+      "end_ns": 1577774127182708,
+      "exit_code": 1,
+      "start_ns": 1577556010266666
+    },
+    "reconcile": {
+      "end_ns": 1577789494573750,
+      "exit_code": 0,
+      "start_ns": 1577774128498000
+    },
+    "replay": {
+      "end_ns": 1577789573922333,
+      "exit_code": 0,
+      "start_ns": 1577789495808833
+    }
+  },
+  "receipts": {
+    "accepted": {
+      "attempt": 1,
+      "check_attempts": 1,
+      "check_records": 1,
+      "check_sha256": "721ba7479c3265b613b579523cf9a0650d9dd070d02d067b9527fe0f9d60482e",
+      "cleanup_complete": true,
+      "cleanup_sha256": "0c9048826ced923050070f3caf88b93a39fbd69b94c8bd33b22d5ccdc6c9d548",
+      "container_events": [
+        "create",
+        "start",
+        "die",
+        "destroy"
+      ],
+      "error": null,
+      "job_id": 144015591749,
+      "log_sha256": "579bc1900dfba1cf5600cc846e4971a200c6d3978e508ea0c276a3de0cd6e955",
+      "material_sha256": "066047aa3810610362264bba1aabaaa52f22fc25297c4b6f1a5bcb270f6b5fac",
+      "release_changed": false,
+      "remaining_containers": 0,
+      "remaining_runners": 0,
+      "run_id": 47036998682,
+      "status": "passed",
+      "uploaded_artifacts": 0,
+      "verification_steps": [
+        "success"
+      ],
+      "verified_check_sha256": "721ba7479c3265b613b579523cf9a0650d9dd070d02d067b9527fe0f9d60482e"
+    },
+    "pending": {
+      "attempt": 1,
+      "check_attempts": 1,
+      "check_records": 1,
+      "check_sha256": "721ba7479c3265b613b579523cf9a0650d9dd070d02d067b9527fe0f9d60482e",
+      "cleanup_complete": true,
+      "cleanup_sha256": "0c9048826ced923050070f3caf88b93a39fbd69b94c8bd33b22d5ccdc6c9d548",
+      "container_events": [
+        "create",
+        "start",
+        "die",
+        "destroy"
+      ],
+      "error": "completed job log is not available yet",
+      "job_id": 144015591749,
+      "log_sha256": null,
+      "material_sha256": "066047aa3810610362264bba1aabaaa52f22fc25297c4b6f1a5bcb270f6b5fac",
+      "release_changed": false,
+      "remaining_containers": 0,
+      "remaining_runners": 0,
+      "run_id": 47036998682,
+      "status": "failed",
+      "uploaded_artifacts": 0,
+      "verification_steps": [
+        "success"
+      ],
+      "verified_check_sha256": null
+    },
+    "replay": {
+      "attempt": 1,
+      "check_attempts": 1,
+      "check_records": 1,
+      "check_sha256": "721ba7479c3265b613b579523cf9a0650d9dd070d02d067b9527fe0f9d60482e",
+      "cleanup_complete": true,
+      "cleanup_sha256": "0c9048826ced923050070f3caf88b93a39fbd69b94c8bd33b22d5ccdc6c9d548",
+      "container_events": [
+        "create",
+        "start",
+        "die",
+        "destroy"
+      ],
+      "error": null,
+      "job_id": 144015591749,
+      "log_sha256": "579bc1900dfba1cf5600cc846e4971a200c6d3978e508ea0c276a3de0cd6e955",
+      "material_sha256": "066047aa3810610362264bba1aabaaa52f22fc25297c4b6f1a5bcb270f6b5fac",
+      "release_changed": false,
+      "remaining_containers": 0,
+      "remaining_runners": 0,
+      "run_id": 47036998682,
+      "status": "passed",
+      "uploaded_artifacts": 0,
+      "verification_steps": [
+        "success"
+      ],
+      "verified_check_sha256": "721ba7479c3265b613b579523cf9a0650d9dd070d02d067b9527fe0f9d60482e"
+    }
+  },
+  "reconciliation": {
+    "elapsed_seconds": 15.258547000121325,
+    "prior_error": "completed job log is not available yet",
+    "prior_status": "failed"
+  },
+  "source_sha256": {
+    "accepted": "799e17d736d903a7f1061059a7e29fde4fab6d61733d225ad8b85ae94c85269a",
+    "calls": "31a6fe8f438cc508748b53abdcd82478bc73cb3952b6f7fb540f65ba84fcb163",
+    "check": "a74676ec0788954f89d03cd48502e91e016fba6959ef61af3abddb65479ff1b9",
+    "official": "50058ec00e075ae32baf66a1f9bc86a479ee5fdc4df74c1f5d500863b517d5bc",
+    "pending": "3fa86fa36d6eb92b7a7f8fe398de2719026397c51569a7e388f68f973e885f3f",
+    "replay": "799e17d736d903a7f1061059a7e29fde4fab6d61733d225ad8b85ae94c85269a",
+    "supervisor": "93126585e6b8a727cb366b6f49002c052af8519cc431588811691174aa164280"
+  }
+}
