@@ -17,6 +17,7 @@ import sys
 import time
 from pathlib import Path
 
+from ..json_limits import check_json_nesting
 from ..path_binding import read_regular_file
 from ..skill_catalog import XLSX_SKILL_ID, SkillCatalog
 from .address_comparison import (
@@ -666,6 +667,8 @@ def _observe(plan, trial, ledger, native_runner, public_runner):
         record['request_budget_observations'] = {'draft': request_budget_observation(observation, diagnostics)}
     if error:
         record['error_code'] = error
+    native_candidate_raw = None
+    recursive_candidate = False
     try:
         expected_prompt = case['task'] if trial['arm'] == 'review' else _native_prompt(plan, trial)
         expected_contract = _sha(_contract().encode())
@@ -692,7 +695,13 @@ def _observe(plan, trial, ledger, native_runner, public_runner):
                 gate = evaluate_native_review_draft(observation, _gate_plan(plan), trial)
             record['draft_invocation_verified'] = gate.get('verified') is True
             record['draft_gate'] = gate if strict else _compact_draft_gate(gate)
-            proposal = json.loads(read_regular_file(Path(trial['workspace'])/'draft.json', max_bytes=65536), object_pairs_hook=_unique_pairs)
+            native_candidate_raw = read_regular_file(Path(trial['workspace'])/'draft.json', max_bytes=65536)
+            try:
+                check_json_nesting(native_candidate_raw.decode('utf-8'))
+            except RecursionError:
+                recursive_candidate = True
+                raise
+            proposal = json.loads(native_candidate_raw, object_pairs_hook=_unique_pairs)
         record['draft_gate'] = gate if strict else _compact_draft_gate(gate)
         if trial['arm'] == 'review':
             record['review_phase_proof'] = {key: gate[key] for key in (
@@ -753,16 +762,13 @@ def _observe(plan, trial, ledger, native_runner, public_runner):
     except (OSError, ValueError, TypeError, KeyError, RecursionError,
             sqlite3.Error, subprocess.SubprocessError) as failure:
         record.setdefault('error_code', type(failure).__name__)
-        if isinstance(failure, RecursionError) and trial['arm'] == 'native':
-            # Even unparseable/deep-copy-hostile JSON must survive cleanup without
-            # recursively copying it into the summary or retrying the model.
-            try:
-                raw = read_regular_file(Path(trial['workspace'])/'draft.json', max_bytes=65536)
-                record.update(original_invalid_candidate_base64=base64.b64encode(raw).decode('ascii'),
-                    candidate_rejection={'reason': 'recursive_draft_json', 'sha256': _sha(raw)},
-                    draft_faithful=False, probe_correct=False)
-            except (OSError, ValueError):
-                pass
+        if isinstance(failure, RecursionError) and recursive_candidate:
+            # Bind the exact bytes checked before parsing, not a later reread.
+            # Only the explicit depth limit proves this rejection; unrelated
+            # runtime stack exhaustion must not become candidate evidence.
+            record.update(original_invalid_candidate_base64=base64.b64encode(native_candidate_raw).decode('ascii'),
+                candidate_rejection={'reason': 'recursive_draft_json', 'sha256': _sha(native_candidate_raw)},
+                draft_faithful=False, probe_correct=False)
     if strict:
         try:
             record.update(_local_phase(ledger, trial, 'verification', lambda: _verify_trial(plan, trial, record)))
@@ -1089,7 +1095,7 @@ def verify_review_evidence(destination, *, profile):
                             or record.get('error_code') != 'RecursionError'):
                         raise ValueError('recursive_candidate_rejection_changed')
                     try:
-                        _proof(json.loads(raw, object_pairs_hook=_unique_pairs))
+                        check_json_nesting(raw.decode('utf-8'))
                     except RecursionError:
                         pass
                     else:

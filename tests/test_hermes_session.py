@@ -90,10 +90,11 @@ def test_strict_home_exposes_only_eager_task_tool(tmp_path):
 
 
 @pytest.mark.skipif(not Path('/usr/bin/sandbox-exec').exists(),reason='macOS native observer sandbox')
-def test_native_observer_hashes_tools_inside_minimal_import_sandbox(tmp_path):
+def test_native_observer_hashes_tools_inside_minimal_import_sandbox(native_sandbox_tmp_path):
     import os
     import subprocess
     import sys
+    tmp_path = native_sandbox_tmp_path
     source=Path(__file__).resolve().parents[1]/'src'
     workspace=tmp_path/'native'
     workspace.mkdir()
@@ -123,7 +124,7 @@ print(json.dumps(HostEventStore(sys.argv[2]).list('native-session')))
     db=workspace/'runs.sqlite'
     env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','RPE_HERMES_TOOL_ENABLED':'0',
          'RPE_HERMES_DB':str(db),'RPE_HERMES_WORKSPACE':str(workspace)}
-    child=subprocess.run(['/usr/bin/sandbox-exec','-p',profile,sys.executable,'-B','-c',program,
+    child=subprocess.run(['/usr/bin/sandbox-exec','-p',profile,sys._base_executable,'-B','-c',program,
                           str(source),str(db)],env=env,cwd=workspace,capture_output=True,text=True,timeout=15)
     assert child.returncode==0,child.stderr
     rows=json.loads(child.stdout)

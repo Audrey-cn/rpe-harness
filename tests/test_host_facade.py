@@ -58,6 +58,51 @@ def confirm(facade, operation):
     return facade.confirm_task(operation['operation_id'], operation['digest'], action(operation))
 
 
+def test_followup_binds_published_bytes_and_requires_a_fresh_confirmation(facade, tmp_path, monkeypatch):
+    first = start(facade, tmp_path)
+    draft = proposal_draft()
+    del draft['execution']['input_path']
+    draft['execution']['output_path'] = 'followup.json'
+    request = {'raw': RAW, 'draft': draft}
+    context = {'owner': 'alice', 'session_id': 'independent', 'workspace': str(tmp_path)}
+
+    def follow(owner='alice'):
+        return facade.start_task(request, {**context, 'owner': owner}, from_operation=first['operation_id'])
+
+    assert follow()['missing'] == ['verified_upstream_artifact']
+    assert follow('bob') == {'status': 'forbidden'}
+    approval = confirm(facade, first)
+    finished = facade.execute_task(first['operation_id'], 'alice', confirmation_id=approval['confirmation_id'])
+    assert finished['status'] == 'succeeded'
+    draft['execution']['input_path'] = 'input.json'
+    assert follow()['error_code'] == 'upstream_input_path_mismatch'
+    draft['execution']['input_path'] = 'other/../out.json'
+    assert follow()['error_code'] == 'upstream_input_path_mismatch'
+    del draft['execution']['input_path']
+    second = follow()
+    assert second['status'] == 'awaiting_confirmation' and second['confirmation_id'] is None
+    assert second['proposal']['input_sha256'] == finished['artifact']['sha256']
+    assert second['host_context']['upstream_artifact']['run_id'] == finished['run_id']
+    assert facade.execute_task(second['operation_id'], 'alice',
+        confirmation_id=approval['confirmation_id'])['status'] == 'forbidden'
+    output = tmp_path / 'out.json'
+    original = output.read_bytes()
+    output.write_text('{"changed": true}', encoding='utf-8')
+    assert confirm(facade, second)['status'] == 'stale'
+    assert follow() == {'status': 'conflict', 'error_code': 'upstream_artifact_changed'}
+    from rpe_harness.intent import MinimalStateStore
+    capture = MinimalStateStore.capture
+
+    def change_between_reads(store, result, **kwargs):
+        output.write_text('{"changed": true}', encoding='utf-8')
+        return capture(store, result, **kwargs)
+
+    output.write_bytes(original)
+    monkeypatch.setattr(MinimalStateStore, 'capture', change_between_reads)
+    assert follow() == {'status': 'conflict', 'error_code': 'upstream_artifact_changed'}
+    assert not (tmp_path / 'followup.json').exists()
+
+
 def claim_confirmed(facade, tmp_path, operation, *, status='running'):
     receipt = confirm(facade, operation)
     assert receipt['status'] == 'confirmed'

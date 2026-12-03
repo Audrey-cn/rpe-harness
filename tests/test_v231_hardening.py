@@ -331,11 +331,15 @@ def test_v231_versions_and_release_gates():
     import textwrap
 
     guard = textwrap.dedent(guard).strip()
-    for tag, succeeds in [("v2.3.2", True), ("v2.3.1", False), ("main", False)]:
+    for ref_type, ref_name, succeeds in [
+        ("tag", f"v{__version__}", True),
+        ("tag", "v0.0.0", False),
+        ("branch", "main", True),
+    ]:
         result = subprocess.run(
             [sys.executable, "-c", guard],
             cwd=_V231_ROOT,
-            env={**os.environ, "GITHUB_REF_NAME": tag},
+            env={**os.environ, "GITHUB_REF_TYPE": ref_type, "GITHUB_REF_NAME": ref_name},
             capture_output=True,
             text=True,
             timeout=10,

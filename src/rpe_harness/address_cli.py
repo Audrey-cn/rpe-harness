@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .capability_catalog import build_catalog
-from .intent import MinimalStateStore, interpret_intent
+from .intent import MinimalStateStore, assess_contract, interpret_intent
 from .skill_cli import _read_json
 
 
@@ -23,6 +23,9 @@ def register_address(commands):
     resolve.add_argument('--capability')
     resolve.add_argument('--input-format')
     resolve.add_argument('--constraint', action='append', default=[])
+    assess = operations.add_parser('assess', help='check a structured task against the local contracts without starting it')
+    assess.add_argument('--workspace', type=Path, required=True)
+    assess.add_argument('--extracted', required=True, help='four-field extraction JSON file or -')
 
     intent = commands.add_parser('intent', help='prepare and inspect immutable task handoffs')
     operations = intent.add_subparsers(dest='intent_command', required=True)
@@ -55,6 +58,8 @@ def prepare_handoff(extracted, *, db_path, workspace, session_id, source_ref,
 
 def dispatch_address(args):
     if args.command == 'capabilities':
+        if args.capabilities_command == 'assess':
+            return assess_contract(_read_json(args.extracted), catalog=build_catalog(), workspace=args.workspace)
         catalog = build_catalog(db_path=args.db if args.catalog_root is not None else None,
                                 catalog_root=args.catalog_root, skill_snapshot_id=args.skill_snapshot_id)
         if args.capabilities_command == 'list':

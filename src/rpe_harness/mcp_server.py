@@ -19,6 +19,7 @@ from typing import Any, BinaryIO, TextIO
 
 from . import __version__
 from .host_api import HostAPI
+from .json_limits import check_json_nesting
 from .runtime import default_db_path
 
 PROTOCOL_VERSION = '2024-11-05'
@@ -258,6 +259,7 @@ class StdioMCPServer:
                 line = raw_line.strip()
                 if not line:
                     continue
+                check_json_nesting(line)
                 message = json.loads(line)
                 response = self.handle_message(message)
             except (json.JSONDecodeError, UnicodeDecodeError, RecursionError, ValueError) as exc:

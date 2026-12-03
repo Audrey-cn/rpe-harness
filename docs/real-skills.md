@@ -7,11 +7,29 @@ RPE 是独立 Harness，Hermes 是首个宿主。目录负责发现，冻结契�
 `skills sync` 将显式来源的原字节复制到不可变快照；查询包含冷技能，但符号链接、特殊文件、变化的来源或没有适配的技能不能执行。首个可信适配是本机 `productivity/xlsx` 的原始 `xlsx_read.py`，支持 `xlsx.inspect/v1` 的 rows、sheets、formulas。其他目录项只供发现。
 
 ```sh
-scripts/rpe skills sync --db "$PWD/run-state.sqlite" --owned-root "$PWD/owned" --skill-root /Users/audrey/.hermes/skills
+scripts/rpe skills sync --db "$PWD/run-state.sqlite" --owned-root "$PWD/owned" --skill-root "$HOME/.hermes/skills"
 scripts/rpe skills trust productivity/xlsx --db "$PWD/run-state.sqlite" --owned-root "$PWD/owned"
 scripts/rpe skills query --query workbook --capability xlsx.inspect --db "$PWD/run-state.sqlite" --owned-root "$PWD/owned"
 scripts/rpe hermes run --entry-mode skills --catalog-root "$PWD/owned" --db "$PWD/run-state.sqlite" --workspace "$PWD/workspace" --prompt-file "$PWD/task.txt"
 ```
+
+也可以把用户原句直接传给 `skills query`。例如 `--query 'List the sheet names in quarterly.xlsx.'` 可以命中 `productivity/xlsx`。匹配到已登记的只读操作时，候选的 `matched_output_mode` 给出 `sheets`（工作表清单）、`rows`（一张表的原始行）或 `formulas`（已有公式和缓存）。调用方已确定模式时，可以显式查询，例如 `--query rows --input-format xlsx --output-mode rows`。普通元数据匹配可能只有候选名称。检索结果供宿主选择，具体文件操作仍须单独确认。
+
+自然语言匹配会结合当前实际提供的来源及所需输出。缺失原件后明确补传工作簿的声明可以恢复 XLSX 候选。只剩导出件、附件未提供，或还要求排序、删除、修复时，应在查询结果中弃答。描述“不排序，只读原始行”时，读取要求仍参与匹配。
+
+需要模型理解整句时，可显式使用 `skills resolve`，同时指定本地 Claude Code 可执行文件和模型。命令将固定的 XLSX 能力定义置于系统提示，把查询原文发送给已配置的提供商，并校验返回的来源、任务状态和模式。支持的意图通过规范模式查询目录，结果包含 `intent`、`planner_usage` 和候选。宿主随后按既有流程核对实际文件、授信和本步确认。
+
+```sh
+rpe-harness skills resolve --query '请列出附件 Excel 中所有工作表的名称，保持原顺序。' --claude claude --model "$RPE_PLANNER_MODEL" --db "$PWD/run-state.sqlite" --owned-root "$PWD/owned"
+```
+
+宿主已将本地工作簿与这次请求关联时，向同一命令追加 `--attachment ./交接.xlsx`。RPE 按当前工作目录解析相对路径，读取和校验本地文件，并在回执中返回 `attachment.status`。支持规范绝对路径，含 `..` 或符号链接的路径会被拒绝。只有文件名时用 `--attachment-status name-only`，返回 `clarify`。确认缺件时用 `--attachment-status missing`，返回 `unsupported`。这两种情况下候选均为空，模型调用为零。两种来源参数互斥。[附件变化和缓存行为](semantic-intent-reuse.md#host-verified-availability)
+
+模式为 `sheets`、`rows`、`formulas`。`unsupported` 或 `clarify` 意图给出空候选。模型、超时及输出字段错误返回错误 JSON，并附已有用量回执。输入在调用前检查 4,096 字节上限，接收完整单个 JSON 对象及单个完整 JSON 代码围栏。`planner_usage` 分别记录请求模型、CLI 报告模型、会话、普通输入和缓存等计数。
+
+`sheets` 的原生元数据包含现有合并区域、冻结窗格、图表数量、保护状态、自动筛选区域、命名表范围及定义名称。完整库存的元数据读取可以经 `skills resolve` 识别，属性筛选或修改仍按整项任务核对。
+
+调用方知道当前附件类型时，可以在 CLI 传 `--input-format tsv`（制表符分隔文件）或 `--input-format txt`（纯文本），在 Hermes 的 `rpe_discover` 中传同值的 `input_format`。查询 `xlsx.inspect` 要求输入为 XLSX，显式传入其他格式会得到空候选。CSV 去重可用 `--input-format csv --capability tabular.deduplicate` 查询。文件执行仍由各自的 Host 合约验证。
 
 工作区须已存在。上述数据库和 owned 目录应放在专用工作目录；使用 `scripts/rpe hermes run --help` 查看参数。首次信任仅接受固定技能和 helper 的已审核 hash，修改后的脚本需新适配及独立验收。
 

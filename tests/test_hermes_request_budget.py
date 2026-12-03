@@ -145,7 +145,7 @@ else: raise AssertionError('FIFO profile was admitted')
 def runtime_environment(tmp_path):
     """All host state belongs to pytest's explicitly owned temporary root."""
     import rpe_harness
-    root = Path(os.environ.get('RPE_HERMES_SOURCE', '/Users/audrey/.hermes/hermes-agent'))
+    root = Path(os.environ.get('RPE_HERMES_SOURCE', Path.home() / '.hermes' / 'hermes-agent'))
     interpreter = root / '.venv/bin/python'
     if not interpreter.is_file():
         pytest.skip('installed Hermes runtime unavailable')
@@ -206,9 +206,10 @@ def test_installed_streaming_sdk_observes_the_same_bounded_wire_for_both_arms(tm
 
 @pytest.mark.skipif(sys.platform != 'darwin' or not Path('/usr/bin/sandbox-exec').is_file(),
     reason='installed Hermes native macOS file bootstrap')
-def test_file_bootstrap_installs_budget_without_preloading_sdk_or_harness(tmp_path):
+def test_file_bootstrap_installs_budget_without_preloading_sdk_or_harness(native_sandbox_tmp_path):
     import rpe_harness
     from rpe_harness.integrations.hermes_session import sandbox_profile
+    tmp_path = native_sandbox_tmp_path
     interpreter, environment = runtime_environment(tmp_path)
     hermes_root = interpreter.parents[2]
     source = Path(rpe_harness.__file__).resolve().parent.parent

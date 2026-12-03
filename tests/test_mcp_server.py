@@ -11,6 +11,32 @@ from rpe_harness.host_api import HostAPI, TrustedHostAction
 from rpe_harness.mcp_server import StdioMCPServer
 
 
+def test_stdio_container_depth_is_bounded_and_next_message_recovers(tmp_path):
+    server = StdioMCPServer(db_path=tmp_path / 'runs.sqlite', workspace=tmp_path)
+    for depth, rejected in ((62, False), (63, True)):
+        message = ('{"jsonrpc":"2.0","id":1,"method":"ping","params":{"data":'
+                   + '[' * depth + '0' + ']' * depth + '}}')
+        output = io.StringIO()
+        source = io.StringIO(message + '\n' + '{"jsonrpc":"2.0","id":2,"method":"ping"}\n')
+        assert server.serve(source, output) == 0
+        responses = [json.loads(line) for line in output.getvalue().splitlines()]
+        if rejected:
+            assert responses[0]['error']['code'] == -32700
+            assert responses[0]['id'] is None
+        else:
+            assert responses[0] == {'jsonrpc': '2.0', 'id': 1, 'result': {}}
+        assert responses[1] == {'jsonrpc': '2.0', 'id': 2, 'result': {}}
+
+
+def test_stdio_nesting_limit_ignores_escaped_structures_inside_strings(tmp_path):
+    server = StdioMCPServer(db_path=tmp_path / 'runs.sqlite', workspace=tmp_path)
+    message = {'jsonrpc': '2.0', 'id': 3, 'method': 'ping',
+               'params': {'text': '[{\\\"}]' * 10000}}
+    output = io.StringIO()
+    assert server.serve(io.StringIO(json.dumps(message) + '\n'), output) == 0
+    assert json.loads(output.getvalue()) == {'jsonrpc': '2.0', 'id': 3, 'result': {}}
+
+
 def _rpc(server: StdioMCPServer, msg: dict) -> dict | None:
     return server.handle_message(msg)
 

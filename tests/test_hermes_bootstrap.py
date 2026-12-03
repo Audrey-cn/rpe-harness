@@ -333,13 +333,19 @@ else:
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="actual macOS Hermes sandbox")
-def test_spawn_registry_works_under_the_actual_launcher_sandbox_profile(tmp_path):
+def test_spawn_registry_works_under_the_actual_launcher_sandbox_profile(native_sandbox_tmp_path):
     from rpe_harness.integrations.hermes_session import sandbox_profile
 
+    tmp_path = native_sandbox_tmp_path
+    # This probe needs only stdlib. The repo's venv is intentionally unreadable
+    # under native_import_root, so launch its underlying Python installation.
+    interpreter = Path(sys._base_executable)
+    sibling = tmp_path.parent / "owner-private.txt"
+    sibling.write_text("owner-private-state")
     profile = tmp_path / "hermes.sb"
     profile.write_text(sandbox_profile(
         [tmp_path], Path.home() / ".hermes", Path.home() / ".hermes/hermes-agent",
-        read_roots=[Path(sys.executable).parent.parent, Path.home() / ".hermes/tools"],
+        read_roots=[interpreter.parent.parent, Path.home() / ".hermes/tools"],
         native_import_root=BOOTSTRAP_PATH.parents[2],
         owner_read_scope=(tmp_path.parent, [tmp_path]),
     ))
@@ -347,6 +353,13 @@ def test_spawn_registry_works_under_the_actual_launcher_sandbox_profile(tmp_path
     code = '''import importlib.util,json,os,pathlib,subprocess,sys
 spec=importlib.util.spec_from_file_location('private_bootstrap',sys.argv[1])
 module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+for denied in sys.argv[2:]:
+    try:
+        pathlib.Path(denied).read_text()
+    except PermissionError:
+        pass
+    else:
+        raise AssertionError('native sandbox exposed private state')
 module.install_process_telemetry()
 child=subprocess.Popen(['/bin/sleep','2'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 try:
@@ -358,8 +371,8 @@ finally:
     child.kill();child.wait()
 '''
     completed = subprocess.run(
-        ["/usr/bin/sandbox-exec", "-f", str(profile), sys.executable, "-B", "-c", code,
-         str(BOOTSTRAP_PATH)],
+        ["/usr/bin/sandbox-exec", "-f", str(profile), str(interpreter), "-B", "-c", code,
+         str(BOOTSTRAP_PATH), str(BOOTSTRAP_PATH.with_name("hermes_gate.py")), str(sibling)],
         cwd=tmp_path, env=dict(os.environ, RPE_HERMES_PROCESS_PATH=str(registry)),
         capture_output=True, text=True, timeout=5,
     )
@@ -426,9 +439,11 @@ def test_gateway_backed_chat_rejects_nonisolated_args_without_cli_fallback(tmp_p
 @pytest.mark.skipif(sys.platform != 'darwin' or not Path('/usr/bin/sandbox-exec').is_file(),
                     reason='actual macOS installed Hermes native-clean startup')
 @pytest.mark.parametrize('with_key', [False, True])
-def test_installed_native_clean_file_bootstrap_reaches_constructor_without_harness_import(tmp_path, with_key):
+def test_installed_native_clean_file_bootstrap_reaches_constructor_without_harness_import(
+        native_sandbox_tmp_path, with_key):
     from rpe_harness.integrations.hermes_session import prepare_home, sandbox_profile
-    hermes_root = Path(os.environ.get('RPE_HERMES_SOURCE', '/Users/audrey/.hermes/hermes-agent'))
+    tmp_path = native_sandbox_tmp_path
+    hermes_root = Path(os.environ.get('RPE_HERMES_SOURCE', Path.home() / '.hermes' / 'hermes-agent'))
     interpreter = hermes_root / '.venv/bin/python'
     if not interpreter.is_file():
         pytest.skip('installed Hermes runtime unavailable')

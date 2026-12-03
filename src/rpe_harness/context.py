@@ -147,6 +147,10 @@ def requirements_for(capability: str) -> CapabilityContext:
 
 
 def _valid_fact(value, requirement, capability):
+    if (capability == 'tabular.filter' and requirement.name == 'value'
+            and requirement.kind == 'string'):
+        # Equality can explicitly target an empty cell or literal whitespace.
+        return type(value) is str
     kind = requirement.kind
     valid = {
         'string': lambda: type(value) is str and bool(value.strip()) and '\x00' not in value,

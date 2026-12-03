@@ -568,7 +568,7 @@ def _registered_processes(path, host_pid):
 
 
 def _file_write_observations(records, workspace):
-    """Extract verified write facts, discarding tool result prose and arguments."""
+    """Cross-check claimed writes against existing workspace file bytes."""
     starts = {}
     for record in records:
         if not isinstance(record, dict) or record.get('type') != 'tool_use' or record.get('name') != 'write_file':
@@ -597,11 +597,17 @@ def _file_write_observations(records, workspace):
                 continue
             path = Path(args['path'])
             path = path if path.is_absolute() else Path(workspace) / path
+            path = path.resolve(strict=True)
+            if not path.is_relative_to(Path(workspace).resolve(strict=True)) or not path.is_file():
+                continue
+            with path.open('rb') as source:
+                if source.read(len(raw) + 1) != raw:
+                    continue
             observed = {'tool_call_id': identifier[:256], 'verified': True, 'bytes_written': len(raw),
                 'content_sha256': hashlib.sha256(raw).hexdigest(),
                 'arguments_sha256': hashlib.sha256(json.dumps(args, sort_keys=True, ensure_ascii=False,
                     allow_nan=False, separators=(',', ':')).encode()).hexdigest(),
-                'target_path_sha256': hashlib.sha256(str(path.resolve()).encode()).hexdigest()}
+                'target_path_sha256': hashlib.sha256(str(path).encode()).hexdigest()}
         except (ValueError, TypeError, OSError, RuntimeError):
             continue
         if type(record.get('duration_ms')) is int and record['duration_ms'] >= 0:

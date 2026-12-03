@@ -50,6 +50,13 @@ def main(argv=None):
     register_mcp(commands)
     from .inbox import register_inbox
     register_inbox(commands)
+    preview = commands.add_parser('preview', help='compare contract results in a private temporary directory')
+    preview_commands = preview.add_subparsers(dest='preview_command', required=True)
+    csv_order = preview_commands.add_parser('csv-order', help='compare CSV deduplication and equality-filter order')
+    csv_order.add_argument('--source', type=Path, required=True, help='UTF-8 comma-delimited CSV, at most 65536 bytes')
+    csv_order.add_argument('--key-column', action='append', required=True, help='repeat for a composite key')
+    csv_order.add_argument('--filter-column', required=True)
+    csv_order.add_argument('--filter-value', required=True, help='exact string to keep, including an empty string')
     run = commands.add_parser('run')
     run.add_argument('--request', required=True, help='JSON file or - for stdin')
     _configuration(run)
@@ -136,7 +143,10 @@ def main(argv=None):
     _configuration(rollback)
     args = parser.parse_args(argv)
     try:
-        if args.command == 'review':
+        if args.command == 'preview':
+            from .csv_preview import preview_csv_order
+            result = preview_csv_order(args.source, args.key_column, args.filter_column, args.filter_value)
+        elif args.command == 'review':
             from .proposal_cli import dispatch_review
             result = dispatch_review(args)
         elif args.command == 'host':
@@ -292,6 +302,9 @@ def main(argv=None):
                 args.evolution_command in ('list', 'show', 'experiences', 'propose')):
             return 0
         status = result.get('status')
+        if (args.command == 'host' and args.host_command == 'start' and args.from_operation
+                and status in ('forbidden', 'conflict', 'needs_context', 'unsupported')):
+            return 3 if status == 'needs_context' else 2
         if args.command in ('context', 'intent', 'capabilities', 'source') or (
                 args.command == 'review' and args.review_command != 'run'):
             if status == 'unverified':
@@ -305,7 +318,11 @@ def main(argv=None):
             return 3
         return 2 if status == 'rejected' else 1 if status in ['failed', 'interrupted', 'cancelled', 'unverified'] or result.get('passed') is False else 0
     except (ValueError, TypeError, KeyError, OSError) as exc:
-        print(json.dumps({'status': 'error', 'error_code': 'event_conflict' if isinstance(exc, EventConflict) else 'invalid_request', 'error': str(exc)}, ensure_ascii=False))
+        error = {'status': 'error', 'error_code': 'event_conflict' if isinstance(exc, EventConflict) else 'invalid_request', 'error': str(exc)}
+        from .semantic_skills import SemanticResolutionError
+        if isinstance(exc, SemanticResolutionError):
+            error['planner_usage'] = exc.planner_usage
+        print(json.dumps(error, ensure_ascii=False))
         return 2
 
 

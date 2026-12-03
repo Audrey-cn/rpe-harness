@@ -109,5 +109,5 @@ def model_skill(row):
     """Metadata supports selection, and never supplies execution authority."""
     fields = ('snapshot_id', 'skill_id', 'name', 'description', 'tags', 'load_name',
               'skill_sha256', 'script_sha256', 'adapter_status', 'executable',
-              'temperature', 'capabilities')
+              'temperature', 'capabilities', 'matched_output_mode')
     return {key: copy.deepcopy(row[key]) for key in fields if key in row}

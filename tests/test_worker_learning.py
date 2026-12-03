@@ -271,6 +271,7 @@ def test_launcher_extracts_verified_file_write_without_raw_payload(tmp_path):
     extract = getattr(launcher, '_file_write_observations', None)
     assert callable(extract), 'verified file-write observations are missing'
     args = {'path':'candidate.py','content':CODE}
+    (tmp_path / 'candidate.py').write_text(CODE)
     records = [{'type':'tool_use','name':'write_file','tool_call_id':'file1','input':args},
         {'type':'tool_result','name':'write_file','tool_call_id':'file1','duration_ms':12,'is_error':False,
          'output':json.dumps({'verified':True,'bytes_written':len(CODE.encode()),'lint':'PRIVATE_PAYLOAD'})}]
@@ -411,14 +412,46 @@ def test_unresolvable_tool_path_keeps_receipt_code_and_cleans_private_root(tmp_p
     assert Path(report['report_path']).is_file()
 
 
-def test_launcher_unresolvable_verified_write_path_is_unproven(tmp_path):
+@pytest.mark.parametrize('target', ['loop', 'missing', 'outside', 'symlink_outside',
+    'directory', 'mismatched_content', 'relative_file', 'absolute_file', 'internal_symlink'])
+def test_launcher_unresolvable_verified_write_path_is_unproven(tmp_path, target):
     launcher = importlib.import_module('rpe_harness.integrations.hermes_session')
-    (tmp_path / 'loop').symlink_to('loop')
+    workspace = tmp_path / 'workspace'
+    workspace.mkdir()
+    outside = tmp_path / 'outside.py'
+    outside.write_text(CODE)
+    path = workspace / 'candidate.py'
+    argument = 'candidate.py'
+    if target == 'loop':
+        (workspace / 'loop').symlink_to('loop')
+        argument = 'loop/candidate.py'
+    elif target == 'outside':
+        argument = str(outside)
+    elif target == 'symlink_outside':
+        path.symlink_to(outside)
+    elif target == 'directory':
+        path.mkdir()
+    elif target == 'mismatched_content':
+        path.write_text(CODE + '# changed after the claimed write\n')
+    elif target in {'relative_file', 'absolute_file', 'internal_symlink'}:
+        path.write_text(CODE)
+        if target == 'absolute_file':
+            argument = str(path)
+        elif target == 'internal_symlink':
+            (workspace / 'alias.py').symlink_to(path.name)
+            argument = 'alias.py'
     records = [{'type':'tool_use','name':'write_file','tool_call_id':'bad-path',
-                'input':{'path':'loop/candidate.py','content':CODE}},
+                'input':{'path':argument,'content':CODE}},
         {'type':'tool_result','name':'write_file','tool_call_id':'bad-path','is_error':False,
          'output':json.dumps({'verified':True,'bytes_written':len(CODE.encode())})}]
-    assert launcher._file_write_observations(records, tmp_path) == []
+    observed = launcher._file_write_observations(records, workspace)
+    if target in {'relative_file', 'absolute_file', 'internal_symlink'}:
+        assert len(observed) == 1
+        assert observed[0]['target_path_sha256'] == hashlib.sha256(str(path.resolve()).encode()).hexdigest()
+        assert observed[0]['content_sha256'] == hashlib.sha256(path.read_bytes()).hexdigest()
+        assert observed[0]['verified'] is True
+    else:
+        assert observed == []
 
 
 def test_unexpected_provenance_failure_cannot_skip_private_cleanup_or_receipt(tmp_path, monkeypatch):

@@ -32,6 +32,19 @@ MAX_SHEET_GRID = 100000
 MAX_WORKBOOK_GRID = 200000
 MODES = {'rows': '--json', 'sheets': '--sheets', 'formulas': '--formulas'}
 
+# openpyxl imports mimetypes even for a read-only workbook. Its defaults are
+# sufficient here. Avoid probing host MIME files outside the helper sandbox.
+_HELPER_MAIN = """
+import mimetypes
+import runpy
+import sys
+
+mimetypes.knownfiles = []
+mimetypes.init(files=[])
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name='__main__')
+"""
+
 
 def current_revisions():
     from .skill_verification import VERIFIER_REVISION
@@ -272,7 +285,7 @@ def _run_helper(raw, helper, binding, mode, sheet):
         script.chmod(0o400)
         stdout, stderr = job / 'stdout.json', job / 'stderr.log'
         argv = ['/usr/bin/sandbox-exec', '-p', _profile(job, stdout, stderr),
-                sys.executable, '-I', '-B', str(script), str(source), MODES[mode]]
+                sys.executable, '-I', '-B', '-c', _HELPER_MAIN, str(script), str(source), MODES[mode]]
         if sheet is not None:
             argv.extend(['--sheet', sheet])
         env = {'PATH': '/usr/bin:/bin', 'HOME': str(job), 'TMPDIR': str(job),

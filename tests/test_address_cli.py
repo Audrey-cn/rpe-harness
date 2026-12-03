@@ -35,6 +35,36 @@ def test_cli_needs_context_and_unsupported_have_distinct_nonzero_codes(tmp_path,
     assert json.loads(capsys.readouterr().out)['status'] == 'unsupported'
 
 
+@pytest.mark.parametrize('source,options,status,code,missing', [
+    ('data.csv', {'operator': 'equals', 'value': 'APAC'}, 'ready', 0, None),
+    ('absent.csv', {'operator': 'equals', 'value': 'APAC'}, 'needs_context', 3, 'execution.input_path'),
+    ('data.csv', {'operator': 'equals'}, 'needs_context', 3, 'execution.value'),
+    ('data.csv', {'operator': 'gt', 'value': '100'}, 'unsupported', 2, None),
+])
+def test_assess_checks_real_filter_contract_without_starting_a_task(tmp_path, capsys, source,
+                                                                      options, status, code, missing):
+    import hashlib
+    from rpe_harness.cli import main
+
+    contents = b'id,region\n0041,APAC\n'
+    (tmp_path / 'data.csv').write_bytes(contents)
+    request = tmp_path / 'request.json'
+    request.write_text(json.dumps({
+        'goal': 'Filter customers', 'capability': 'tabular.filter', 'constraints': [],
+        'execution': {'input_path': source, 'output_path': 'result.csv', 'column': 'region', **options},
+    }))
+    assert main(['capabilities', 'assess', '--workspace', str(tmp_path), '--extracted', str(request)]) == code
+    result = json.loads(capsys.readouterr().out)
+    assert result['status'] == status
+    if status == 'ready':
+        assert result['input_sha256'] == hashlib.sha256(contents).hexdigest()
+    if missing:
+        assert result['missing'] == [missing]
+    if status == 'unsupported':
+        assert "'gt' is unsupported" in result['errors'][0]
+    assert {path.name for path in tmp_path.iterdir()} == {'data.csv', 'request.json'}
+
+
 def test_http_public_entry_uses_same_catalog_without_running_business_task(tmp_path):
     from rpe_harness.server import HarnessHandler
     from rpe_harness.runtime import HarnessRuntime

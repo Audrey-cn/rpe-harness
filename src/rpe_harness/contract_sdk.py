@@ -449,6 +449,18 @@ def _parse_csv(raw: bytes, encoding: str, delimiter: str) -> list[list[str]]:
     return rows
 
 
+class UnsupportedContractOption(ValueError):
+    """A well-formed request asks for a feature outside the contract."""
+
+
+class MissingContractOption(ValueError):
+    """The contract needs a particular execution parameter to assess the request."""
+
+    def __init__(self, field: str):
+        self.field = field
+        super().__init__(f'missing execution option: {field}')
+
+
 def _filter_validate(options: dict[str, Any], raw: bytes) -> dict[str, Any]:
     allowed = {'column', 'operator', 'value', 'values', 'encoding', 'delimiter'}
     unknown = set(options) - allowed
@@ -456,10 +468,15 @@ def _filter_validate(options: dict[str, Any], raw: bytes) -> dict[str, Any]:
         raise ValueError(f'unsupported tabular.filter options: {sorted(unknown)}')
     column = options.get('column')
     operator = options.get('operator')
+    for field in ('column', 'operator'):
+        if field not in options:
+            raise MissingContractOption(field)
     if not isinstance(column, str) or not column.strip():
         raise ValueError('column must be a nonempty string')
+    if not isinstance(operator, str) or not operator.strip():
+        raise ValueError('operator must be a nonempty string')
     if operator not in _FILTER_OPERATORS:
-        raise ValueError(f'operator must be one of {sorted(_FILTER_OPERATORS)}')
+        raise UnsupportedContractOption(f'operator {operator!r} is unsupported; expected one of {sorted(_FILTER_OPERATORS)}')
     encoding = options.get('encoding', 'utf-8')
     delimiter = options.get('delimiter', ',')
     if not isinstance(encoding, str):
@@ -480,10 +497,14 @@ def _filter_validate(options: dict[str, Any], raw: bytes) -> dict[str, Any]:
         'delimiter': delimiter,
     }
     if operator in {'equals', 'not_equals'}:
-        if 'value' not in options or not isinstance(options['value'], str):
+        if 'value' not in options:
+            raise MissingContractOption('value')
+        if not isinstance(options['value'], str):
             raise ValueError(f'operator {operator} requires a string value')
         normalized['value'] = options['value']
     elif operator == 'in':
+        if 'values' not in options:
+            raise MissingContractOption('values')
         vals = options.get('values')
         if not isinstance(vals, list) or not vals or any(not isinstance(v, str) for v in vals):
             raise ValueError('operator in requires a nonempty list of strings in values')
@@ -528,7 +549,19 @@ def _filter_verify(plan: PluginExecutionPlan, raw_input: bytes, staged_bytes: by
     src_rows = _parse_csv(raw_input, opts['encoding'], opts['delimiter'])
     out_rows = _parse_csv(staged_bytes, opts['encoding'], opts['delimiter'])
     col_idx = src_rows[0].index(opts['column'])
-    expected = [src_rows[0]] + [row for row in src_rows[1:] if _matches_filter(row[col_idx], opts)]
+    # Derive the expected rows from the source and the contract's membership
+    # rules. An incorrect producer predicate must never define its own oracle.
+    source_rows = iter(src_rows)
+    expected = [next(source_rows)]
+    operator = opts['operator']
+    if operator == 'not_empty':
+        expected.extend(row for row in source_rows if row[col_idx] and not row[col_idx].isspace())
+    elif operator in {'in', 'equals', 'not_equals'}:
+        allowed = set(opts['values']) if operator == 'in' else {opts['value']}
+        include_members = operator != 'not_equals'
+        expected.extend(row for row in source_rows if (row[col_idx] in allowed) == include_members)
+    else:
+        raise ValueError(f'no verification rule for operator: {operator}')
     header_match = out_rows[0] == src_rows[0]
     rows_exact = out_rows == expected
     checks = {
@@ -539,6 +572,11 @@ def _filter_verify(plan: PluginExecutionPlan, raw_input: bytes, staged_bytes: by
     return {
         'passed': all(checks.values()),
         'checks': checks,
+        'verification_basis': {
+            'expected_rows': 'recomputed from the original input and the approved filter options',
+            'independent_of_producer': ['row selection predicate'],
+            'shared_with_producer': ['CSV parser'],
+        },
         'input_rows': len(src_rows) - 1,
         'output_rows': len(out_rows) - 1,
         'removed_rows': (len(src_rows) - 1) - (len(out_rows) - 1),

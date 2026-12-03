@@ -224,6 +224,60 @@ def test_recursive_native_draft_retains_raw_bytes_and_continues(plan, monkeypatc
     assert api().verify_v115_evidence(destination)['verified'] is True
 
 
+@pytest.mark.parametrize('recursion_limit', [1000, 10000])
+def test_recursive_draft_rejection_does_not_depend_on_verifier_stack_limit(
+        plan, monkeypatch, tmp_path, recursion_limit):
+    nested = None
+    for _ in range(700):
+        nested = [nested]
+    raw = json.dumps({'capability': 'tabular.deduplicate', 'constraints': [], 'execution': {},
+                      'requirements': [nested], 'unresolved': []})
+    _, record, _ = _run_invalid_candidate(plan, monkeypatch, None, candidate_raw=raw)
+    assert record['candidate_rejection']['reason'] == 'recursive_draft_json'
+    destination = tmp_path/'public'
+    shared.export_v111_evidence(plan['root'], destination)
+    original_limit = sys.getrecursionlimit()
+    try:
+        sys.setrecursionlimit(recursion_limit)
+        verified = api().verify_v115_evidence(destination)
+    finally:
+        sys.setrecursionlimit(original_limit)
+    assert verified['verified'] is True
+
+
+@pytest.mark.parametrize('tamper', ['raw_bytes', 'shallow_replacement'])
+def test_recursive_draft_rejection_binds_raw_bytes_and_actual_depth(
+        plan, monkeypatch, tmp_path, tamper):
+    import base64
+    raw = '[' * 16000 + '0' + ']' * 16000
+    _, record, _ = _run_invalid_candidate(plan, monkeypatch, None, candidate_raw=raw)
+    destination = tmp_path/'public'
+    shared.export_v111_evidence(plan['root'], destination)
+    path = destination/'summary.json'
+    summary = shared._read(path)
+    row = next(row for row in summary['records'] if row['trial_id'] == record['trial_id'])
+    replacement = b'[0]' if tamper == 'shallow_replacement' else (raw + ' ').encode()
+    row['original_invalid_candidate_base64'] = base64.b64encode(replacement).decode()
+    if tamper == 'shallow_replacement':
+        row['candidate_rejection']['sha256'] = shared._sha(replacement)
+    summary.pop('sha256')
+    path.unlink()
+    shared._save(path, summary)
+    assert api().verify_v115_evidence(destination)['verified'] is False
+
+
+def test_quoted_brackets_remain_an_ordinary_invalid_candidate(plan, monkeypatch, tmp_path):
+    candidate = {'capability': 'tabular.deduplicate', 'constraints': [], 'execution': {},
+                 'requirements': [], 'unresolved': {}, 'extra': '[{\\\"' * 3000}
+    _, record, _ = _run_invalid_candidate(plan, monkeypatch, candidate)
+    assert record['error_code'] == 'invalid_draft_shape'
+    assert record['original_invalid_candidate'] == candidate
+    assert 'original_invalid_candidate_base64' not in record
+    destination = tmp_path/'public'
+    shared.export_v111_evidence(plan['root'], destination)
+    assert api().verify_v115_evidence(destination)['verified'] is True
+
+
 def test_native_value_gate_uses_real_prepared_context_and_portable_content_hash(plan):
     trial = next(row for row in plan['sessions'] if row['arm'] == 'native' and row['case_id'] == 'cold-inventory')
     draft = {'capability': 'xlsx.inspect', 'constraints': [], 'execution': {'mode': 'rows'},

@@ -1,0 +1,39 @@
+{
+  "accepted_sha256": "5f431f080a93fbe7a9bcffb37bfef5d72e6de6cd4d67ae644434c009f7ed7554",
+  "elapsed_seconds": {
+    "reconcile": 1.0,
+    "release_to_exit": 1.1,
+    "terminal_replay": 0.25
+  },
+  "gate_opened": {
+    "monotonic_ns": 2100000000
+  },
+  "original": {
+    "exit": {
+      "monotonic_ns": 2000000000
+    },
+    "launch": {
+      "monotonic_ns": 1000000000
+    },
+    "wait_code": 1
+  },
+  "pending_sha256": "08f1f90eb3ed12777d34b2c3e7fed41e040717129ccbb0a710357c24481cd921",
+  "reconcile": {
+    "exit": {
+      "monotonic_ns": 3200000000
+    },
+    "launch": {
+      "monotonic_ns": 2200000000
+    },
+    "wait_code": 0
+  },
+  "replay": {
+    "exit": {
+      "monotonic_ns": 4250000000
+    },
+    "launch": {
+      "monotonic_ns": 4000000000
+    },
+    "wait_code": 0
+  }
+}

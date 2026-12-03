@@ -46,11 +46,17 @@ def invoke(config, command):
         'args': args, 'arguments_sha256': digest_json(args)}
     observer = native.NativeExecutionObserver(config)
     observer.before(before)
-    child = subprocess.run(['/bin/bash', '-c', command], cwd=config['workspace'],
-        env={key: value for key, value in os.environ.items() if not key.startswith(('PYTHON', 'DYLD_', 'LD_'))},
-        capture_output=True, text=True, timeout=5)
-    row, = observer.after({**before, 'status': 'succeeded' if child.returncode == 0 else 'failed',
-        'tool_exit_code': child.returncode})
+    child = None
+    try:
+        child = subprocess.run(['/bin/bash', '-c', command], cwd=config['workspace'],
+            env={key: value for key, value in os.environ.items() if not key.startswith(('PYTHON', 'DYLD_', 'LD_'))},
+            capture_output=True, text=True, timeout=5)
+    finally:
+        # A failed launch must also stop the observer, rather than leave its
+        # 60-second scan running into later tests.
+        row, = observer.after({**before,
+            'status': 'succeeded' if child is not None and child.returncode == 0 else 'failed',
+            'tool_exit_code': child.returncode if child is not None else None})
     return child, row
 
 
@@ -162,10 +168,12 @@ def test_argv_probe_failure_distinguishes_exec_from_current_image(staged_case, m
     config, argv = staged_case
     del config['stdout_name']
     release = Path(config['workspace'])/'release-launcher'
+    ready = Path(str(release)+'.ready')
     exec_changed = mode != 'live-unchanged'
     launch = ('os.execv(shell[0], shell)' if exec_changed else
               'raise SystemExit(subprocess.call(shell))')
     launcher = ('import os,subprocess,sys,time\n'
+                'open(sys.argv[1]+".ready", "w").close()\n'
                 'while not os.path.exists(sys.argv[1]): time.sleep(.002)\n'
                 'shell = ["/bin/bash", "-c", sys.argv[2]]\n'+launch)
     script = 'sleep .1; '+shlex.join(argv)+' > output.json; :'
@@ -187,6 +195,14 @@ def test_argv_probe_failure_distinguishes_exec_from_current_image(staged_case, m
 
     def arguments(probe, pid):
         nonlocal frozen
+        # The initial fork/exec can briefly expose the Python image before
+        # KERN_PROCARGS2 is readable. Start the intended argv failure only once
+        # the launcher has entered its Python body, independently of release.
+        deadline = time.monotonic() + 2
+        while not ready.exists() and time.monotonic() < deadline:
+            time.sleep(.002)
+        if not ready.exists():
+            raise TimeoutError('test launcher did not become ready')
         values, environment = original(probe, pid)
         if values[1:4] != ['-I', '-c', launcher]:
             return values, environment
