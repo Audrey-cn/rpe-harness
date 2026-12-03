@@ -23,6 +23,7 @@ from .hermes_skills import (IDS, WorkflowStore, _identity, _actual_policy, _raw_
 from .review_skills import (PHASE_TOOL, selection_for, validate_selection, model_skill,
                             restore_review_skill)
 from ..review_quotes import request_quote_anchors
+from ..skill_catalog import QUERY_INPUT_FORMATS
 
 
 REVIEW_CONTRACT = (
@@ -210,7 +211,8 @@ def _messages(config, state, *, recovery=False):
             phase = state['phase']
             if phase == 'discover':
                 hint = ('Search actual installed skill metadata with rpe_discover(q). Use a concise search phrase '
-                        'matching the request, including likely English terms from skill descriptions. Discovery '
+                        'matching the request, including likely English terms from skill descriptions. Add '
+                        'input_format and output_mode when the requested input and deliverable specify them. Discovery '
                         'never grants authority. Do not restrict the search to a capability ID.')
             elif phase == 'select':
                 hint = ('Choose exactly one returned skill_id with rpe_select, or skill_id="__no_skill__" when the task needs '
@@ -308,10 +310,10 @@ def review_extension(db_path, workspace, *, raw, source_ref, catalog_root=None, 
                 if bundle != state.get('review_context'):
                     raise ValueError('parent and native review sources differ')
             if operation == 'discover':
-                if not skills or set(arguments) != {'q'}:
+                if not skills or 'q' not in arguments or set(arguments) - {'q', 'input_format', 'output_mode'}:
                     raise ValueError('invalid real skill discovery')
-                result = skills.query(arguments['q'], capability=None, include_cold=True,
-                                      snapshot_id=snapshot_id, limit=5)
+                result = skills.query(arguments['q'], input_format=arguments.get('input_format'),
+                                      output_mode=arguments.get('output_mode'), snapshot_id=snapshot_id, limit=5)
                 state.update(phase='select', candidates=[model_skill(row) for row in result['candidates']])
                 workflows.put(state)
                 return {'status': 'discovered', 'candidates': state['candidates'],
@@ -427,7 +429,10 @@ def register_review_workflow(ctx, *, store, workspace, python, error_path):
     schemas = {'rpe_propose': schema,
         'rpe_discover': {'name': 'rpe_discover', 'description': 'Search real installed skill metadata; grants no authority.',
             'parameters': {'type': 'object', 'additionalProperties': False, 'required': ['q'],
-                           'properties': {'q': {'type': 'string', 'minLength': 1, 'maxLength': 4096}}}},
+                           'properties': {'q': {'type': 'string', 'minLength': 1, 'maxLength': 4096},
+                               'input_format': {'type': 'string', 'enum': list(QUERY_INPUT_FORMATS)},
+                               'output_mode': {'type': 'string', 'enum': list(MODES),
+                                               'description': 'Filter by the xlsx.inspect JSON output mode.'}}}},
         'rpe_select': {'name': 'rpe_select', 'description': 'Select a returned skill_id, or __no_skill__ when no skill is needed.',
             'parameters': {'type': 'object', 'additionalProperties': False, 'required': ['skill_id'],
                            'properties': {'skill_id': {'type': 'string',

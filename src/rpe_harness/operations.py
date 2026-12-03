@@ -18,7 +18,7 @@ import stat
 import uuid
 
 from .file_lock import NOFOLLOW, lock_exclusive, unlock
-from .intent import _bounded, _identity
+from .intent import _bounded, _identity, _path
 from .proposal import ProposalStore, create_proposal
 from .skill_catalog import _absolute
 from .storage import RunStore, canonical_json
@@ -209,17 +209,21 @@ class TaskOperations:
             'artifact': copy.deepcopy(run['artifact']) if run else None,
             'execution_result': execution_result}
 
-    def start_task(self, request, host_context):
+    def start_task(self, request, host_context, *, from_operation=None):
         """Accept text or ``{raw|task, draft}``; save review, never authority.
 
         ``owner``, ``session_id`` and ``workspace`` come from the trusted host
         context. All other context metadata is bounded JSON. Optional selected
         sources use the existing review_context bundle and its hash semantics.
+        from_operation binds a new draft to a verified output in the same
+        owner/workspace; the new session still needs its own approval.
         """
         _bounded(host_context)
         if type(host_context) is not dict:
             raise ValueError('host_context must be an object')
         context = json.loads(canonical_json(host_context))
+        if 'upstream_artifact' in context:
+            raise ValueError('upstream_artifact is derived from a verified operation')
         for name in ('owner', 'session_id'):
             _identity(context.get(name), name)
         workspace = _absolute(context.get('workspace', ''))
@@ -234,15 +238,44 @@ class TaskOperations:
                 ('raw' in request and 'task' in request)):
             raise ValueError('request requires raw or task, an optional draft, and proposal options only')
         request = copy.deepcopy(request)
+        predecessor_digest = None
+        if from_operation is not None:
+            prior = self.show_task(from_operation, context['owner'])
+            if prior['status'] == 'forbidden' or prior['host_context']['workspace'] != str(workspace):
+                return self._forbidden()
+            artifact = prior['artifact'] or {}
+            if (prior['status'] != 'succeeded' or artifact.get('published') is not True
+                    or prior['run']['verification'].get('passed') is not True):
+                return {'status': 'needs_context', 'missing': ['verified_upstream_artifact']}
+            draft = request.get('draft')
+            if not isinstance(draft, dict) or not isinstance(draft.get('execution'), dict):
+                return {'status': 'needs_context', 'missing': ['draft.execution']}
+            execution = draft['execution']
+            supplied = execution.get('input_path')
+            path = artifact['path']
+            if supplied is not None:
+                try:
+                    matches = _path(supplied, workspace) == path
+                except (OSError, ValueError):
+                    matches = False
+                if not matches:
+                    return {'status': 'conflict', 'error_code': 'upstream_input_path_mismatch'}
+            execution['input_path'] = path
+            predecessor_digest = artifact['sha256']
+            context['upstream_artifact'] = {'operation_id': from_operation, 'run_id': prior['run_id'],
+                                            'sha256': predecessor_digest}
         raw = request.get('raw', request.get('task'))
         operation_id = uuid.uuid4().hex
         # Identical drafts from two operations must not share approval authority.
-        source_ref = 'host:' + hashlib.sha256(canonical_json(
-            [context.get('source_ref', 'host-request'), operation_id]).encode()).hexdigest()
+        source_parts = [context.get('source_ref', 'host-request'), operation_id]
+        if from_operation is not None:
+            source_parts.append(context['upstream_artifact'])
+        source_ref = 'host:' + hashlib.sha256(canonical_json(source_parts).encode()).hexdigest()
         options = {key: request[key] for key in _REQUEST_FIELDS - {'raw', 'task', 'draft'}
                    if key in request}
         proposal = create_proposal(raw, request.get('draft', {}), db_path=self.db_path,
-            workspace=workspace, session_id=context['session_id'], source_ref=source_ref, **options)
+            workspace=workspace, session_id=context['session_id'], source_ref=source_ref,
+            expected_input_sha256=predecessor_digest, **options)
         if 'proposal_id' not in proposal:
             # Invalid raw is not accepted as a durable operation.
             return proposal

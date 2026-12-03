@@ -9,7 +9,7 @@ import re
 import sqlite3
 
 from .capability_catalog import _canonical, validate_catalog_source
-from .contract_sdk import path_format
+from .contract_sdk import MissingContractOption, UnsupportedContractOption, path_format
 from .path_binding import source_digest_nofollow
 from .skill_catalog import _absolute, validate_skill_binding
 from .tasks import plan_from_request
@@ -174,7 +174,18 @@ def interpret_intent(extracted, *, catalog, workspace, session_id, source_ref, s
                    'execution': execution, 'source_ref': source_ref, 'session_id': session_id}
         # An event is stable within one real session/source and exact extraction.
         request['event_id'] = 'address-' + _sha(request)
-        plan = plan_from_request(request)
+        try:
+            Path(execution['input_path']).lstat()
+        except FileNotFoundError:
+            return _failure('needs_context', missing=['execution.input_path'],
+                            errors=['input file does not exist'], catalog_sha256=catalog.snapshot_id)
+        try:
+            plan = plan_from_request(request)
+        except MissingContractOption as error:
+            return _failure('needs_context', missing=['execution.' + error.field],
+                            errors=[str(error)], catalog_sha256=catalog.snapshot_id)
+        except UnsupportedContractOption as error:
+            return _failure('unsupported', errors=[str(error)], catalog_sha256=catalog.snapshot_id)
         if catalog.snapshot_id != resolved['catalog_sha256']:
             raise ValueError('catalog changed during interpretation')
         result = {'status': 'ready', 'request': request,
@@ -187,6 +198,20 @@ def interpret_intent(extracted, *, catalog, workspace, session_id, source_ref, s
         return result
     except (ValueError, TypeError, KeyError, OSError, RecursionError) as error:
         return _failure('rejected', errors=[str(error)])
+
+
+def assess_contract(extracted, *, catalog, workspace):
+    """Read-only readiness check. Returns evidence without making a proposal or granting approval."""
+    result = interpret_intent(extracted, catalog=catalog, workspace=workspace,
+                              session_id='assessment', source_ref='assessment')
+    if result['status'] != 'ready':
+        return result
+    return {'status': 'ready', 'capability': result['request']['capability'],
+            'catalog_sha256': result['catalog_sha256'], 'input_sha256': result['input_sha256']}
+
+
+class ChangedStateInput(ValueError):
+    """The current input differs from the content-bound request."""
 
 
 def _validate_document(document, *, session_id, catalog_sha256):
@@ -207,7 +232,7 @@ def _validate_document(document, *, session_id, catalog_sha256):
             raise ValueError('minimal state paths changed')
     budget = 1048576 if request['capability'] == 'json.normalize' else 16 * 1024 * 1024 if request['capability'] == 'xlsx.inspect' else None
     if source_digest_nofollow(request['execution']['input_path'], budget) != document['input_sha256']:
-        raise ValueError('minimal state source input changed')
+        raise ChangedStateInput('minimal state source input changed')
     source = document['catalog_source']
     if source is not None:
         validate_catalog_source(source)
@@ -247,7 +272,7 @@ class MinimalStateStore:
             raise ValueError('minimal state source conflict')
         # Capture cannot accept a caller's invented shape or bypass a real probe.
         if plan_from_request(document['request']).input_sha256 != document['input_sha256']:
-            raise ValueError('minimal state source input changed')
+            raise ChangedStateInput('minimal state source input changed')
         raw = _canonical(document)
         state_id = hashlib.sha256(raw).hexdigest()
         with self._connect() as db:

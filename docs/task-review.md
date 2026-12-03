@@ -1,5 +1,20 @@
 # 自然语言任务审阅
 
+## 预演 CSV 的两个处理顺序
+
+要核对「按键保留首条」与「按列等值过滤」交换顺序后的结果，可以在本地运行以下命令。重复传入 `--key-column` 即可使用复合键。
+
+```sh
+./scripts/rpe preview csv-order --source receipts.csv \
+  --key-column 仓库 --key-column 收据号 --filter-column 数量 --filter-value '99'
+```
+
+输入为无 BOM 的 UTF-8 逗号分隔 CSV，上限 65,536 字节。键和过滤值按原字符串比较，保留前导零。过滤值可以为空字符串，去重键须包含非空白字符。工具一次读取原件，在私有临时目录中按两种顺序运行现有合约并逐步验证，随后清理中间文件。
+
+输出写到标准输出，使用 `rpe.csv-order-preview/v1` 和 `status=preview_only`。顶层 `header` 是公共表头，两分支 `dedup_then_filter` 与 `filter_then_dedup` 各提供完整数据行 `rows`、行数 `row_count` 及内容摘要 `rows_sha256`。摘要覆盖表头与数据行的紧凑 UTF-8 JSON，按键排序且保留 Unicode。顶层 `source_sha256` 标识本次读取的原始字节。相同结果仅说明这份输入上的两种顺序相同。需要正式产物时，在 Host 中针对实际输入、输出和操作顺序重新发起并确认。
+
+## 审阅自然语言任务
+
 1.15 可显式添加 `review draft --review-profile values-v1`，在确认前核对引用中的编码、分隔符和受支持枚举字面值。冲突保留原草稿并阻止确认，完整审阅也会显示参数核验的局限；未映射的要求和建议默认值仍需审阅者判断。
 
 日常 Hermes 默认供应商与本轮验证供应商不同时，可使用 `--host-settings PATH`。该文件只供父进程读取，包含 `provider`、`model`、`base_url`、`api_key` 四项；目前隔离入口仅支持 Xiaomi。原文件加入宿主拒读范围，复制出的会话配置沿用现有保护，内容不进入结果。未指定时仍读取日常设置；本选项不会修改日常配置。它是可选的宿主运行配置，业务请求仍直接使用自然语言。

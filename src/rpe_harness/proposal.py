@@ -26,7 +26,7 @@ import unicodedata
 from .file_lock import NOFOLLOW, NONBLOCK, lock_exclusive, unlock
 
 from .capability_catalog import _canonical, build_catalog
-from .intent import (MAX_INTENT_BYTES, MinimalStateStore, _bounded, _identity,
+from .intent import (MAX_INTENT_BYTES, ChangedStateInput, MinimalStateStore, _bounded, _identity,
                      _normal_execution, interpret_intent)
 from .skill_catalog import _absolute
 from .context import ContextStore, SourceRef
@@ -213,7 +213,7 @@ def render_review(document):
 
 def create_proposal(raw, draft, *, db_path, workspace, session_id, source_ref,
                     catalog_root=None, skill_snapshot_id=None, review_context=None,
-                    skill_selection=None, value_evidence=False):
+                    skill_selection=None, value_evidence=False, expected_input_sha256=None):
     """Validate one model draft without granting confirmation or writing output."""
     try:
         _identity(session_id, 'session_id')
@@ -295,7 +295,8 @@ def create_proposal(raw, draft, *, db_path, workspace, session_id, source_ref,
                     if recovery['status'] != 'ready':
                         missing += ['execution.' + name for name in recovery['missing']]
                         missing += ['context.' + name for name in recovery['conflicts']]
-                        missing.append('verified_context_recovery')
+                        if recovery['status'] != 'conflict' or recovery['issues']:
+                            missing.append('verified_context_recovery')
                         errors.append('context recovery is ' + recovery['status'] + ': ' + _shown(recovery['issues']))
                     # An explicit source may reveal an omission, but it does not
                     # rewrite the model's draft or its requirement mappings.
@@ -322,16 +323,24 @@ def create_proposal(raw, draft, *, db_path, workspace, session_id, source_ref,
                 result = interpret_intent(extracted, catalog=catalog, workspace=root,
                     session_id=session_id, source_ref=source_ref)
                 if result['status'] == 'ready':
+                    if expected_input_sha256 is not None and result['input_sha256'] != expected_input_sha256:
+                        return {'status': 'conflict', 'error_code': 'upstream_artifact_changed'}
                     status = 'awaiting_confirmation'
                     machine = contract_from_plan(plan_from_request(result['request']))
                 else:
                     status = 'unsupported' if result['status'] == 'unsupported' else 'needs_context'
-                    missing += result.get('missing', []) or ['valid_execution_contract']
+                    if status == 'needs_context':
+                        missing += result.get('missing', []) or ['valid_execution_contract']
                     errors += result.get('errors', [])
     minimal_id = None
     if status == 'awaiting_confirmation':
-        minimal_id = MinimalStateStore(db_path).capture(result, session_id=session_id,
-                                                       source_ref=source_ref)['state_id']
+        try:
+            minimal_id = MinimalStateStore(db_path).capture(result, session_id=session_id,
+                                                           source_ref=source_ref)['state_id']
+        except ChangedStateInput:
+            if expected_input_sha256 is None:
+                raise
+            return {'status': 'conflict', 'error_code': 'upstream_artifact_changed'}
     document = {'schema_version': _SCHEMA, 'status': status,
         'source': {'raw': raw, 'source_sha256': hashlib.sha256(raw.encode()).hexdigest(),
                    'session_id': session_id, 'source_ref': source_ref},

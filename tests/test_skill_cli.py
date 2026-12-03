@@ -74,10 +74,16 @@ def test_skill_sync_query_lookup_trust_materialize(api, parser, tmp_path, skills
     assert synced['added'] == ['productivity/xlsx']
     snapshot = synced['snapshot_id']
     query = invoke(api, parser, ['skills', 'query', *skills_args, '--query', 'xlsx',
-        '--input-format', 'xlsx', '--capability', 'xlsx.inspect', '--limit', '1',
+        '--input-format', 'xlsx', '--capability', 'xlsx.inspect', '--output-mode', 'sheets', '--limit', '1',
         '--snapshot-id', snapshot])
     assert query['kind'] == 'suggestion_only'
     assert query['candidates'][0]['adapter_status'] == 'untrusted'
+    assert query['candidates'][0]['matched_output_mode'] == 'sheets'
+    sort_request = ['skills', 'query', *skills_args, '--query', 'Sort the rows of this Excel workbook by amount.']
+    assert invoke(api, parser, sort_request)['candidates'] == []
+    formulas = invoke(api, parser, ['skills', 'query', *skills_args, '--query', 'Read cell formulas in the workbook'])
+    assert formulas['candidates'][0]['matched_output_mode'] == 'formulas'
+    assert invoke(api, parser, [*sort_request, '--output-mode', 'sheets'])['candidates'] == []
     binding = invoke(api, parser, ['skills', 'trust', 'productivity/xlsx', *skills_args,
         '--snapshot-id', snapshot])
     assert binding['snapshot_id'] == snapshot
@@ -104,6 +110,20 @@ def test_cold_skills_are_included_by_default_and_can_be_excluded(api, parser, tm
     invoke(api, parser, ['skills', 'temperature', 'productivity/xlsx', *skills_args,
         '--temperature', 'warm'])
     assert invoke(api, parser, [*query, '--exclude-cold'])['candidates'][0]['temperature'] == 'warm'
+
+
+def test_declared_input_format_filters_the_requested_inspection_capability(api, parser, tmp_path, skills_args):
+    synchronize(api, parser, tmp_path, skills_args)
+    base = ['skills', 'query', *skills_args, '--query', 'xlsx']
+    inspect = [*base, '--capability', 'xlsx.inspect']
+    for fmt in ('tsv', 'txt', 'csv', 'json', 'pdf', 'docx'):
+        for output in ([], ['--output-mode', 'rows']):
+            result = invoke(api, parser, [*inspect, '--input-format', fmt, *output])
+            assert (result['reason'], result['candidates']) == ('no_adapter', [])
+    row = invoke(api, parser, [*inspect, '--input-format', 'xlsx', '--output-mode', 'rows'])['candidates'][0]
+    assert (row['matched_output_mode'], row['executable']) == ('rows', False)
+    dedup = invoke(api, parser, [*base, '--input-format', 'csv', '--capability', 'tabular.deduplicate'])
+    assert [row['skill_id'] for row in dedup['candidates']] == ['productivity/xlsx']
 
 
 @pytest.mark.parametrize('action,options', [

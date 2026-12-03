@@ -128,6 +128,23 @@ def dispatch(env, name, args, *, native_result=None, actual_choice=None):
     return result
 
 
+def test_native_discovery_rejects_incompatible_output_even_for_trusted_skill(configured):
+    result = dispatch(configured, 'rpe_discover', {'q': 'xlsx', 'capability': 'tabular.deduplicate',
+                      'input_format': 'xlsx', 'output_mode': 'sheets'})
+    assert result['status'] == 'rejected' and result['error']['code'] == 'no_adapter'
+    assert result['candidates'] == []
+
+
+@pytest.mark.parametrize('fmt,output', [('txt', {}), ('tsv', {'output_mode': 'rows'})])
+def test_native_discovery_rejects_text_inputs_for_xlsx_inspection(configured, fmt, output):
+    schema = configured['sdk'].tools['rpe_discover']['schema']
+    assert {'txt', 'tsv'} <= set(schema['parameters']['properties']['input_format']['enum'])
+    result = dispatch(configured, 'rpe_discover', {'q': 'xlsx', 'capability': 'xlsx.inspect',
+                      'input_format': fmt, **output})
+    assert result['error']['code'] == 'no_adapter'
+    assert result['candidates'] == []
+
+
 def discover_and_load(env):
     found = dispatch(env, 'rpe_discover', {'q': 'xlsx', 'capability': 'tabular.deduplicate'})
     assert found['status'] == 'discovered'
@@ -363,7 +380,8 @@ def test_native_xlsx_helper_through_real_parent_broker_and_independent_gate(conf
     book.active.append([1, True])
     book.save(env['workspace'] / 'book.xlsx')
     book.close()
-    found = dispatch(env, 'rpe_discover', {'q': 'xlsx', 'capability': 'xlsx.inspect'})
+    found = dispatch(env, 'rpe_discover', {'q': 'xlsx', 'capability': 'xlsx.inspect', 'output_mode': 'rows'})
+    assert found['selected']['matched_output_mode'] == 'rows'
     dispatch(env, 'skill_view', {'name': found['selected']['load_name']})
     context = dispatch(env, 'rpe_context', {'facts': {'input_path': 'book.xlsx',
                        'output_path': 'inspect.json', 'mode': 'rows'}})
@@ -431,7 +449,7 @@ def test_gate_requires_context_rpc_receipt_to_match_actual_context_native_call(c
 
 def test_real_sdk_hook_projection_and_pre_tool_ordering_without_model(configured):
     env = configured
-    sdk_root = Path('/Users/audrey/.hermes/hermes-agent')
+    sdk_root = Path.home() / '.hermes' / 'hermes-agent'
     interpreter = sdk_root / '.venv/bin/python'
     if not interpreter.is_file():
         pytest.skip('installed Hermes SDK is unavailable')
@@ -572,7 +590,7 @@ def test_real_sandbox_descriptor_hash_keeps_private_files_unreadable(configured)
     book.close()
     source_root = Path(__file__).resolve().parents[1] / 'src'
     profile = session / 'scope.sb'
-    profile.write_text(sandbox_profile([session, env['workspace']], Path('/Users/audrey/.hermes'),
+    profile.write_text(sandbox_profile([session, env['workspace']], Path.home() / '.hermes',
         database=env['db'], owner_read_scope=(root, [session, env['workspace'], source_root, env['db']])))
     program = '''import hashlib,json,sys
 from pathlib import Path

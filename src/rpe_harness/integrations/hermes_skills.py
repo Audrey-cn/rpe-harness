@@ -13,6 +13,7 @@ import sqlite3
 import threading
 import uuid
 
+from ..skill_inspection import MODES
 from .hermes_gate import digest_json, _same_call
 from .hermes_skill_source import _native_skill_result, _read_owned_skill, _verified_native_skill_source
 
@@ -157,7 +158,7 @@ def _raw_policy(store, native, state, *, review_auto=False):
 
 def _compact_skill(row):
     keys = ('snapshot_id', 'skill_id', 'name', 'load_name', 'skill_sha256', 'script_sha256',
-            'adapter_status', 'executable', 'temperature', 'capabilities', 'skill_binding')
+            'adapter_status', 'executable', 'temperature', 'capabilities', 'skill_binding', 'matched_output_mode')
     return {key: row[key] for key in keys if key in row}
 
 
@@ -216,11 +217,12 @@ def skill_extension(db_path, workspace, *, catalog_root, snapshot_id, context_so
                 'operation': operation, 'arguments': arguments, 'native': native}
             workflows.put(state)
             if operation == 'discover':
-                if set(arguments) - {'q', 'input_format', 'capability'}:
+                if set(arguments) - {'q', 'input_format', 'capability', 'output_mode'}:
                     raise ValueError('unknown discovery parameters')
                 capability = arguments.get('capability', 'xlsx.inspect')
                 result = catalog.query(arguments.get('q'), input_format=arguments.get('input_format'),
-                                       capability=capability, snapshot_id=snapshot_id, limit=5)
+                                       capability=capability, output_mode=arguments.get('output_mode'),
+                                       snapshot_id=snapshot_id, limit=5)
                 candidates = [_compact_skill(row) for row in result['candidates']]
                 adapted = [row for row in candidates if row.get('executable') is True and
                            row.get('adapter_status') == 'trusted' and capability in row.get('capabilities', [])]
@@ -351,6 +353,7 @@ def _configuration():
 
 
 def register_skill_workflow(ctx, *, store, workspace, python, error_path):
+    from ..skill_catalog import QUERY_INPUT_FORMATS
     from .hermes import _CALL_CONTEXT, _execute, _mark_observer_failure
     config = _configuration()
     workspace = Path(workspace).resolve()
@@ -582,7 +585,10 @@ def register_skill_workflow(ctx, *, store, workspace, python, error_path):
     ctx.register_middleware('llm_execution', api_execution)
     ctx.register_middleware('tool_execution', middleware)
     properties = {
-        'rpe_discover': {'q': {'type': 'string', 'maxLength': 4096}, 'input_format': {'type': 'string'},
+        'rpe_discover': {'q': {'type': 'string', 'maxLength': 4096},
+                         'input_format': {'type': 'string', 'enum': list(QUERY_INPUT_FORMATS)},
+                         'output_mode': {'type': 'string', 'enum': list(MODES),
+                                         'description': 'Filter by the xlsx.inspect JSON output mode.'},
                          'capability': {'type': 'string', 'enum': ['xlsx.inspect', 'tabular.deduplicate']}},
         'rpe_context': {'facts': {'type': 'object', 'description': 'Required execution parameters, not business row data.'},
                         'source_refs': {'type': 'array', 'maxItems': 8,
@@ -595,7 +601,7 @@ def register_skill_workflow(ctx, *, store, workspace, python, error_path):
                         'items': {'type': 'string', 'enum': CONSTRAINT_FLAGS['tabular.deduplicate']}},
                      'input_path': {'type': 'string'}, 'output_path': {'type': 'string'},
                      'key_columns': {'type': 'array', 'items': {'type': 'string'}},
-                     'mode': {'type': 'string', 'enum': ['rows', 'sheets', 'formulas']},
+                     'mode': {'type': 'string', 'enum': list(MODES)},
                      'sheet': {'type': 'string'}, 'keep': {'type': 'string', 'enum': ['first']},
                      'encoding': {'type': 'string'}, 'delimiter': {'type': 'string'},
                      'capability': {'type': 'string', 'enum': ['xlsx.inspect', 'tabular.deduplicate']}}}

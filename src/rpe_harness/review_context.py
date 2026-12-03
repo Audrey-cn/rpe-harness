@@ -133,8 +133,10 @@ def recover_context(db_path, bundle, session_id, capability, execution, constrai
         raise ValueError('unsupported context capability')
     definition = candidates[0]
     if definition.get('plugin_options'):
-        requirement = CapabilityContext(capability, definition['contract_version'], tuple(
-            FactRequirement(name, 'string') for name in definition['required_execution']))
+        required = [FactRequirement(name, 'string') for name in definition['required_execution']]
+        if capability == 'tabular.filter' and execution.get('operator') in ('equals', 'not_equals'):
+            required.append(FactRequirement('value', 'string'))
+        requirement = CapabilityContext(capability, definition['contract_version'], tuple(required))
     else:
         requirement = requirements_for(capability)
     names = {item.name for item in requirement.requirements}

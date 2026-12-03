@@ -37,6 +37,7 @@ def register_host(commands):
     start.add_argument('--owner', help='trusted host owner identifier')
     start.add_argument('--session-id', help='trusted host session identifier')
     start.add_argument('--workspace', help='existing workspace directory path')
+    start.add_argument('--from-operation', help='bind input to the verified output of an earlier operation in this workspace')
     start.add_argument('--db', help='SQLite path')
 
     show = sub.add_parser('show', help='show current task state for its owner')
@@ -93,7 +94,7 @@ def dispatch_host(args):
             context = _read_json_object(args.host_context)
         else:
             context = {'owner': args.owner, 'session_id': args.session_id, 'workspace': args.workspace}
-        return api.start_task(request, context)
+        return api.start_task(request, context, from_operation=args.from_operation)
     if args.host_command == 'show':
         return api.show_task(args.operation_id, args.owner)
     if args.host_command == 'confirm':

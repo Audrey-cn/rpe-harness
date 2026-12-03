@@ -4,8 +4,42 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from rpe_harness.contract_sdk import ContractPlugin, DEFAULT_REGISTRY, PluginExecutionPlan
 from rpe_harness.runtime import HarnessRuntime
+
+
+@pytest.mark.parametrize('options,expected_ids', [
+    ({'operator': 'equals', 'value': 'APAC'}, ['0041', '0042']),
+    ({'operator': 'not_equals', 'value': 'APAC'}, ['0050', '0060', '0070']),
+    ({'operator': 'in', 'values': ['APAC', 'EMEA']}, ['0041', '0042', '0050']),
+    ({'operator': 'not_empty'}, ['0041', '0042', '0050']),
+])
+def test_filter_verifier_detects_reversed_producer_predicate(tmp_path, monkeypatch, options, expected_ids):
+    from rpe_harness import contract_sdk
+
+    source = tmp_path / 'data.csv'
+    source.write_bytes(b'id,region\n0041,APAC\n0042,APAC\n0050,EMEA\n0060, \n0070,\n')
+    output = tmp_path / 'result.csv'
+    runtime = HarnessRuntime(db_path=tmp_path / 'runs.sqlite')
+    request = {
+        'schema_version': 2, 'event_id': 'normal', 'capability': 'tabular.filter',
+        'goal': 'Filter customers by region',
+        'execution': {'input_path': str(source), 'output_path': str(output),
+                      'column': 'region', **options},
+    }
+    assert runtime.run(request)['status'] == 'succeeded'
+    assert [row.partition(',')[0] for row in output.read_text().splitlines()[1:]] == expected_ids
+    verified_path = tmp_path / 'mutant.csv'
+    request['execution']['output_path'] = str(verified_path)
+    predicate = contract_sdk._matches_filter
+    monkeypatch.setattr(contract_sdk, '_matches_filter', lambda cell, opts: not predicate(cell, opts))
+    result = runtime.run({**request, 'event_id': 'mutant'})
+    assert result['status'] == 'failed'
+    assert result['verification']['checks']['rows_match_predicate_and_order'] is False
+    assert result['verification']['verification_basis']['shared_with_producer'] == ['CSV parser']
+    assert not verified_path.exists()
 
 
 def test_tabular_filter_preserves_leading_zeros_order_and_original(tmp_path: Path):

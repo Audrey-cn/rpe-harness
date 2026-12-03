@@ -444,7 +444,8 @@ def test_plugin_invalid_options_fail_cleanly(start_task, tmp_path, capability, c
     draft = _builtin_draft(tmp_path, capability)
     execution = {**draft['execution'], **changes}
     api, operation = start_task(_draft(capability, execution, draft['constraints']))
-    assert operation['status'] == 'needs_context', operation['proposal']
+    expected = 'unsupported' if changes == {'operator': 'unsupported'} else 'needs_context'
+    assert operation['status'] == expected, operation['proposal']
     assert operation['proposal']['errors']
     assert _confirm(api, operation)['status'] == 'stale'
     assert not (tmp_path / execution['output_path']).exists()

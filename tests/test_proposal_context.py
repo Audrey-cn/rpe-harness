@@ -194,6 +194,57 @@ def test_two_explicit_sources_disagreeing_on_key_cannot_be_confirmed(tmp_path):
     assert 'key_columns' in proposal['context_recovery']['conflicts']
 
 
+def test_new_host_session_can_only_request_resolution_of_conflicting_filter_value(tmp_path):
+    from rpe_harness.host_api import HostAPI, TrustedHostAction
+    from rpe_harness.review_context import prepare_context
+
+    db = tmp_path / 'state.sqlite'
+    (tmp_path / 'customers.csv').write_text('id,region\n0041,EMEA\n0017,APAC\n')
+    api = HostAPI(db)
+    documents = [
+        {'source': 'decision', 'event_id': region, 'payload': {'text': f'Filter region equals {region}.'},
+         'facts': {'column': 'region', 'operator': 'equals', 'value': region}}
+        for region in ('APAC', 'EMEA')
+    ]
+    previous = prepare_context(db, documents, 'previous')
+    context = {'session_id': 'current', 'owner': 'fixture', 'workspace': str(tmp_path)}
+    execution = {'input_path': 'customers.csv', 'output_path': 'filtered.csv', 'column': 'region',
+                 'operator': 'equals'}
+    draft = {'capability': 'tabular.filter', 'execution': execution, 'constraints': [], 'unresolved': [],
+             'requirements': [{'text': 'Filter the authorized region.', 'quote': None,
+                               'fields': ['/capability', '/constraints', *('/execution/' + k for k in execution)]}]}
+    request = {'raw': 'Use the region in the selected decisions.', 'draft': draft}
+    rejected = api.start_task({**request, 'review_context': previous}, context)
+    assert 'verified_review_context_or_skill' in rejected['proposal']['missing']
+    # The receiving host explicitly selects both sources for its own session.
+    selected = prepare_context(db, documents, context['session_id'])
+    operation = api.start_task({**request, 'review_context': selected}, context)
+    proposal = operation['proposal']
+    assert operation['status'] == 'needs_context'
+    assert proposal['missing'] == ['context.value']
+    assert proposal['context_recovery']['status'] == 'conflict'
+    assert proposal['context_recovery']['conflicts'] == ['value']
+    assert proposal['context_recovery']['source_refs'] == selected['source_refs']
+    assert 'value' not in proposal['draft']['execution']
+    assert operation['run_id'] is None and operation['confirmation_id'] is None
+    action = TrustedHostAction(owner='fixture', operation_id=operation['operation_id'],
+                               generation=operation['generation'], digest=operation['digest'])
+    assert api.confirm_task(operation['operation_id'], operation['digest'], action)['status'] == 'stale'
+    assert not (tmp_path / 'filtered.csv').exists()
+
+    # After the host narrows the source set and the draft names the user's
+    # chosen region, the next proposal still needs its own confirmation.
+    selected = prepare_context(db, documents[:1], context['session_id'])
+    resolved = copy.deepcopy(draft)
+    resolved['execution']['value'] = 'APAC'
+    resolved['requirements'].append({'text': 'Use APAC.', 'quote': 'APAC',
+                                     'fields': ['/execution/value'], 'source_ref': selected['source_refs'][0]})
+    revised = api.start_task({**request, 'draft': resolved, 'review_context': selected}, context)
+    assert revised['status'] == 'awaiting_confirmation'
+    assert revised['confirmation_id'] is None and revised['run_id'] is None
+    assert not (tmp_path / 'filtered.csv').exists()
+
+
 @pytest.mark.parametrize('stage', ['confirm', 'resolve', 'execute'])
 def test_selected_canonical_source_is_rechecked_when_using_proposal(tmp_path, stage):
     from rpe_harness.proposal import create_proposal, ProposalStore

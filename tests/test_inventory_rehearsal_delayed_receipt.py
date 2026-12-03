@@ -18,7 +18,7 @@ def trial():
     return json.loads(FIXTURE.read_bytes())
 
 
-def verify(trial):
+def verify(trial, expected_fingerprint=ORIGINAL):
     pending, accepted, replay = (trial["receipts"][k] for k in ("pending", "accepted", "replay"))
     source = trial["source_sha256"]
     assert pending["status"] == "failed" and pending["error"] == PENDING_LOG
@@ -115,7 +115,7 @@ def verify(trial):
     }, "duration mismatch"
     assert 0 < trial["reconciliation"]["elapsed_seconds"] <= measured["reconcile"]
     canonical = json.dumps(trial, sort_keys=True, separators=(",", ":")).encode()
-    assert hashlib.sha256(canonical).hexdigest() == ORIGINAL, (
+    assert hashlib.sha256(canonical).hexdigest() == expected_fingerprint, (
         "original evidence fingerprint changed"
     )
 

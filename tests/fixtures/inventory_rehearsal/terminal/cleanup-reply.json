@@ -1,0 +1,302 @@
+{
+  "checkout": {
+    "action": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "archive_failures": 0,
+    "archive_reported_backoffs": 0,
+    "container_id": "7e24bc6abea8f1b68e0e7b982f3b91972267f12940021503c368f6c6de9b97b9",
+    "git_attempts_seconds": [
+      {
+        "attempt": 1,
+        "exit": 0,
+        "fetch_objects_and_update": 1.0,
+        "git_process": 1.75,
+        "nested_negotiation": null,
+        "nested_pack_processing": [],
+        "remote_reference_discovery": 0.4
+      }
+    ],
+    "git_retries": 0,
+    "job_id": 22,
+    "markers": [
+      [
+        "lookup",
+        "2001-01-03T00:00:00Z"
+      ],
+      [
+        "download",
+        "2001-01-03T00:00:01Z"
+      ],
+      [
+        "setup_done",
+        "2001-01-03T00:00:02Z"
+      ],
+      [
+        "checkout_action",
+        "2001-01-03T00:00:03Z"
+      ],
+      [
+        "init_start",
+        "2001-01-03T00:00:04Z"
+      ],
+      [
+        "init_end",
+        "2001-01-03T00:00:05Z"
+      ],
+      [
+        "fetch_start",
+        "2001-01-03T00:00:06Z"
+      ],
+      [
+        "fetch_command",
+        "2001-01-03T00:00:07Z"
+      ],
+      [
+        "fetch_end",
+        "2001-01-03T00:00:09Z"
+      ],
+      [
+        "worktree_start",
+        "2001-01-03T00:00:10Z"
+      ],
+      [
+        "worktree_end",
+        "2001-01-03T00:00:11Z"
+      ],
+      [
+        "target_verified",
+        "2001-01-03T00:00:12Z"
+      ],
+      [
+        "preflight",
+        "2001-01-03T00:00:13Z"
+      ]
+    ],
+    "run_id": 12,
+    "runner_id": 42,
+    "stages_seconds": {
+      "action_archive_and_extract": 1.0,
+      "action_lookup": 1.0,
+      "before_init": 1.0,
+      "checkout_action_through_next_step": 10.0,
+      "checkout_worktree": 1.0,
+      "git_configuration": 1.0,
+      "git_fetch_and_ref_check": 3.0,
+      "prepare_checkout": 1.0,
+      "repository_init": 1.0,
+      "verify_sha_and_finish_checkout": 2.0
+    },
+    "target": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "tree": "cccccccccccccccccccccccccccccccccccccccc"
+  },
+  "receipt": {
+    "case": "in-flight",
+    "cleanup": {
+      "actions": [
+        "create",
+        "start",
+        "die",
+        "destroy"
+      ],
+      "id": "7e24bc6abea8f1b68e0e7b982f3b91972267f12940021503c368f6c6de9b97b9",
+      "remaining": 0
+    },
+    "cleanup_receipt_sha256": "f7e48ed4f02f9e9b7fda2a3457ee8ee9c6f365ea6c3346261aa9c030339f093b",
+    "container": {
+      "id": "7e24bc6abea8f1b68e0e7b982f3b91972267f12940021503c368f6c6de9b97b9"
+    },
+    "dispatch_evidence": {
+      "matching_github_run_ids": [
+        12
+      ],
+      "run_attempt": 1,
+      "submission_intents": 1
+    },
+    "dispatch_intent": {
+      "attempt": 1
+    },
+    "job": {
+      "id": 22,
+      "runner_id": 42,
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Verify inventory"
+        }
+      ]
+    },
+    "log": {
+      "log_sha256": "df7eee13cc53e2cc4c095d4b5c40d4ef7467ba29c8e2b1a8e647075a9475b8c6",
+      "summaries": [
+        {
+          "release_approval": false
+        }
+      ]
+    },
+    "material_after": {
+      "attempts": 1,
+      "check_records": 1,
+      "checkpoint_sha256": "3cdd20e520b68acaff2bf80cbe4a8d8cda0fc7cb3610da29dc0b9463f82f671d",
+      "records": [
+        {
+          "checkpoint_sha256": "3cdd20e520b68acaff2bf80cbe4a8d8cda0fc7cb3610da29dc0b9463f82f671d",
+          "gate_passed": true,
+          "sha256": "be69959a975ffa25185cdd6327535a9330d4cec1ab09a0abb5152b9d278ed903"
+        }
+      ]
+    },
+    "material_before": {
+      "attempts": 0,
+      "check_records": 0,
+      "checkpoint_sha256": "3cdd20e520b68acaff2bf80cbe4a8d8cda0fc7cb3610da29dc0b9463f82f671d",
+      "records": []
+    },
+    "node_warning_annotations": 0,
+    "recovery": {
+      "check_record_sha256": "be69959a975ffa25185cdd6327535a9330d4cec1ab09a0abb5152b9d278ed903",
+      "checkpoint": "verified_result"
+    },
+    "release_after": [],
+    "release_before": [],
+    "run": {
+      "conclusion": "success",
+      "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "id": 12,
+      "run_attempt": 1
+    },
+    "run_id": 12,
+    "runner": {
+      "id": 42
+    },
+    "runner_cleanup": {
+      "owned_remaining": 0
+    },
+    "runner_instance": "fixture-cleanup-reply",
+    "status": "passed",
+    "target": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "uploaded_artifacts": 0,
+    "verified_result": {
+      "check_record_sha256": "be69959a975ffa25185cdd6327535a9330d4cec1ab09a0abb5152b9d278ed903",
+      "container_id": "7e24bc6abea8f1b68e0e7b982f3b91972267f12940021503c368f6c6de9b97b9",
+      "evidence_sha256": "34f0ed673bfc4fddbb90ac03cea35f7a14f1f17456de290173af647396e2a5ed",
+      "job_id": 22,
+      "run_id": 12,
+      "runner_id": 42
+    }
+  },
+  "transport": {
+    "action": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "action_requests": [
+      {
+        "event": "http_success",
+        "host": "api.github.com",
+        "utc": "2001-01-03T00:00:01.200000Z"
+      }
+    ],
+    "container_id": "7e24bc6abea8f1b68e0e7b982f3b91972267f12940021503c368f6c6de9b97b9",
+    "effective_origin": "https://github.com/example/project",
+    "fetches": [
+      {
+        "end": "2001-01-03T00:00:08.750000Z",
+        "exit": 0,
+        "regions_utc": {
+          "fetch_refs_end": "2001-01-03T00:00:08.600000Z",
+          "fetch_refs_start": "2001-01-03T00:00:07.600000Z",
+          "remote_refs_end": "2001-01-03T00:00:07.500000Z",
+          "remote_refs_start": "2001-01-03T00:00:07.100000Z"
+        },
+        "remote": "https://github.com/example/project",
+        "start": "2001-01-03T00:00:07Z"
+      }
+    ],
+    "job_id": 22,
+    "run_id": 12,
+    "runner_id": 42,
+    "runner_log_markers": [
+      [
+        "lookup",
+        "2001-01-03T00:00:00Z"
+      ],
+      [
+        "download",
+        "2001-01-03T00:00:01Z"
+      ],
+      [
+        "setup_done",
+        "2001-01-03T00:00:02Z"
+      ],
+      [
+        "checkout_action",
+        "2001-01-03T00:00:03Z"
+      ],
+      [
+        "init_start",
+        "2001-01-03T00:00:04Z"
+      ],
+      [
+        "init_end",
+        "2001-01-03T00:00:05Z"
+      ],
+      [
+        "fetch_start",
+        "2001-01-03T00:00:06Z"
+      ],
+      [
+        "fetch_command",
+        "2001-01-03T00:00:07Z"
+      ],
+      [
+        "fetch_end",
+        "2001-01-03T00:00:09Z"
+      ],
+      [
+        "worktree_start",
+        "2001-01-03T00:00:10Z"
+      ],
+      [
+        "worktree_end",
+        "2001-01-03T00:00:11Z"
+      ],
+      [
+        "target_verified",
+        "2001-01-03T00:00:12Z"
+      ]
+    ],
+    "target": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "tree": "cccccccccccccccccccccccccccccccccccccccc"
+  },
+  "witness": {
+    "actions": [
+      [
+        "original",
+        "dispatch"
+      ],
+      [
+        "original",
+        "listener_start"
+      ],
+      [
+        "original",
+        "finish_transaction"
+      ]
+    ],
+    "check_record_sha256": "be69959a975ffa25185cdd6327535a9330d4cec1ab09a0abb5152b9d278ed903",
+    "cleanup_acknowledged_before_cut": false,
+    "cleanup_receipt_sha256": "f7e48ed4f02f9e9b7fda2a3457ee8ee9c6f365ea6c3346261aa9c030339f093b",
+    "container_id": "7e24bc6abea8f1b68e0e7b982f3b91972267f12940021503c368f6c6de9b97b9",
+    "cut_fields": [
+      "active_job",
+      "verified_result"
+    ],
+    "exit_seconds": 3.75,
+    "job_id": 22,
+    "receipt_seconds": 2.5,
+    "resume_ns": [
+      1000000000,
+      3500000000,
+      4750000000
+    ],
+    "run_id": 12,
+    "runner_id": 42,
+    "target": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  }
+}

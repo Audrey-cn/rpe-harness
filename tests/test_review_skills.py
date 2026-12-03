@@ -35,7 +35,8 @@ def skill_env(tmp_path, monkeypatch, request):
     db, owned = tmp_path / 'runs.sqlite', tmp_path / 'owned'
     catalog = SkillCatalog(db, owned)
     catalog.sync(source)
-    catalog.trust_adapter('productivity/xlsx')
+    if getattr(request, 'param', None) != 'untrusted':
+        catalog.trust_adapter('productivity/xlsx')
     catalog.set_temperature('productivity/xlsx',
                             'warm' if getattr(request, 'param', None) == 'warm' else 'cold')
     snapshot = catalog.materialize(tmp_path / 'home/skills')
@@ -139,6 +140,16 @@ def step(env, name, args, *, native=None):
     return json.loads(response)
 
 
+@pytest.mark.parametrize('skill_env', ['untrusted'], indirect=True)
+def test_review_discovers_matching_output_without_granting_trust(skill_review):
+    found = step(skill_review, 'rpe_discover', {'q': 'Excel', 'input_format': 'xlsx', 'output_mode': 'sheets'})
+    assert found['kind'] == 'suggestion_only'
+    assert [(row['skill_id'], row['matched_output_mode'], row['executable'])
+            for row in found['candidates']] == [('productivity/xlsx', 'sheets', False)]
+    assert step(skill_review, 'rpe_select', {'skill_id': 'productivity/xlsx'})['status'] == 'discovery_only'
+    assert skill_review['catalog'].lookup('productivity/xlsx')['adapter_status'] == 'untrusted'
+
+
 @pytest.mark.parametrize('skill_env', ['quoted_deps'], indirect=True)
 def test_review_search_discovers_nonadapter_without_native_activation_or_confirmation(skill_review, monkeypatch):
     assert skill_review['catalog'].lookup('creative/painting')['dynamic'] is False
@@ -198,7 +209,7 @@ def test_native_view_with_unready_skill_cannot_advance_to_propose(skill_review):
 
 
 def test_cold_copy_uses_real_hermes_restoration_and_original_native_view(skill_env):
-    hermes_root = Path('/Users/audrey/.hermes/hermes-agent')
+    hermes_root = Path.home() / '.hermes' / 'hermes-agent'
     runtime = hermes_root / '.venv/bin/python'
     if not runtime.is_file():
         pytest.skip('installed Hermes runtime unavailable')
@@ -239,7 +250,7 @@ print(json.dumps({'source':source,'restored':str(path),
 def test_native_sandbox_records_owned_cold_skill_source(skill_env, monkeypatch):
     from rpe_harness.integrations import hermes_session
 
-    hermes_root = Path(os.environ.get('RPE_HERMES_SOURCE', '/Users/audrey/.hermes/hermes-agent')).resolve()
+    hermes_root = Path(os.environ.get('RPE_HERMES_SOURCE', Path.home() / '.hermes' / 'hermes-agent')).resolve()
     runtime = hermes_root / '.venv/bin/python'
     if not runtime.is_file():
         pytest.skip('installed Hermes runtime unavailable')
@@ -331,7 +342,7 @@ for relative in ('integrations/hermes_skills.py','integrations/hermes_gate.py','
 def test_cold_skill_review_receipts_lead_to_original_helper_execution(skill_review, monkeypatch, corruption):
     from openpyxl import Workbook
     from rpe_harness.proposal import ProposalStore
-    hermes_root = Path('/Users/audrey/.hermes/hermes-agent')
+    hermes_root = Path.home() / '.hermes' / 'hermes-agent'
     runtime = hermes_root / '.venv/bin/python'
     if not runtime.is_file() or not Path('/usr/bin/sandbox-exec').exists():
         pytest.skip('installed native Hermes/macOS helper runtime unavailable')

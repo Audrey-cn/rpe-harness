@@ -5,13 +5,63 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      inventory_check:
+        description: Verify a completed inventory in its original self-hosted workspace
+        type: boolean
+        default: false
+      inventory_run:
+        description: Original absolute release inventory run directory
+        type: string
+        default: ""
+      inventory_run_sha256:
+        description: Caller-pinned checkpoint SHA256 returned by prepare
+        type: string
+        default: ""
+      inventory_batch:
+        description: Completed batch at its original absolute directory
+        type: string
+        default: ""
 
 permissions:
   contents: write
 
 jobs:
+  inventory_check:
+    name: Optional saved release inventory check
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.inventory_check }}
+    runs-on: self-hosted
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: .inventory-gate-tool
+          clean: false
+      - name: Read-only original workspace preflight
+        env:
+          RPE_INVENTORY_ENABLED: "true"
+          RPE_INVENTORY_PHASE: verify
+          RPE_INVENTORY_RUN: ${{ inputs.inventory_run }}
+          RPE_INVENTORY_RUN_SHA256: ${{ inputs.inventory_run_sha256 }}
+          RPE_INVENTORY_BATCH: ${{ inputs.inventory_batch }}
+          RPE_INVENTORY_EXPECTED_RELEASE_REF: ${{ github.sha }}
+        run: python .inventory-gate-tool/scripts/release_inventory_preflight.py --from-env
+      - name: Verify saved inventory check
+        env:
+          RPE_INVENTORY_ENABLED: "true"
+          RPE_INVENTORY_PHASE: verify
+          RPE_INVENTORY_RUN: ${{ inputs.inventory_run }}
+          RPE_INVENTORY_RUN_SHA256: ${{ inputs.inventory_run_sha256 }}
+          RPE_INVENTORY_BATCH: ${{ inputs.inventory_batch }}
+          RPE_INVENTORY_EXPECTED_RELEASE_REF: ${{ github.sha }}
+        run: python .inventory-gate-tool/scripts/release_inventory_check.py --from-env
+
   build-and-release:
     name: Build Wheel/SDist & GitHub Release
+    needs: inventory_check
+    if: ${{ always() && (needs.inventory_check.result == 'skipped' || needs.inventory_check.result == 'success') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -72,7 +122,7 @@ jobs:
       - name: Verify distributions with twine
         run: twine check dist/*
       - name: Create GitHub Release with dist artifacts
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: success() && startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -81,7 +131,7 @@ jobs:
             --title "RPE-Harness $TAG" \
             --generate-notes
       - name: Publish to PyPI (when PYPI_API_TOKEN is configured)
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: success() && startsWith(github.ref, 'refs/tags/v')
         env:
           TWINE_USERNAME: __token__
           TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}

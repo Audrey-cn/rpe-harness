@@ -1,0 +1,18 @@
+{
+  "archive_sha256": "87233504fab0d9a472a6286d97c7dacd8ae0e98e9c592eb6e9ea5eef89f7b212",
+  "job_id": 121,
+  "run_id": 120,
+  "summaries": [
+    {
+      "status": "ready"
+    },
+    {
+      "gate_passed": true,
+      "latest_review_passed": 27,
+      "latest_review_total": 27,
+      "release_approval": false,
+      "status": "passed",
+      "verified_items": 3
+    }
+  ]
+}
