@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml)
 
-`v2.4.0` · `Linux (bwrap) / macOS (seatbelt) / Windows (Job Object)` · `Stdio MCP + 本地审批台` · `7 大内置合约 + 插件 SDK` · `MIT 许可证`
+`v2.4.1` · `Linux (bwrap) / macOS (seatbelt) / Windows (Job Object)` · `Stdio MCP + 本地审批台` · `7 大内置合约 + 插件 SDK` · `MIT 许可证`
 
 <p><a href="README.md"><strong>English</strong></a> | <strong>简体中文</strong></p>
 
@@ -50,7 +50,7 @@ flowchart LR
     ORACLE -->|验真通过| PUB["独占原子发布 + SQLite 审计回执"]
 ```
 
-### 核心能力矩阵（`v2.4.0`）
+### 核心能力矩阵（`v2.4.1`）
 
 | 模块 | 代码入口 | 核心保证 |
 | :--- | :--- | :--- |
@@ -109,10 +109,12 @@ flowchart LR
 
 ### 1. 安装（Linux / macOS / Windows 通用）
 
-**2.4.0 正式发布后可直接安装下列包。发布前可在候选分支从源码安装。**
+保留 `v2.4.0` 标签供追溯。该版本未通过 Linux 发行检查，未发布 GitHub Release 资产。[2.4.1](docs/releases/2.4.1.md) 沿用原有功能，修复了数据库路径检查可能意外释放 SQLite 锁的问题。
+
+**2.4.1 正式发布后可直接安装下列包。发布前可在候选分支从源码安装。**
 
 ```bash
-python -m pip install https://github.com/Audrey-cn/rpe-harness/releases/download/v2.4.0/rpe_harness-2.4.0-py3-none-any.whl
+python -m pip install https://github.com/Audrey-cn/rpe-harness/releases/download/v2.4.1/rpe_harness-2.4.1-py3-none-any.whl
 rpe-harness host capabilities
 ```
 

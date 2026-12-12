@@ -69,6 +69,7 @@ jobs:
           tests/test_delivery_text.py
           tests/test_hermes_delivery.py
           tests/test_long_horizon_reference.py
+          tests/test_review_execution_selection.py
           tests/test_review_explicit_parameters.py
           tests/test_review_comparison.py
           tests/test_cross_host_handoff.py

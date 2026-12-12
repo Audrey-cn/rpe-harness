@@ -58,12 +58,11 @@ def _read_only_database_path(path):
     from .path_binding import _directory
     parent = _directory(path.parent)
     try:
-        descriptor = os.open(path.name, os.O_RDONLY | NONBLOCK | NOFOLLOW, dir_fd=parent)
-        try:
-            if not stat.S_ISREG(os.fstat(descriptor).st_mode):
-                raise ValueError('read-only database must be an existing regular file')
-        finally:
-            os.close(descriptor)
+        # Closing a separate descriptor for this inode releases POSIX locks
+        # held by other SQLite connections in this process. Only inspect metadata.
+        info = os.stat(path.name, dir_fd=parent, follow_symlinks=False)
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError('read-only database must be an existing regular file')
     finally:
         os.close(parent)
     return path

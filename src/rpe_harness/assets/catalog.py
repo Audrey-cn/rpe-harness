@@ -335,17 +335,8 @@ def build_release_bundle(version_ids, db_path, destination, *, creator_identity,
             'capability-package', 'creator')
     _origin(sign_envelope({}, registry_identity, scope='registry-index'), policy,
             'registry-index', 'registry')
-    db = Path(os.path.abspath(Path(db_path).expanduser()))
-    # Validate without reading an entire database or accidentally creating a missing one.
-    with _directory(db.parent) as db_parent:
-        descriptor = os.open(db.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
-                             dir_fd=db_parent)
-        try:
-            if not stat.S_ISREG(os.fstat(descriptor).st_mode):
-                raise ValueError('explicit database must be a regular file')
-        finally:
-            os.close(descriptor)
-    store = EvolutionStore.read_only(db)
+    # The read-only store validates the database without disturbing SQLite locks.
+    store = EvolutionStore.read_only(db_path)
     versions = [store.get_version(item) for item in version_ids]
     target = Path(os.path.abspath(Path(destination).expanduser()))
     with _directory(target.parent) as parent_fd:
@@ -369,7 +360,7 @@ def build_release_bundle(version_ids, db_path, destination, *, creator_identity,
                 entries = []
                 for number, version in enumerate(versions):
                     temporary = 'export-' + str(number)
-                    export_version(version['version_id'], db, stage_path / 'packages' / temporary,
+                    export_version(version['version_id'], store.path, stage_path / 'packages' / temporary,
                                    identity=creator_identity)
                     manifest, signature, _, manifest_raw, signature_raw, asset_id = _package_at(
                         stage_fd, 'packages/' + temporary)

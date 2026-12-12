@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 import sqlite3
+import subprocess
+import sys
 
 import pytest
 
@@ -13,6 +15,42 @@ from test_asset_lifecycle import signed_asset
 from test_asset_trust import signing_key as signing_key, trusted_identity as trusted_identity
 from test_capability_catalog import trusted_catalog
 from test_json_cycle import json_run
+
+
+@pytest.mark.parametrize('journal', ['wal', 'delete'])
+def test_read_only_selection_preserves_writer_lock_across_processes(tmp_path, journal):
+    path = tmp_path / 'host.sqlite'
+    store = EvolutionStore(path, owned_root=tmp_path)
+    # A connection in this process could see SQLite's internal lock bookkeeping
+    # even if the kernel has already dropped the underlying file locks.
+    probe = """
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1], timeout=0)
+try:
+    db.execute('PRAGMA locking_mode=EXCLUSIVE')
+    db.execute('BEGIN EXCLUSIVE')
+except sqlite3.OperationalError as exc:
+    if str(exc) != 'database is locked':
+        raise
+    print('busy')
+else:
+    db.rollback()
+    print('acquired')
+finally:
+    db.close()
+"""
+
+    def contender():
+        return subprocess.check_output([sys.executable, '-I', '-c', probe, str(path)],
+                                       text=True, timeout=10).strip()
+
+    with store.connect() as db:
+        assert db.execute(f'PRAGMA journal_mode={journal}').fetchone()[0] == journal
+        db.execute('BEGIN IMMEDIATE')
+        assert contender() == 'busy'
+        EvolutionStore.read_only(path)
+        assert contender() == 'busy'
+    assert contender() == 'acquired'
 
 
 def capabilities(server):
