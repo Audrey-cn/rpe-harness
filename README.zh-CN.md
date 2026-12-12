@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml)
 
-`v2.3.2` · `Linux (bwrap) / macOS (seatbelt) / Windows (Job Object)` · `Stdio MCP + 本地审批台` · `7 大内置合约 + 插件 SDK` · `MIT 许可证`
+`v2.4.0` · `Linux (bwrap) / macOS (seatbelt) / Windows (Job Object)` · `Stdio MCP + 本地审批台` · `7 大内置合约 + 插件 SDK` · `MIT 许可证`
 
 <p><a href="README.md"><strong>English</strong></a> | <strong>简体中文</strong></p>
 
@@ -50,7 +50,7 @@ flowchart LR
     ORACLE -->|验真通过| PUB["独占原子发布 + SQLite 审计回执"]
 ```
 
-### 核心能力矩阵（`v2.3.2`）
+### 核心能力矩阵（`v2.4.0`）
 
 | 模块 | 代码入口 | 核心保证 |
 | :--- | :--- | :--- |
@@ -109,10 +109,10 @@ flowchart LR
 
 ### 1. 安装（Linux / macOS / Windows 通用）
 
-**最快方式——直接安装 [GitHub Release `v2.3.2`](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.3.2) 预构建包：**
+**2.4.0 正式发布后可直接安装下列包。发布前可在候选分支从源码安装。**
 
 ```bash
-pip install https://github.com/Audrey-cn/rpe-harness/releases/download/v2.3.2/rpe_harness-2.3.2-py3-none-any.whl
+python -m pip install https://github.com/Audrey-cn/rpe-harness/releases/download/v2.4.0/rpe_harness-2.4.0-py3-none-any.whl
 rpe-harness host capabilities
 ```
 
@@ -167,6 +167,8 @@ DEFAULT_REGISTRY.register(ContractPlugin(
 也可通过 `pyproject.toml` 的 `[project.entry-points."rpe_harness.contracts"]` 自动发现第三方合约包。
 
 ### 4. 从 Python（`HostAPI`）或 Node.js 接入
+
+本分支可直接用明确的 CSV 去重或 JSON 排版指令和已选文件创建待确认提案。见[隔离 CLI 示例和 Python 接口](docs/host-selected-delivery.md)。审批和执行仍由宿主分开处理。
 
 ```python
 from rpe_harness.host_api import HostAPI, TrustedHostAction

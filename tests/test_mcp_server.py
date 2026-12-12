@@ -183,3 +183,63 @@ def test_mcp_serve_handles_malformed_json_gracefully(tmp_path: Path):
     responses = [json.loads(line) for line in out.getvalue().strip().splitlines()]
     assert responses[0]['error']['code'] == -32700
     assert responses[1]['result'] == {}
+
+
+def test_malformed_structured_draft_can_be_repaired_before_creating_any_operation(tmp_path):
+    server = StdioMCPServer(db_path=tmp_path / 'runs.sqlite', workspace=tmp_path)
+    draft = {'capability': 'tabular.deduplicate', 'constraints': [], 'requirements': [],
+             'execution': {'input_path': 'a.csv', 'output_path': 'b.csv', 'key_columns': ['key']}}
+    for _ in range(2):
+        response = _rpc(server, {'jsonrpc': '2.0', 'id': 13, 'method': 'tools/call',
+                                 'params': {'name': 'rpe_start_task', 'arguments': {
+                                     'task': 'Deduplicate a.csv to b.csv by key.', 'draft': draft}}})
+        assert response['result']['isError'] is True
+        assert 'unresolved' in str(response)
+        assert 'operation_id' not in response['result'].get('structuredContent', {})
+    assert not (tmp_path / 'b.csv').exists()
+
+
+def test_wrong_workspace_draft_paths_never_allocate_an_operation_before_repair(tmp_path):
+    import sqlite3
+
+    workspace = tmp_path / 'task'
+    workspace.mkdir()
+    (workspace / 'input.json').write_text('{"test": 1}', encoding='utf-8')
+    db = tmp_path / 'state.sqlite'
+    server = StdioMCPServer(db_path=db, workspace=workspace)
+    text = 'Normalize input.json to out.json, minify.'
+    draft = {'capability': 'json.normalize', 'constraints': [], 'unresolved': [],
+             'execution': {'input_path': 'input.json', 'output_path': 'out.json', 'style': 'minify'},
+             'requirements': [{'text': text, 'quote': text, 'fields': [
+                 '/capability', '/execution/input_path', '/execution/output_path',
+                 '/execution/style', '/constraints']}]}
+
+    def submit(doc):
+        request = {'name': 'rpe_start_task', 'arguments': {'task': text, 'draft': doc}}
+        return _rpc(server, {'jsonrpc': '2.0', 'id': 4, 'method': 'tools/call',
+                             'params': request})['result']
+
+    for key, bad_path in (('input_path', str(tmp_path / 'input.json')),
+                          ('output_path', '../out.json'), ('input_path', 'foo/../input.json')):
+        bad = {**draft, 'execution': {**draft['execution'], key: bad_path}}
+        result = submit(bad)
+        assert result['isError'] is True
+        assert 'No operation created' in result['structuredContent']['error']
+        assert 'operation_id' not in result['structuredContent']
+    row = draft['requirements'][0]
+    for change in ({'fields': row['fields'] + ['/unresolved']},
+                   {'fields': row['fields'] + ['/execution/style/0']},
+                   {'fields': row['fields'][:-1]}, {'fields': '/capability'},
+                   {'quote': 'not part of this request'}):
+        result = submit({**draft, 'requirements': [{**row, **change}]})
+        assert result['isError'] is True
+        assert 'No operation created' in result['structuredContent']['error']
+        assert 'operation_id' not in result['structuredContent']
+    result = submit(draft)
+    assert result['structuredContent']['status'] == 'awaiting_confirmation'
+    with sqlite3.connect(db) as connection:
+        assert connection.execute('SELECT count(*) FROM rpe_operations').fetchone()[0] == 1
+    assert not (workspace / 'out.json').exists()
+
+    ambiguous = submit({**draft, 'unresolved': ['Which style should I use?']})
+    assert ambiguous['structuredContent']['status'] == 'needs_context'

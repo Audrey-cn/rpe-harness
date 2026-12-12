@@ -136,10 +136,11 @@ print(json.dumps(HostEventStore(sys.argv[2]).list('native-session')))
 
 @pytest.mark.skipif(not Path('/usr/bin/sandbox-exec').exists(),reason='macOS nested installed runtime sandbox')
 @pytest.mark.parametrize('tool_enabled',[True,False])
-def test_owned_parent_allows_only_explicit_installed_runtime_reads(tmp_path,monkeypatch,tool_enabled):
+def test_owned_parent_allows_only_explicit_installed_runtime_reads(owned_hermes_tmp_path,monkeypatch,tool_enabled):
     import shutil
     import sys
     from rpe_harness.integrations import hermes,hermes_session as module
+    tmp_path = owned_hermes_tmp_path
     runtime=tmp_path/'installed-runtime'
     import_root=runtime/'lib/python/site-packages'
     package=import_root/'rpe_harness'
@@ -205,13 +206,15 @@ print(json.dumps({'type':'result','session_id':'nested-runtime-session','text':'
 
 @pytest.mark.skipif(not Path('/usr/bin/sandbox-exec').exists(),reason='macOS external candidate and sandboxed host')
 @pytest.mark.parametrize('separate_owner',[False,True])
-def test_real_activated_candidate_runs_through_registered_tool_external_broker(tmp_path,monkeypatch,separate_owner):
+def test_real_activated_candidate_runs_through_registered_tool_external_broker(
+        owned_hermes_tmp_path,monkeypatch,separate_owner):
     import shutil
     import sys
     import rpe_harness
     from test_candidates import candidate
     from rpe_harness.evolution import apply_candidate,validate_candidate
     from rpe_harness.integrations import hermes_session as module
+    tmp_path = owned_hermes_tmp_path
     state=tmp_path/'persistent-state'
     db,proposal=candidate(state)
     assert validate_candidate(proposal['proposal_id'],db)['passed']

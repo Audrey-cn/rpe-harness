@@ -28,6 +28,18 @@ _REQUEST_FIELDS = {'raw', 'task', 'draft', 'review_context', 'skill_selection',
                    'catalog_root', 'skill_snapshot_id', 'value_evidence'}
 
 
+def _host_source_ref(context, operation_id):
+    # Identical drafts from two operations must not share approval authority.
+    parts = [context.get('source_ref', 'host-request'), operation_id]
+    prefix = 'host:'
+    if 'rpe_delivery_v1' in context:
+        prefix = 'host:delivery:'
+        parts.append(context['rpe_delivery_v1'])
+    if 'upstream_artifact' in context:
+        parts.append(context['upstream_artifact'])
+    return prefix + hashlib.sha256(canonical_json(parts).encode()).hexdigest()
+
+
 @dataclass(frozen=True)
 class TrustedHostAction:
     """Out-of-band host assertion, scoped to one displayed operation generation.
@@ -176,6 +188,10 @@ class TaskOperations:
     def _view(self, row):
         context = json.loads(row['host_context'])
         proposal = self.proposals.show(row['proposal_id'], session_id=context['session_id'])
+        ref = proposal['source']['source_ref']
+        if 'rpe_delivery_v1' in context or ref.startswith('host:delivery:'):
+            if ref != _host_source_ref(context, row['operation_id']):
+                raise ValueError('delivery metadata differs from the reviewed proposal')
         confirmation_id = self._confirmation(row)
         run, execution_result, execution = self._execution(row, confirmation_id)
         if run:
@@ -197,7 +213,7 @@ class TaskOperations:
                 db.execute('UPDATE rpe_operations SET confirmation_id=?,run_id=? '
                            'WHERE operation_id=?', (confirmation_id, run['run_id'] if run else None,
                                                    row['operation_id']))
-        return {'operation_id': row['operation_id'], 'owner': row['owner'],
+        view = {'operation_id': row['operation_id'], 'owner': row['owner'],
             'generation': row['generation'], 'status': status,
             'host_context': context, 'digest': row['proposal_id'],
             'proposal_id': row['proposal_id'], 'proposal': proposal,
@@ -209,7 +225,17 @@ class TaskOperations:
             'artifact': copy.deepcopy(run['artifact']) if run else None,
             'execution_result': execution_result}
 
-    def start_task(self, request, host_context, *, from_operation=None):
+        if 'rpe_delivery_v1' in context:
+            from .delivery import audit_delivery
+            view['delivery_preview'] = context['rpe_delivery_v1']['preview']
+            if status == 'succeeded':
+                view['delivery_verdict'] = audit_delivery(view)
+                if not view['delivery_verdict']['passed']:
+                    view['status'] = 'failed'
+        return view
+
+    def start_task(self, request, host_context, *, from_operation=None, delivery_sha256=None,
+                   selected_input=None):
         """Accept text or ``{raw|task, draft}``; save review, never authority.
 
         ``owner``, ``session_id`` and ``workspace`` come from the trusted host
@@ -217,11 +243,15 @@ class TaskOperations:
         sources use the existing review_context bundle and its hash semantics.
         from_operation binds a new draft to a verified output in the same
         owner/workspace; the new session still needs its own approval.
+        With raw text only, selected_input supplies the host's path and sha256
+        at selection time. No model-authored draft can override this binding.
         """
         _bounded(host_context)
         if type(host_context) is not dict:
             raise ValueError('host_context must be an object')
         context = json.loads(canonical_json(host_context))
+        if 'rpe_delivery_v1' in context:
+            raise ValueError('delivery metadata is reserved for the host')
         if 'upstream_artifact' in context:
             raise ValueError('upstream_artifact is derived from a verified operation')
         for name in ('owner', 'session_id'):
@@ -231,6 +261,12 @@ class TaskOperations:
             raise ValueError('host workspace must be an existing directory')
         context['workspace'] = str(workspace)
         _identity(context.get('source_ref', 'host-request'), 'source_ref')
+        if selected_input is not None:
+            from .delivery import prepare_selected
+            if type(request) is not str or from_operation is not None or delivery_sha256 is not None:
+                raise ValueError('a host selection requires text alone, without a draft or predecessor')
+            _bounded(selected_input)
+            return prepare_selected(self, request, context, selected_input)
         if isinstance(request, str):
             request = {'raw': request}
         _bounded(request)
@@ -266,11 +302,16 @@ class TaskOperations:
                                             'sha256': predecessor_digest}
         raw = request.get('raw', request.get('task'))
         operation_id = uuid.uuid4().hex
-        # Identical drafts from two operations must not share approval authority.
-        source_parts = [context.get('source_ref', 'host-request'), operation_id]
-        if from_operation is not None:
-            source_parts.append(context['upstream_artifact'])
-        source_ref = 'host:' + hashlib.sha256(canonical_json(source_parts).encode()).hexdigest()
+        if delivery_sha256 is not None:
+            from .delivery import bind_delivery
+            if from_operation is not None:
+                raise ValueError('selected attachments cannot override upstream inputs')
+            metadata = bind_delivery(raw, request.get('draft'), workspace, delivery_sha256)
+            if metadata is None:
+                return {'status': 'conflict', 'reason': 'attachment_changed'}
+            predecessor_digest = delivery_sha256
+            context['rpe_delivery_v1'] = metadata
+        source_ref = _host_source_ref(context, operation_id)
         options = {key: request[key] for key in _REQUEST_FIELDS - {'raw', 'task', 'draft'}
                    if key in request}
         proposal = create_proposal(raw, request.get('draft', {}), db_path=self.db_path,
@@ -502,6 +543,8 @@ class TaskOperations:
 
         source_ctx = json.loads(row['host_context'])
         source_view = self._view(row)
+        if 'delivery_preview' in source_view:
+            return {'status': 'needs_context', 'missing': ['new_host_attachment_selection']}
         raw_text = _remap(source_view['source'].get('raw') or source_view['source'].get('text') or '')
         draft = _remap(copy.deepcopy(source_view['draft']))
         target_ctx['handoff_lineage'] = {

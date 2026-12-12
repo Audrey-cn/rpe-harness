@@ -1,6 +1,6 @@
-"""Bounded checks of literal values in already mapped review requirements.
+"""Bounded source checks and the opt-in checks of mapped review requirements.
 
-This optional gate does not classify requests, fill omissions, rewrite drafts or
+These checks do not classify requests, fill omissions, rewrite drafts or
 prove semantic completeness. The caller still validates the ordinary proposal
 schema and authenticates context sources. A null quote remains a human-reviewed
 proposal of a default, never proof that the request supplied no explicit value.
@@ -52,6 +52,112 @@ _COVERAGE_LIMITS = [
     'A proposed default does not prove that the source omitted an explicit value.',
     'Free prose without a supported enum literal remains unverified.',
 ]
+
+
+# Recognize a small set of explicit instructions, independently of the model's
+# own field mapping. Ambiguous prose and suggested defaults stay with the reviewer.
+_CLAUSE = re.compile(r'[^，,；;。!?！？\n]+')
+_AMBIGUOUS = re.compile(r'\b(?:or|if|unless)\b|[?？或]|如果|还是', re.I)
+_QUALIFIED = re.compile(
+    r"\b(?:not|no|never|avoid|without|don['’]t|example|default)\b|不|别按|勿|无需|禁止|例如|默认",
+    re.I)
+_STYLE = re.compile(
+    r"(?:please\s+|请\s*)?(?:use\s+|使用\s*)?(?:style\s*[=:：]\s*)?"
+    r"(?P<style>(?a:minify|pretty(?:[- ]print)?))"
+    r"(?=$|\s+(?:and\b|for\b|the\b|this\b|json\b|style\b|[\w.-]+\.json\b|格式))", re.I)
+_KEY_INSTRUCTIONS = (
+    re.compile(r'(?:请)?(?:把\s*\S+\.csv\s*)?按\s*(?P<keys>.+?)\s*去重', re.I),
+    re.compile(r'(?P<keys>.+?)\s*合起来才算同一笔'),
+    re.compile(r'(?:please\s+)?dedup(?:e|licate)?\s+(?:[\w.-]+\s+)?by\s+'
+               r'(?P<keys>.+?)(?:\s+(?:into|to)\s+\S+)?', re.I),
+)
+_KEY = re.compile(r"""「([^「」]+)」|“([^“”]+)”|`([^`]+)`|"([^"]+)"|'([^']+)'|([a-zA-Z_][a-zA-Z_0-9]*)""")
+_JOIN = re.compile(r'(?:\s*(?:[、+与和]|\band\b)\s*|(?<=」)\s*(?=「))', re.I)
+_MORE_KEYS = re.compile(r"""[,，]\s*(?:[\w]+|[`"「'][^,，]+[`"」'])\s*(?:[,，。.]|$)""", re.ASCII)
+
+
+def _key_names(text):
+    # A bare Chinese expression must specify a composite key. Ordinary
+    # descriptions like 按附件中的业务键 are not column names.
+    if re.fullmatch('[一-鿿、]+', text):
+        names = re.split('[和与、]', text)
+        if len(names) < 2 or any(not n or '的' in n for n in names):
+            return None
+        return names if len(names) == len(set(names)) else None
+    names, pos = [], 0
+    while pos < len(text):
+        token = _KEY.match(text, pos)
+        if not token:
+            return None
+        names.append(token[token.lastindex])
+        if token.end() == len(text):
+            return names if all(n.strip() for n in names) and len(names) == len(set(names)) else None
+        join = _JOIN.match(text, token.end())
+        if not join:
+            return None
+        pos = join.end()
+    return None
+
+
+def _explicit_instruction(raw, field):
+    if not isinstance(raw, str) or len(raw) > 65536 or _AMBIGUOUS.search(raw):
+        return None
+    found = None
+    for section in _CLAUSE.finditer(raw):
+        clause = section[0].strip().rstrip('.')
+        if len(clause) > 1024 or _QUALIFIED.search(clause):
+            continue
+        if field == 'style':
+            match = _STYLE.match(clause)
+            if not match:
+                continue
+            value = 'minify' if match['style'].lower() == 'minify' else 'pretty'
+        else:
+            clause = clause.rsplit('：', 1)[-1].strip()
+            match = next((m for pattern in _KEY_INSTRUCTIONS if (m := pattern.fullmatch(clause))), None)
+            if not match:
+                continue
+            # A comma can introduce another key. Never truncate a list at its
+            # first column and call the prefix a complete instruction.
+            if _MORE_KEYS.match(raw, section.end()):
+                return None
+            value = _key_names(match['keys'])
+            if not value:
+                return None
+        if found and found['expected'] != value:
+            return None
+        start = section.start() + section[0].index(clause)
+        found = {'expected': value, 'quote': match[0], 'span': [start, start + match.end()]}
+    return found
+
+
+def explicit_keys(raw):
+    """Return an explicit deduplication key in source order, or None if unclear."""
+    instruction = _explicit_instruction(raw, 'key_columns')
+    return instruction['expected'] if instruction else None
+
+
+def explicit_parameter_conflict(raw, draft):
+    """A contradiction can block a proposal, never grant authority or rewrite it."""
+    if type(draft) is not dict or type(draft.get('execution')) is not dict:
+        return None
+    if draft.get('capability') == 'json.normalize':
+        field = 'style'
+    elif draft.get('capability') == 'tabular.deduplicate':
+        field = 'key_columns'
+    else:
+        return None
+    source = _explicit_instruction(raw, field)
+    if not source:
+        return None
+    actual = draft['execution'].get(field)
+    if field == 'key_columns':
+        if (type(actual) is list and all(type(key) is str for key in actual)
+                and sorted(actual) == sorted(source['expected'])):
+            return None
+    elif actual == source['expected']:
+        return None
+    return {**source, 'field': '/execution/' + field, 'proposed': actual}
 
 
 def _canonical_value(value, specification):

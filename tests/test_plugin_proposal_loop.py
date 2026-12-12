@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 import pickle
+import sqlite3
 import subprocess
 import sys
 from textwrap import dedent
@@ -78,7 +79,7 @@ def start_task(request, tmp_path):
     server = StdioMCPServer(db_path=api.db_path, owner='alice', session_id='plugin-session',
                             workspace=tmp_path)
 
-    def start(draft):
+    def start(draft, *, invalid_path=False):
         raw = 'Review this explicit contract and all its parameters before execution.'
         if request.param == 'host':
             operation = api.start_task({'task': raw, 'draft': draft}, {
@@ -90,10 +91,11 @@ def start_task(request, tmp_path):
                 'params': {'name': 'rpe_start_task', 'arguments': {'task': raw, 'draft': draft}},
             })
             assert 'error' not in response, response
-            assert response['result']['isError'] is False, response
+            assert response['result']['isError'] is invalid_path, response
             operation = response['result']['structuredContent']
         return api, operation
 
+    start.via_mcp = request.param == 'mcp'
     return start
 
 
@@ -473,11 +475,21 @@ def test_plugin_workspace_escape_fails_cleanly(start_task, tmp_path, capability,
     execution = dict(draft['execution'])
     execution[field] = ('../outside' + suffix if escape == 'traversal' else
                         str(tmp_path.parent / ('outside' + suffix)))
-    api, operation = start_task(_draft(capability, execution, draft['constraints']))
-    assert operation['status'] == 'needs_context', operation['proposal']
-    assert operation['proposal']['errors']
-    assert _confirm(api, operation)['status'] == 'stale'
-    assert api.show_task(operation['operation_id'], 'alice')['run_id'] is None
+    api, operation = start_task(_draft(capability, execution, draft['constraints']), invalid_path=True)
+    if start_task.via_mcp:
+        # Repairable input errors are rejected before allocating a Host operation.
+        assert 'No operation created' in operation['error'] and field in operation['error']
+        assert 'operation_id' not in operation
+        assert execution[field] not in str(operation)
+        if api.db_path.exists():
+            with sqlite3.connect(api.db_path) as db:
+                if db.execute("SELECT 1 FROM sqlite_master WHERE name='rpe_operations'").fetchone():
+                    assert db.execute('SELECT COUNT(*) FROM rpe_operations').fetchone()[0] == 0
+    else:
+        assert operation['status'] == 'needs_context', operation['proposal']
+        assert operation['proposal']['errors']
+        assert _confirm(api, operation)['status'] == 'stale'
+        assert api.show_task(operation['operation_id'], 'alice')['run_id'] is None
     assert not (tmp_path / draft['execution']['output_path']).exists()
 
 

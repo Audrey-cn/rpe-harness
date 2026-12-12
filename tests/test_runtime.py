@@ -151,3 +151,62 @@ def test_polluted_artifact_is_failed_and_never_published(tmp_path, monkeypatch):
     usage = runtime.store.usage()['builtin/csv-deduplicate']
     assert usage['use_count'] == 1 and usage['verified_success_count'] == 0
     assert not list(tmp_path.glob('.rpe-*'))
+
+
+def test_first_run_store_waits_for_wal_bootstrap_only(tmp_path, monkeypatch):
+    """A proposal writer can be closing its transaction as another Host opens the same file."""
+    import sqlite3
+    from contextlib import closing
+
+    path = tmp_path / 'host.sqlite'
+    connect = sqlite3.connect
+    with closing(connect(path)) as writer:
+        writer.execute('PRAGMA journal_mode=DELETE')
+        writer.execute('CREATE TABLE original(id INTEGER)')
+        writer.execute('INSERT INTO original VALUES (1)')
+        busy = []
+
+        class OpenDuringWrite(sqlite3.Connection):
+            def execute(self, statement, *args, **kwargs):
+                try:
+                    return super().execute(statement, *args, **kwargs)
+                except sqlite3.OperationalError as exc:
+                    if statement == 'PRAGMA journal_mode=WAL':
+                        busy.append(str(exc))
+                        writer.commit()
+                    raise
+
+        def open_database(*args, **kwargs):
+            return connect(*args, **kwargs, factory=OpenDuringWrite)
+
+        monkeypatch.setattr(sqlite3, 'connect', open_database)
+        store = RunStore(path)
+        assert busy == ['database is locked']
+        with store.connect() as db:
+            assert db.execute('PRAGMA journal_mode').fetchone()[0] == 'wal'
+            assert db.execute('SELECT id FROM original').fetchone()[0] == 1
+            assert db.execute('SELECT COUNT(*) FROM runs').fetchone()[0] == 0
+
+
+def test_wal_bootstrap_preserves_busy_budget_and_rejects_other_errors(tmp_path):
+    import sqlite3
+    from contextlib import closing
+    from rpe_harness.storage import _enable_wal
+
+    path = tmp_path / 'busy.sqlite'
+    with closing(sqlite3.connect(path)) as writer, closing(sqlite3.connect(path)) as db:
+        writer.execute('PRAGMA journal_mode=DELETE')
+        writer.execute('CREATE TABLE original(id INTEGER)')
+        writer.execute('BEGIN IMMEDIATE')
+        db.execute('PRAGMA busy_timeout=15')
+        with pytest.raises(sqlite3.OperationalError, match='database is locked'):
+            _enable_wal(db)
+        assert db.execute('PRAGMA busy_timeout').fetchone()[0] == 15
+        writer.rollback()
+        db.execute('BEGIN IMMEDIATE')
+        with pytest.raises(sqlite3.OperationalError, match='within a transaction'):
+            _enable_wal(db)
+        assert db.in_transaction and db.execute('PRAGMA busy_timeout').fetchone()[0] == 15
+        db.rollback()
+        _enable_wal(db)
+        assert db.execute('PRAGMA busy_timeout').fetchone()[0] == 15

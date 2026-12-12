@@ -163,15 +163,24 @@ def test_keyboard_interrupt_cleans_group_and_retains_cancelled_receipt(fake_cli,
             nonlocal first
             if first:
                 first = False
-                try:
-                    communicate(input, timeout=1)
-                except subprocess.TimeoutExpired:
-                    raise KeyboardInterrupt from None
+                # The fixture flushes the complete usage line after writing the
+                # descendant PID. Interrupt only once that line is in the pipe.
+                deadline = time.monotonic() + 10
+                while time.monotonic() < deadline:
+                    try:
+                        communicate(input, timeout=0.05)
+                    except subprocess.TimeoutExpired as partial:
+                        input = None  # resume draining the same process, never resend stdin
+                        if partial.stdout and partial.stdout.endswith(b'\n'):
+                            raise KeyboardInterrupt from None
+                    else:
+                        pytest.fail('fixture exited before cancellation')
+                pytest.fail('fixture failed to emit a complete result before cancellation')
             return communicate(input, timeout=timeout)
         process.communicate = interrupted
         return process
-    monkeypatch.setattr(subprocess, 'Popen', interrupting_popen)
-    with pytest.raises(KeyboardInterrupt):
+    with monkeypatch.context() as patch, pytest.raises(KeyboardInterrupt):
+        patch.setattr(subprocess, 'Popen', interrupting_popen)
         invoke(fake_cli, tmp_path, 'hang')
     observed = receipt(tmp_path, 'hang')
     assert observed['status'] == 'cancelled' and observed['error_type'] == 'KeyboardInterrupt'

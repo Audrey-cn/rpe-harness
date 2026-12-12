@@ -376,6 +376,53 @@ def test_broker_cleanup_query_failure_still_stops_known_detached_child(admitted_
                     pass
 
 
+@pytest.mark.parametrize('snapshot_result,errors', [
+    ('present', []),
+    ('missing', ['ProcessIdentityMissing']),
+    ('failed', ['OSError', 'ProcessIdentityMissing']),
+])
+def test_broker_shutdown_during_child_identity_lookup(admitted_task, monkeypatch, snapshot_result, errors):
+    from rpe_harness.integrations import hermes_session
+    workspace, db, body = admitted_task
+    lookup, disconnected, cleanup = threading.Event(), threading.Event(), threading.Event()
+    original = hermes_session._process_table
+
+    def read_table():
+        if lookup.is_set():
+            # A cleanup query before the initial snapshot returns used to race
+            # with registration and report a missing identity for a live child.
+            cleanup.set()
+            return original()
+        snapshot = original()
+        lookup.set()
+        assert disconnected.wait(timeout=3)
+        cleanup.wait(timeout=0.25)
+        if snapshot_result == 'failed':
+            raise OSError('injected initial process query failure')
+        return snapshot if snapshot_result == 'present' else {}
+
+    def request(env):
+        try:
+            post(env, body)
+        except OSError:
+            pass
+        finally:
+            disconnected.set()
+
+    monkeypatch.setattr(hermes_session, '_process_table', read_table)
+    with broker_api().execution_broker(db_path=db, workspace=workspace, python=sys.executable) as env:
+        client = threading.Thread(target=request, args=(env,))
+        client.start()
+        assert lookup.wait(timeout=3)
+    client.join(timeout=3)
+    assert not client.is_alive()
+    assert env.cleanup['tracked_children'] == 1
+    assert env.cleanup['remaining_children'] == []
+    assert env.cleanup['cleanup_complete'] is (not errors), env.cleanup
+    assert sorted(item['error_type'] for item in env.cleanup['errors']) == errors
+    assert not (workspace/'result.csv').exists()
+
+
 @pytest.mark.parametrize('cancel_on_exit',[False,True])
 def test_broker_stops_owned_child_group_on_timeout_or_context_exit(admitted_task,tmp_path,monkeypatch,cancel_on_exit):
     import os

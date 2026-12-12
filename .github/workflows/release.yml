@@ -99,6 +99,11 @@ jobs:
           pytest -p no:cacheprovider -q
           tests/test_v231_hardening.py
           tests/test_host_facade.py
+          tests/test_delivery.py
+          tests/test_delivery_text.py
+          tests/test_hermes_delivery.py
+          tests/test_review_execution_selection.py
+          tests/test_review_explicit_parameters.py
           tests/test_cross_host_handoff.py
           tests/test_cancellation.py
           tests/test_cancel_interfaces.py

@@ -302,7 +302,7 @@ def main(argv=None):
                 args.evolution_command in ('list', 'show', 'experiences', 'propose')):
             return 0
         status = result.get('status')
-        if (args.command == 'host' and args.host_command == 'start' and args.from_operation
+        if (args.command == 'host' and args.host_command == 'start' and (args.from_operation or args.attachment)
                 and status in ('forbidden', 'conflict', 'needs_context', 'unsupported')):
             return 3 if status == 'needs_context' else 2
         if args.command in ('context', 'intent', 'capabilities', 'source') or (

@@ -27,7 +27,10 @@ def register_host(commands):
     host = commands.add_parser('host', help='host-neutral task facade (capabilities/start/show/confirm/cancel/reconcile)')
     sub = host.add_subparsers(dest='host_command', required=True)
 
-    sub.add_parser('capabilities', help='declare supported host facade methods and version')
+    caps = sub.add_parser('capabilities', help='declare host methods, version and live contract readiness')
+    caps.add_argument('--db', help='SQLite path for the trusted skill catalog')
+    caps.add_argument('--catalog-root', help='trusted local skill catalog root')
+    caps.add_argument('--skill-snapshot-id', help='trusted skill snapshot SHA256')
 
     start = sub.add_parser('start', help='start a new host-owned task draft without confirming execution')
     req_group = start.add_mutually_exclusive_group(required=True)
@@ -37,6 +40,8 @@ def register_host(commands):
     start.add_argument('--owner', help='trusted host owner identifier')
     start.add_argument('--session-id', help='trusted host session identifier')
     start.add_argument('--workspace', help='existing workspace directory path')
+    start.add_argument('--attachment', help='host-selected workspace file for an explicit --text request')
+    start.add_argument('--attachment-sha256', help='SHA-256 recorded when the host selected the file')
     start.add_argument('--from-operation', help='bind input to the verified output of an earlier operation in this workspace')
     start.add_argument('--db', help='SQLite path')
 
@@ -85,7 +90,8 @@ def register_host(commands):
 
 def dispatch_host(args):
     if args.host_command == 'capabilities':
-        return HostAPI.capabilities()
+        return HostAPI.capabilities(db_path=args.db or default_db_path(),
+                                    catalog_root=args.catalog_root, skill_snapshot_id=args.skill_snapshot_id)
     db_path = Path(args.db) if getattr(args, 'db', None) else default_db_path()
     api = HostAPI(db_path)
     if args.host_command == 'start':
@@ -94,6 +100,11 @@ def dispatch_host(args):
             context = _read_json_object(args.host_context)
         else:
             context = {'owner': args.owner, 'session_id': args.session_id, 'workspace': args.workspace}
+        if args.attachment is not None or args.attachment_sha256 is not None:
+            if args.text is None or not args.attachment or not args.attachment_sha256:
+                raise ValueError('a selected file requires --text, --attachment and --attachment-sha256')
+            return api.start_task(request, context, from_operation=args.from_operation,
+                                  selected_input={'path': args.attachment, 'sha256': args.attachment_sha256})
         return api.start_task(request, context, from_operation=args.from_operation)
     if args.host_command == 'show':
         return api.show_task(args.operation_id, args.owner)

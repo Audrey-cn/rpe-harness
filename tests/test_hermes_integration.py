@@ -427,6 +427,11 @@ def test_native_hermes_loader_dispatches_shipped_plugin_and_persists_real_ids(tm
     workspace = tmp_path / 'workspace'
     workspace.mkdir()
     payload = request(workspace)
+    # The native dispatcher validates the public, flat tool schema before
+    # invoking the handler. The versioned envelope is an internal input.
+    state = payload['state']
+    arguments = {**payload['execution'], 'capability': state['required_capability'],
+                 'goal': state['goal'], 'constraints': state['constraints']}
     plugin = home / 'plugins' / 'rpe-harness'
     shutil.copytree(project / 'integrations' / 'hermes' / 'rpe-harness', plugin)
     (home / 'config.yaml').write_text('plugins:\n  enabled: [rpe-harness]\n  disabled: []\n')
@@ -445,17 +450,18 @@ manager.discover_and_load()
 loaded = manager._plugins['rpe-harness']
 assert loaded.enabled, loaded.error
 from model_tools import handle_function_call
-result = handle_function_call('rpe_task', {'request': json.loads(sys.argv[1])},
+result = handle_function_call('rpe_task', json.loads(sys.argv[1]),
     task_id='native-task', session_id='native-session', tool_call_id='native-call',
     turn_id='native-turn', api_request_id='native-api')
 print(result)
 '''
     child = subprocess.run([str(hermes / '.venv' / 'bin' / 'python'), '-B', '-c', program,
-                            json.dumps(payload)], cwd=workspace, env=env,
+                            json.dumps(arguments)], cwd=workspace, env=env,
                            capture_output=True, text=True, timeout=60)
     assert child.returncode == 0, child.stderr
     result = json.loads(child.stdout.strip().splitlines()[-1])
     assert result['status'] == 'succeeded', result
+    assert (workspace / 'out.csv').read_text(encoding='utf-8-sig').splitlines() == ['id,value', 'a,10', 'b,20']
     rows = integration().HostEventStore(db).list('native-session')
     assert [row['kind'] for row in rows] == ['pre_tool_call', 'rpe_task_received',
                                            'rpe_task_returned', 'post_tool_call']

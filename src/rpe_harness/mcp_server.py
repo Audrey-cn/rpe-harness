@@ -19,7 +19,9 @@ from typing import Any, BinaryIO, TextIO
 
 from . import __version__
 from .host_api import HostAPI
+from .intent import _bounded, _path as _execution_path
 from .json_limits import check_json_nesting
+from .proposal import _rows as _review_rows
 from .runtime import default_db_path
 
 PROTOCOL_VERSION = '2024-11-05'
@@ -30,7 +32,8 @@ _TOOLS: list[dict[str, Any]] = [
         'name': 'rpe_capabilities',
         'description': (
             'Inspect RPE-Harness host capabilities, available deterministic contracts, '
-            'sandbox backend, and trust boundary flags.'
+            'sandbox backend, and trust boundary flags. Check contract_readiness before proposing a task. '
+            'Skip unsupported or unavailable contracts, even when listed in contracts.'
         ),
         'inputSchema': {
             'type': 'object',
@@ -42,7 +45,9 @@ _TOOLS: list[dict[str, Any]] = [
         'name': 'rpe_start_task',
         'description': (
             'Create a reviewable task proposal and frozen digest without confirming or '
-            'executing it. The user/host must explicitly confirm and execute out-of-band.'
+            'executing it. First check rpe_capabilities.contract_readiness and skip unsupported '
+            'or unavailable contracts. Use workspace-relative file names as provided. '
+            'The user/host must explicitly confirm and execute out-of-band.'
         ),
         'inputSchema': {
             'type': 'object',
@@ -53,7 +58,32 @@ _TOOLS: list[dict[str, Any]] = [
                 },
                 'draft': {
                     'type': 'object',
-                    'description': 'Optional structured draft fields for the task.',
+                    'description': 'A complete reviewable draft. Include empty arrays when appropriate.',
+                    'properties': {
+                        'capability': {'type': 'string'},
+                        'constraints': {'type': 'array', 'items': {'type': 'string'}},
+                        'execution': {'type': 'object'},
+                        'requirements': {
+                            'type': 'array', 'minItems': 1, 'maxItems': 32,
+                            'items': {
+                                'type': 'object',
+                                'properties': {
+                                    'text': {'type': 'string'},
+                                    'quote': {'type': ['string', 'null'],
+                                              'description': 'Literal task substring or null for a proposed default.'},
+                                    'fields': {
+                                        'type': 'array', 'items': {'type': 'string'},
+                                        'description': 'Cover only /capability, /constraints and each /execution/<key>. '
+                                                       'Never map /unresolved or /requirements.',
+                                    },
+                                },
+                                'required': ['text', 'fields'],
+                            },
+                        },
+                        'unresolved': {'type': 'array', 'items': {'type': 'string'}},
+                    },
+                    'required': ['capability', 'constraints', 'execution', 'requirements', 'unresolved'],
+                    'additionalProperties': False,
                 },
             },
             'required': ['task'],
@@ -130,7 +160,8 @@ class StdioMCPServer:
         if name == 'rpe_capabilities':
             if arguments:
                 return self._tool_result({'error': 'rpe_capabilities accepts no arguments'}, is_error=True)
-            return self._tool_result(self.api.capabilities())
+            return self._tool_result(self.api.capabilities(
+                db_path=self.db_path, catalog_root=self.catalog_root, skill_snapshot_id=self.skill_snapshot_id))
 
         if name == 'rpe_start_task':
             forbidden_keys = set(arguments) - {'task', 'draft'}
@@ -150,7 +181,50 @@ class StdioMCPServer:
             if 'draft' in arguments:
                 if not isinstance(arguments['draft'], dict):
                     return self._tool_result({'error': 'draft must be a JSON object'}, is_error=True)
-                req['draft'] = arguments['draft']
+                required = {'capability', 'constraints', 'execution', 'requirements', 'unresolved'}
+                if set(arguments['draft']) != required:
+                    return self._tool_result({
+                        'error': 'No operation created. Draft must contain exactly capability, '
+                                 'constraints, execution, requirements, unresolved. Include '
+                                 'unresolved: [] only if no requirements are unresolved.',
+                    }, is_error=True)
+                # Reject misplaced paths before the Host allocates durable review records.
+                # Retain the verbatim draft so the Host can bind and recheck it independently.
+                execution = arguments['draft']['execution']
+                if isinstance(execution, dict):
+                    for field in ('input_path', 'output_path'):
+                        if field not in execution:
+                            continue
+                        try:
+                            _execution_path(execution[field], self.workspace)
+                        except (ValueError, OSError, RuntimeError):
+                            return self._tool_result({
+                                'error': f'No operation created. Invalid {field}. Use the original '
+                                         'workspace-relative file name without traversal or links.',
+                            }, is_error=True)
+                # The Host still owns genuine ambiguity and the final evidence check.
+                draft = arguments['draft']
+                try:
+                    _bounded(draft)
+                    _, missing, _ = _review_rows(task, draft)
+                except (ValueError, TypeError, RecursionError):
+                    return self._tool_result({
+                        'error': 'No operation created. Use a bounded JSON draft (64 KiB, depth 12).',
+                    }, is_error=True)
+                unresolved = draft['unresolved']
+                if (not isinstance(unresolved, list) or
+                        any(not isinstance(item, str) or not item.strip() for item in unresolved)):
+                    return self._tool_result({
+                        'error': 'No operation created. unresolved must be an array of nonempty strings.',
+                    }, is_error=True)
+                if set(missing) - {'unresolved'}:
+                    return self._tool_result({
+                        'error': 'No operation created. Supply 1 to 32 requirements with text, quote '
+                                 '(literal task substring or null for a proposed default), and fields '
+                                 'covering only /capability, /constraints and each /execution/<key>. '
+                                 'Never map /unresolved or /requirements. Preserve any unresolved issues.',
+                    }, is_error=True)
+                req['draft'] = draft
             host_context = {
                 'owner': self.owner,
                 'session_id': self.session_id,

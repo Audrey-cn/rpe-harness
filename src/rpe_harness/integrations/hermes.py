@@ -705,6 +705,11 @@ class _ProducerPolicy:
 
 def register(ctx) -> None:
     """Register native observers in both comparison arms and an optional Harness task tool."""
+    if os.environ.get('RPE_HERMES_ENTRY_MODE') == 'delivery':
+        # A user slash command, deliberately separate from model tools and auto-execution.
+        from .hermes_delivery import register_delivery
+        register_delivery(ctx)
+        return
     db = Path(os.environ['RPE_HERMES_DB']).expanduser()
     workspace = Path(os.environ['RPE_HERMES_WORKSPACE']).expanduser()
     if not db.is_absolute() or not workspace.is_absolute() or not workspace.is_dir():
