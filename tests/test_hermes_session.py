@@ -444,15 +444,20 @@ def test_cleanup_read_failure_stops_owned_host_and_known_detached_child(
     hosts, child_identities = [], {}
     code = '''import json,os,pathlib,subprocess,time
 home=pathlib.Path(os.environ['HERMES_HOME']).parent
+def publish_pid(pid):
+    # The parent may read the marker as soon as it exists.
+    pending = home / 'probe-pending'
+    pending.write_text(str(pid))
+    pending.replace(home / 'probe-ready')
 if os.environ['RPE_TEST_NORMAL_EXIT']=='1':
     from rpe_harness.integrations.hermes import HostEventStore
     HostEventStore(os.environ['RPE_HERMES_DB']).record('on_session_end',{'session_id':'cleanup-proof'})
     print(json.dumps({'type':'result','session_id':'cleanup-proof','exit_code':0,'text':''}),flush=True)
-    (home/'probe-ready').write_text('0')
+    publish_pid(0)
 else:
     child=subprocess.Popen(['/bin/sleep','30'],start_new_session=True,
                            stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-    (home/'probe-ready').write_text(str(child.pid))
+    publish_pid(child.pid)
     time.sleep(30)
 '''
 

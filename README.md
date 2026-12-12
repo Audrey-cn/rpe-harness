@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml)
 
-`v2.4.0` · `Linux (bwrap) / macOS (seatbelt) / Windows (Job Object)` · `Stdio MCP + Local Approval Inbox` · `7 Built-in Contracts + SDK` · `MIT License`
+`v2.4.1` · `Linux (bwrap) / macOS (seatbelt) / Windows (Job Object)` · `Stdio MCP + Local Approval Inbox` · `7 Built-in Contracts + SDK` · `MIT License`
 
 <p><strong>English</strong> | <a href="README.zh-CN.md"><strong>简体中文</strong></a></p>
 
@@ -50,7 +50,7 @@ flowchart LR
     ORACLE -->|Verified| PUB["Atomic Publish + SQLite Audit Receipt"]
 ```
 
-### Core Capabilities (`v2.4.0`)
+### Core Capabilities (`v2.4.1`)
 
 | Layer | Module | Guarantee |
 | :--- | :--- | :--- |
@@ -109,10 +109,12 @@ Beyond 6-row toy files, we ran the same **10-step chained engineering pipeline**
 
 ### 1. Install (Linux / macOS / Windows)
 
-**Install the 2.4.0 wheel after publication. For local testing before release, use the source checkout below.**
+The `v2.4.0` tag is retained for traceability. Its Linux release checks failed, so no GitHub Release assets were published. [2.4.1](docs/releases/2.4.1.md) retains the same features and fixes a database path check that could release SQLite locks.
+
+**Install the 2.4.1 wheel after publication. For local testing before release, use the source checkout below.**
 
 ```bash
-python -m pip install https://github.com/Audrey-cn/rpe-harness/releases/download/v2.4.0/rpe_harness-2.4.0-py3-none-any.whl
+python -m pip install https://github.com/Audrey-cn/rpe-harness/releases/download/v2.4.1/rpe_harness-2.4.1-py3-none-any.whl
 rpe-harness host capabilities
 ```
 
