@@ -156,6 +156,9 @@ def execution_broker(*, db_path, workspace, python, request_timeout=120, extensi
             except OSError as exc:
                 job['errors'].append(type(exc).__name__)
             try:
+                # Shutdown can freeze a published child while its worker is
+                # still taking the first snapshot. Bound the wait like ps.
+                job['identity_ready'].wait(timeout=5)
                 if job['identity']:
                     _capture_descendants(process.pid, job['identity'], job['descendants'])
                 elif process.poll() is None:
@@ -194,11 +197,15 @@ def execution_broker(*, db_path, workspace, python, request_timeout=120, extensi
             process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE, text=True, cwd=temporary.name, env=child_env,
                 pass_fds=binding.pass_fds, start_new_session=True)
-            job = {'process': process, 'identity': None, 'descendants': {}, 'remaining': [],
+            job = {'process': process, 'identity': None, 'identity_ready': threading.Event(),
+                   'descendants': {}, 'remaining': [],
                    'errors': [], 'lock': threading.RLock(), 'stopped': False}
             jobs.append(job)
         try:
-            job['identity'] = _process_table().get(process.pid, (None, None))[1]
+            try:
+                job['identity'] = _process_table().get(process.pid, (None, None))[1]
+            finally:
+                job['identity_ready'].set()
             deadline, incoming = time.monotonic() + request_timeout, json.dumps(payload, ensure_ascii=False)
             while True:
                 if closing.is_set():

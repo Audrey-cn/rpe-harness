@@ -69,6 +69,31 @@ def _read_only_database_path(path):
     return path
 
 
+def _enable_wal(db):
+    """Bound the WAL transition by the connection's existing busy budget."""
+    # A concurrent initial writer can make the journal-mode upgrade return
+    # SQLITE_BUSY immediately, bypassing SQLite's busy handler. Only repeat
+    # this pragma, before any schema migration, event claim or execution.
+    timeout_ms = db.execute('PRAGMA busy_timeout').fetchone()[0]
+    deadline = time.monotonic() + timeout_ms / 1000
+    db.execute('PRAGMA busy_timeout=0')
+    try:
+        while True:
+            try:
+                db.execute('PRAGMA journal_mode=WAL').fetchone()
+                return
+            except sqlite3.OperationalError as exc:
+                code = getattr(exc, 'sqlite_errorcode', None)
+                busy = (code == getattr(sqlite3, 'SQLITE_BUSY', 5) if code is not None
+                        else str(exc) == 'database is locked')
+                remaining = deadline - time.monotonic()
+                if not busy or remaining <= 0:
+                    raise
+                time.sleep(min(0.01, remaining))
+    finally:
+        db.execute(f'PRAGMA busy_timeout={timeout_ms}')
+
+
 class RunStore:
     def __init__(self, path: Path | str):
         self._read_only = False
@@ -77,7 +102,7 @@ class RunStore:
         self.lease_dir = self.path.parent / ('.' + self.path.name + '.leases')
         self._leases = {}
         with self.connect() as db:
-            db.execute('PRAGMA journal_mode=WAL')
+            _enable_wal(db)
             db.executescript('''
                 CREATE TABLE IF NOT EXISTS events (
                     id INTEGER PRIMARY KEY, source TEXT NOT NULL, event_id TEXT NOT NULL,
@@ -157,7 +182,7 @@ class RunStore:
         finally:
             db.close()
 
-    def claim_event(self, source: str, event_id: str, payload: dict) -> tuple[dict, bool]:
+    def claim_event(self, source: str, event_id: str, payload: dict, *, before_claim=None) -> tuple[dict, bool]:
         raw = canonical_json(payload)
         digest = hashlib.sha256(raw.encode()).hexdigest()
         with self.connect() as db:
@@ -170,6 +195,8 @@ class RunStore:
                 row = db.execute('SELECT run_id FROM runs WHERE event_fk=?', (existing['id'],)).fetchone()
                 run_id, fresh = row['run_id'], False
             else:
+                if before_claim is not None:
+                    before_claim(db)
                 event = db.execute('INSERT INTO events(source,event_id,payload_hash,payload_json,received_at) VALUES(?,?,?,?,?)',
                                    (source, event_id, digest, raw, time.time()))
                 run_id, fresh = uuid.uuid4().hex, True

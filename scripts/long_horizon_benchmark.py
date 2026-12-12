@@ -13,6 +13,7 @@ Credentials are read strictly from environment variables (never hardcoded):
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import json
 import os
@@ -81,8 +82,9 @@ def _strip_code_fence(text: str) -> str:
             lines = lines[1:]
         if lines and lines[-1].strip() == '```':
             lines = lines[:-1]
-        return '\n'.join(lines).strip()
-    return s
+        return '\n'.join(lines)
+    # Keep actual cells, comment whitespace and blank lines intact for scoring.
+    return text
 
 
 def _seed_workspace(ws: Path) -> dict[str, Path]:
@@ -159,10 +161,104 @@ def _seed_workspace(ws: Path) -> dict[str, Path]:
     }
 
 
+def _csv_text(rows):
+    stream = io.StringIO(newline='')
+    csv.writer(stream, lineterminator='\n').writerows(rows)
+    return stream.getvalue()
+
+
+def _references(files):
+    """Freeze both inputs and answers before either arm runs, without RPE execution code."""
+    with sqlite3.connect(files['db_in']) as db:
+        orders = db.execute('SELECT order_code, region, status, amount FROM orders ORDER BY order_code').fetchall()
+    customers = files['csv_in'].read_text(encoding='utf-8-sig')
+    header, *rows = csv.reader(io.StringIO(customers, newline=''), strict=True)
+    key, region = header.index('customer_id'), header.index('region')
+    first = {}
+    for row in rows:
+        first.setdefault(row[key], row)
+    config = files['json_in'].read_text(encoding='utf-8')
+    patched = json.loads(config)
+    patched['flags'].update(strict=True, canary=False)
+    patched['version'] = '2.3.2-prod'
+    del patched['legacy_token'], patched['deprecated_hook']
+    env = files['env_in'].read_text(encoding='utf-8')
+    edited = [line.replace('DB_POOL_SIZE=16', 'DB_POOL_SIZE=32')
+                  .replace('REQUEST_TIMEOUT=15', 'REQUEST_TIMEOUT=30')
+              for line in env.splitlines() if not line.startswith('LEGACY_DEBUG=')]
+    active = [(code, amount) for code, area, status, amount in orders
+              if area == 'APAC' and status == 'active']
+    expected = {
+        1: _csv_text([['order_code', 'amount'], *active]),
+        2: _csv_text([header, *first.values()]),
+        3: _csv_text([header, *(row for row in first.values() if row[region] == 'APAC')]),
+        4: json.dumps(patched, indent=2) + '\n',
+        5: json.dumps(patched, separators=(',', ':')),
+        6: '\n'.join(edited) + '\n',
+    }
+    # Both arms receive identical, independently derived inputs at dependent steps.
+    inputs = {1: _csv_text([['order_code', 'region', 'status', 'amount'], *orders]),
+              2: customers, 3: expected[2], 4: config, 5: expected[4], 6: env}
+    return inputs, expected
+
+
+def _object(text):
+    """Malformed model JSON is a failed attempt, not a reason to lose the batch."""
+    def unique(pairs):
+        if len(pairs) != len(dict(pairs)):
+            raise ValueError('duplicate key')
+        return dict(pairs)
+
+    try:
+        value = json.loads(text, object_pairs_hook=unique)
+        if isinstance(value, dict):
+            json.dumps(value, allow_nan=False, ensure_ascii=False).encode('utf-8')
+            return value
+    except (ValueError, RecursionError):
+        pass
+    return {}
+
+
+def _matches(step, actual, expected):
+    if not actual.strip() or not expected.strip():
+        return False
+    if step in (1, 2, 3):
+        def rows(text):
+            return list(csv.reader(io.StringIO(text.removeprefix('\ufeff'), newline=''), strict=True))
+        try:
+            return rows(actual) == rows(expected)
+        except csv.Error:
+            return False
+    if step == 4:
+        # Python equality alone conflates true, 1 and 1.0.
+        parsed = _object(actual)
+        return bool(parsed) and json.dumps(parsed, sort_keys=True) == json.dumps(_object(expected), sort_keys=True)
+    return actual.replace('\r\n', '\n').removesuffix('\n') == expected.removesuffix('\n')
+
+
+def _rpe_pass(result, output, step, expected):
+    if result.get('status') != 'succeeded' or (result.get('verification') or {}).get('passed') is not True:
+        return False
+    artifact = result.get('artifact') or {}
+    try:
+        source = Path(result['event']['execution']['input_path'])
+        data = output.read_bytes()
+        return (artifact.get('published') is True and artifact.get('path') == str(output)
+                and hashlib.sha256(source.read_bytes()).hexdigest() == artifact.get('input_sha256')
+                and hashlib.sha256(data).hexdigest() == artifact.get('sha256')
+                and _matches(step, data.decode('utf-8'), expected[step]))
+    except (OSError, UnicodeError, KeyError, TypeError):
+        return False
+
+
 def _run_benchmark(base_url: str, api_key: str, model: str) -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix='rpe-long-bench-') as tmp:
         ws = Path(tmp).resolve()
         files = _seed_workspace(ws)
+        inputs, expected = _references(files)
+        src3, src5 = ws / 'reference_dedup.csv', ws / 'reference_patched.json'
+        src3.write_bytes(inputs[3].encode('utf-8'))
+        src5.write_bytes(inputs[5].encode('utf-8'))
         rpe_db = ws / 'rpe_runs.sqlite'
         rt = HarnessRuntime(db_path=rpe_db)
         api = HostAPI(rpe_db)
@@ -182,7 +278,7 @@ def _run_benchmark(base_url: str, api_key: str, model: str) -> dict[str, Any]:
             'Export order_code and amount from table orders where region=\'APAC\' and status=\'active\' ordered by order_code.',
             max_tokens=256,
         )
-        q1 = json.loads(_strip_code_fence(rpe_call1['content']))['query']
+        q1 = _object(_strip_code_fence(rpe_call1['content'])).get('query')
         t0 = time.perf_counter()
         res1 = rt.run({
             'schema_version': 2, 'event_id': 'lh-1', 'capability': 'sqlite.query_export',
@@ -190,20 +286,15 @@ def _run_benchmark(base_url: str, api_key: str, model: str) -> dict[str, Any]:
             'execution': {'input_path': str(files['db_in']), 'output_path': str(out1_rpe), 'query': q1},
         })
         rpe_exec1_s = round(time.perf_counter() - t0, 3)
-        rpe_ok1 = res1['status'] == 'succeeded' and res1['verification']['passed'] is True
-        expected_csv1 = out1_rpe.read_text(encoding='utf-8') if out1_rpe.exists() else ''
+        rpe_ok1 = _rpe_pass(res1, out1_rpe, 1, expected)
 
         # Native arm: dump all 300 rows to LLM and ask for filtered CSV
-        with sqlite3.connect(files['db_in']) as conn:
-            all_orders = conn.execute('SELECT order_code, region, status, amount FROM orders ORDER BY order_code').fetchall()
-        raw_orders_csv = 'order_code,region,status,amount\n' + '\n'.join(','.join(map(str, r)) for r in all_orders)
         nat_call1 = _call_chat(
             base_url, api_key, model,
             'Output ONLY the resulting CSV with header order_code,amount. Preserve leading zeros.',
-            f'Filter rows where region=APAC and status=active, keep columns order_code,amount ordered by order_code:\n{raw_orders_csv}',
+            f'Filter rows where region=APAC and status=active, keep columns order_code,amount ordered by order_code:\n{inputs[1]}',
         )
-        nat_csv1 = _strip_code_fence(nat_call1['content']).strip() + '\n'
-        nat_ok1 = (nat_csv1 == expected_csv1)
+        nat_ok1 = _matches(1, _strip_code_fence(nat_call1['content']), expected[1])
         steps.append({
             'step': 1, 'name': 'sqlite.query_export (300-row DB -> active APAC CSV)',
             'rpe_pass': rpe_ok1, 'native_pass': nat_ok1,
@@ -219,7 +310,7 @@ def _run_benchmark(base_url: str, api_key: str, model: str) -> dict[str, Any]:
             'Deduplicate customers_200.csv by customer_id keeping first occurrence and preserving leading zeros.',
             max_tokens=128,
         )
-        kc2 = json.loads(_strip_code_fence(rpe_call2['content']))['key_columns']
+        kc2 = _object(_strip_code_fence(rpe_call2['content'])).get('key_columns')
         t0 = time.perf_counter()
         res2 = rt.run({
             'schema_version': 2, 'event_id': 'lh-2', 'capability': 'tabular.deduplicate',
@@ -228,16 +319,14 @@ def _run_benchmark(base_url: str, api_key: str, model: str) -> dict[str, Any]:
             'execution': {'input_path': str(files['csv_in']), 'output_path': str(out2_rpe), 'key_columns': kc2},
         })
         rpe_exec2_s = round(time.perf_counter() - t0, 3)
-        rpe_ok2 = res2['status'] == 'succeeded' and res2['verification']['passed'] is True
-        expected_csv2 = out2_rpe.read_text(encoding='utf-8') if out2_rpe.exists() else ''
+        rpe_ok2 = kc2 == ['customer_id'] and _rpe_pass(res2, out2_rpe, 2, expected)
 
         nat_call2 = _call_chat(
             base_url, api_key, model,
             'Output ONLY the deduplicated CSV. Keep first row per customer_id, preserve exact order and leading zeros.',
-            f'Deduplicate by customer_id:\n{files["csv_in"].read_text(encoding="utf-8")}',
+            f'Deduplicate by customer_id:\n{inputs[2]}',
         )
-        nat_csv2 = _strip_code_fence(nat_call2['content']).strip() + '\n'
-        nat_ok2 = (nat_csv2.replace('\r\n', '\n') == expected_csv2.replace('\r\n', '\n'))
+        nat_ok2 = _matches(2, _strip_code_fence(nat_call2['content']), expected[2])
         steps.append({
             'step': 2, 'name': 'tabular.deduplicate (200-row CSV with leading zeros)',
             'rpe_pass': rpe_ok2, 'native_pass': nat_ok2,
@@ -245,38 +334,37 @@ def _run_benchmark(base_url: str, api_key: str, model: str) -> dict[str, Any]:
             'rpe_s': round(rpe_call2['elapsed_s'] + rpe_exec2_s, 3), 'native_s': nat_call2['elapsed_s'],
         })
 
-        # --- Step 3: Filter 160-row deduplicated CSV -> APAC gold/silver ---
+        # --- Step 3: Filter the independently deduplicated CSV -> APAC ---
         out3_rpe = ws / 'rpe_stage3_filtered.csv'
         rpe_call3 = _call_chat(
             base_url, api_key, model,
             'Return ONLY a compact JSON object with keys "column", "operator", "value".',
-            'Filter rpe_stage2_dedup.csv where column region equals APAC.',
+            'Filter reference_dedup.csv where column region equals APAC.',
             max_tokens=128,
         )
-        f3 = json.loads(_strip_code_fence(rpe_call3['content']))
+        f3 = _object(_strip_code_fence(rpe_call3['content']))
         t0 = time.perf_counter()
         res3 = rt.run({
             'schema_version': 2, 'event_id': 'lh-3', 'capability': 'tabular.filter',
             'goal': 'Filter APAC customers from deduplicated CSV',
             'constraints': ['preserve_original', 'preserve_order'],
             'execution': {
-                'input_path': str(out2_rpe), 'output_path': str(out3_rpe),
-                'column': f3['column'], 'operator': f3['operator'], 'value': f3['value'],
+                'input_path': str(src3), 'output_path': str(out3_rpe),
+                'column': f3.get('column'), 'operator': f3.get('operator'), 'value': f3.get('value'),
             },
         })
         rpe_exec3_s = round(time.perf_counter() - t0, 3)
-        rpe_ok3 = res3['status'] == 'succeeded' and res3['verification']['passed'] is True
-        expected_csv3 = out3_rpe.read_text(encoding='utf-8') if out3_rpe.exists() else ''
+        rpe_ok3 = (f3 == {'column': 'region', 'operator': 'equals', 'value': 'APAC'}
+                   and _rpe_pass(res3, out3_rpe, 3, expected))
 
         nat_call3 = _call_chat(
             base_url, api_key, model,
             'Output ONLY the filtered CSV preserving header, order, and leading zeros.',
-            f'Keep only rows where region equals APAC:\n{expected_csv2}',
+            f'Keep only rows where region equals APAC:\n{inputs[3]}',
         )
-        nat_csv3 = _strip_code_fence(nat_call3['content']).strip() + '\n'
-        nat_ok3 = (nat_csv3.replace('\r\n', '\n') == expected_csv3.replace('\r\n', '\n'))
+        nat_ok3 = _matches(3, _strip_code_fence(nat_call3['content']), expected[3])
         steps.append({
-            'step': 3, 'name': 'tabular.filter (160-row chained CSV -> APAC)',
+            'step': 3, 'name': 'tabular.filter (160-row reference CSV -> APAC)',
             'rpe_pass': rpe_ok3, 'native_pass': nat_ok3,
             'rpe_tokens': rpe_call3['total_tokens'], 'native_tokens': nat_call3['total_tokens'],
             'rpe_s': round(rpe_call3['elapsed_s'] + rpe_exec3_s, 3), 'native_s': nat_call3['elapsed_s'],
@@ -290,7 +378,7 @@ def _run_benchmark(base_url: str, api_key: str, model: str) -> dict[str, Any]:
             'Patch service_100.json: set flags.strict=true, set flags.canary=false, set version="2.3.2-prod", delete legacy_token, delete deprecated_hook.',
             max_tokens=256,
         )
-        ops4 = json.loads(_strip_code_fence(rpe_call4['content']))['operations']
+        ops4 = _object(_strip_code_fence(rpe_call4['content'])).get('operations')
         t0 = time.perf_counter()
         res4 = rt.run({
             'schema_version': 2, 'event_id': 'lh-4', 'capability': 'json.patch',
@@ -299,19 +387,14 @@ def _run_benchmark(base_url: str, api_key: str, model: str) -> dict[str, Any]:
             'execution': {'input_path': str(files['json_in']), 'output_path': str(out4_rpe), 'operations': ops4},
         })
         rpe_exec4_s = round(time.perf_counter() - t0, 3)
-        rpe_ok4 = res4['status'] == 'succeeded' and res4['verification']['passed'] is True
-        expected_obj4 = json.loads(out4_rpe.read_text(encoding='utf-8')) if out4_rpe.exists() else {}
+        rpe_ok4 = _rpe_pass(res4, out4_rpe, 4, expected)
 
         nat_call4 = _call_chat(
             base_url, api_key, model,
             'Output ONLY the complete patched JSON object without losing any untouched keys.',
-            f'Set flags.strict=true, flags.canary=false, version="2.3.2-prod", delete legacy_token and deprecated_hook:\n{files["json_in"].read_text(encoding="utf-8")}',
+            f'Set flags.strict=true, flags.canary=false, version="2.3.2-prod", delete legacy_token and deprecated_hook:\n{inputs[4]}',
         )
-        try:
-            nat_obj4 = json.loads(_strip_code_fence(nat_call4['content']))
-            nat_ok4 = (nat_obj4 == expected_obj4)
-        except Exception:
-            nat_ok4 = False
+        nat_ok4 = _matches(4, _strip_code_fence(nat_call4['content']), expected[4])
         steps.append({
             'step': 4, 'name': 'json.patch (100-key nested JSON config)',
             'rpe_pass': rpe_ok4, 'native_pass': nat_ok4,
@@ -320,7 +403,6 @@ def _run_benchmark(base_url: str, api_key: str, model: str) -> dict[str, Any]:
         })
 
         # --- Step 5: json.normalize minify on 100-key patched JSON ---
-        src5 = out4_rpe if out4_rpe.exists() else files['json_in']
         out5_rpe = ws / 'rpe_stage5_min.json'
         t0 = time.perf_counter()
         res5 = rt.run({
@@ -330,15 +412,14 @@ def _run_benchmark(base_url: str, api_key: str, model: str) -> dict[str, Any]:
             'execution': {'input_path': str(src5), 'output_path': str(out5_rpe), 'style': 'minify'},
         })
         rpe_exec5_s = round(time.perf_counter() - t0, 3)
-        rpe_ok5 = res5['status'] == 'succeeded' and '"ratio":1.0' in out5_rpe.read_text(encoding='utf-8')
+        rpe_ok5 = _rpe_pass(res5, out5_rpe, 5, expected)
 
         nat_call5 = _call_chat(
             base_url, api_key, model,
             'Output ONLY minified single-line JSON. Preserve exact number spelling (e.g. 1.0 must stay 1.0).',
-            f'Minify this JSON:\n{src5.read_text(encoding="utf-8")}',
+            f'Minify this JSON:\n{inputs[5]}',
         )
-        nat_min5 = _strip_code_fence(nat_call5['content']).strip()
-        nat_ok5 = (nat_min5 == out5_rpe.read_text(encoding='utf-8').strip())
+        nat_ok5 = _matches(5, _strip_code_fence(nat_call5['content']), expected[5])
         steps.append({
             'step': 5, 'name': 'json.normalize (100-key minify + lexical 1.0)',
             'rpe_pass': rpe_ok5, 'native_pass': nat_ok5,
@@ -354,7 +435,7 @@ def _run_benchmark(base_url: str, api_key: str, model: str) -> dict[str, Any]:
             'Patch .env.production: set DB_POOL_SIZE="32", set REQUEST_TIMEOUT="30", delete LEGACY_DEBUG.',
             max_tokens=200,
         )
-        ops6 = json.loads(_strip_code_fence(rpe_call6['content']))['operations']
+        ops6 = _object(_strip_code_fence(rpe_call6['content'])).get('operations')
         t0 = time.perf_counter()
         res6 = rt.run({
             'schema_version': 2, 'event_id': 'lh-6', 'capability': 'env.patch',
@@ -363,16 +444,14 @@ def _run_benchmark(base_url: str, api_key: str, model: str) -> dict[str, Any]:
             'execution': {'input_path': str(files['env_in']), 'output_path': str(out6_rpe), 'operations': ops6},
         })
         rpe_exec6_s = round(time.perf_counter() - t0, 3)
-        expected_env6 = out6_rpe.read_text(encoding='utf-8') if out6_rpe.exists() else ''
-        rpe_ok6 = res6['status'] == 'succeeded' and '# tuned for 4-core box' in expected_env6
+        rpe_ok6 = _rpe_pass(res6, out6_rpe, 6, expected)
 
         nat_call6 = _call_chat(
             base_url, api_key, model,
             'Output ONLY the complete updated .env file. Preserve EVERY comment, inline comment, blank line, and key order.',
-            f'Set DB_POOL_SIZE=32, REQUEST_TIMEOUT=30, delete LEGACY_DEBUG:\n{files["env_in"].read_text(encoding="utf-8")}',
+            f'Set DB_POOL_SIZE=32, REQUEST_TIMEOUT=30, delete LEGACY_DEBUG:\n{inputs[6]}',
         )
-        nat_env6 = _strip_code_fence(nat_call6['content']).strip() + '\n'
-        nat_ok6 = (nat_env6.replace('\r\n', '\n') == expected_env6.replace('\r\n', '\n'))
+        nat_ok6 = _matches(6, _strip_code_fence(nat_call6['content']), expected[6])
         steps.append({
             'step': 6, 'name': 'env.patch (60-line .env.production + inline comments)',
             'rpe_pass': rpe_ok6, 'native_pass': nat_ok6,
@@ -437,13 +516,13 @@ def _run_benchmark(base_url: str, api_key: str, model: str) -> dict[str, Any]:
         t0 = time.perf_counter()
         op9 = api.start_task(
             {
-                'raw': 'Normalize rpe_stage4_patched.json to cancelled_out.json, minify.',
+                'raw': 'Normalize reference_patched.json to cancelled_out.json, minify.',
                 'draft': {
                     'capability': 'json.normalize', 'constraints': [],
-                    'execution': {'input_path': 'rpe_stage4_patched.json', 'output_path': 'cancelled_out.json', 'style': 'minify'},
+                    'execution': {'input_path': 'reference_patched.json', 'output_path': 'cancelled_out.json', 'style': 'minify'},
                     'requirements': [
                         {'text': 'Normalize', 'quote': 'Normalize', 'fields': ['/capability']},
-                        {'text': 'Input', 'quote': 'rpe_stage4_patched.json', 'fields': ['/execution/input_path']},
+                        {'text': 'Input', 'quote': 'reference_patched.json', 'fields': ['/execution/input_path']},
                         {'text': 'Output', 'quote': 'cancelled_out.json', 'fields': ['/execution/output_path']},
                         {'text': 'Minify', 'quote': 'minify', 'fields': ['/execution/style']},
                         {'text': 'No extra', 'quote': None, 'fields': ['/constraints']},
@@ -521,6 +600,15 @@ def _run_benchmark(base_url: str, api_key: str, model: str) -> dict[str, Any]:
 
         return {
             'version': __version__,
+            'scoring_version': 'independent-seed/v2',
+            'scoring_policy': {
+                'paired_artifacts': 'Steps 1-6 scored independently against seed-derived answers.',
+                'dependent_inputs': 'Steps 3 and 5 use frozen reference inputs for both arms. Step 9 uses the same reference as 5.',
+                'csv': 'Ordered rows, exact string fields. Ignore UTF-8 BOM, record delimiters and CSV quoting.',
+                'parameters': 'RPE must also name customer_id in step 2 and region equals APAC in step 3. Native returns artifacts only.',
+                'reference_sha256': {str(i): hashlib.sha256(text.encode('utf-8')).hexdigest()
+                                     for i, text in expected.items()},
+            },
             'timestamp_utc': datetime.now(timezone.utc).isoformat(),
             'platform': platform.platform(),
             'python': sys.version.split()[0],

@@ -33,6 +33,8 @@ jobs:
           scripts/release_inventory_check.py
           scripts/release_inventory_preflight.py
           scripts/inventory_rehearsal.py
+          scripts/long_horizon_benchmark.py
+          scripts/accept_delivery_stage.py
       - name: Run optional inventory self-tests
         env:
           PYTHONPATH: src
@@ -63,6 +65,12 @@ jobs:
           tests/test_source_resolver.py
           tests/test_semantic_skills.py
           tests/test_host_facade.py
+          tests/test_delivery.py
+          tests/test_delivery_text.py
+          tests/test_hermes_delivery.py
+          tests/test_long_horizon_reference.py
+          tests/test_review_explicit_parameters.py
+          tests/test_review_comparison.py
           tests/test_cross_host_handoff.py
           tests/test_cancellation.py
           tests/test_cancel_interfaces.py

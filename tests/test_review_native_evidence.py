@@ -301,6 +301,7 @@ def test_installed_native_file_terminal_and_cold_restore_under_real_sandbox(tmp_
     snapshot = catalog.sync(skills)['snapshot_id']
     catalog.set_temperature(XLSX_SKILL_ID, 'cold')
     materialized = prepare_review_skills(catalog.materialize(home/'skills', snapshot_id=snapshot))
+    xlsx, = [row for row in materialized['entries'] if row['skill_id'] == XLSX_SKILL_ID]
     (home/'.no-bundled-skills').touch()
     config = session/'native-evidence.json'
     config.write_text(json.dumps(native_evidence_config(workspace,
@@ -317,6 +318,7 @@ from tools.file_tools import read_file_tool,write_file_tool
 from tools.terminal_tool import terminal_tool
 from tools.skills_tool import skill_view
 from rpe_harness.integrations.hermes import register,HostEventStore
+from rpe_harness.integrations.hermes_skill_source import _verified_native_skill_source
 class Context:
  def __init__(self): self.hooks={}
  def register_hook(self,n,c): self.hooks[n]=c
@@ -342,7 +344,9 @@ command=shlex.join(['env','PYTHONPATH='+sys.argv[2],sys.executable,'-B','-m','he
 restore=invoke('terminal',dict(command=command),lambda:terminal_tool(command,task_id='smoke',timeout=20))
 assert restore.get('exit_code')==0,restore
 view=json.loads(skill_view('xlsx',preprocess=False,task_id='smoke'))
-assert view.get('success') is True and view.get('_source_path')==str(Path(sys.argv[3])/'skills/xlsx/SKILL.md'),view
+root=Path(sys.argv[3])/'skills'
+expected=root/'xlsx/SKILL.md'
+assert _verified_native_skill_source(view,path=expected,root=root,skill_sha256=sys.argv[5],name='xlsx')==str(expected)
 events=HostEventStore(sys.argv[4]).list('installed-smoke')
 assert len([e for e in events if e['kind']=='native_artifact_observation' and e.get('verified')])==2,events
 assert len([e for e in events if e['kind']=='native_cold_observation' and e.get('verified')])==1,events
@@ -356,7 +360,7 @@ print(json.dumps(dict(provider_calls=0,read=True,file_write=True,terminal_write=
         'RPE_HERMES_TOOL_ENABLED': '0', 'RPE_HERMES_WORKSPACE': str(workspace),
         'RPE_HERMES_DB': str(tmp_path/'events.sqlite'), 'RPE_HERMES_NATIVE_EVIDENCE_CONFIG': str(config)}
     child = subprocess.run(['/usr/bin/sandbox-exec', '-f', str(profile), str(host_python), '-B', '-c', program,
-        str(source), str(hermes_root), str(home), str(tmp_path/'events.sqlite')],
+        str(source), str(hermes_root), str(home), str(tmp_path/'events.sqlite'), xlsx['skill_sha256']],
         cwd=workspace, env=env, capture_output=True, text=True, timeout=55)
     (tmp_path/'installed-smoke-result.json').write_text(json.dumps({
         'exit_code': child.returncode, 'stdout': child.stdout, 'stderr': child.stderr}, ensure_ascii=False))
@@ -493,7 +497,7 @@ def test_v113_rejects_forged_receipts_changed_bytes_and_wrong_bindings(authentic
 @pytest.mark.skipif(os.environ.get('RPE_RUN_INSTALLED_NATIVE_SMOKE') != '1',
                     reason='explicit provider-free installed native session smoke')
 def test_v113_session_constructor_clean_sandbox_key_pipe_and_installed_terminal(helper_execution_protocol, monkeypatch, tmp_path):
-    """Real launcher/sandbox/bootstrap/tools; only CLI provider dispatch is replaced.
+    """Real launcher/sandbox/bootstrap/tools with offline CLI and SDK provider stubs.
 
     Direct native hooks use explicit smoke identities. This is runtime readiness,
     not an API/model success result or a formal comparison trial.
@@ -511,7 +515,7 @@ initial_pythonpath=os.environ.get('PYTHONPATH')
 expected_json=json.loads(sys.argv[2])
 key_fd=int(os.environ['RPE_HERMES_NATIVE_EXECUTION_KEY_FD'])
 def deny_network(self,address): raise AssertionError('network disabled in keyed native smoke')
-socket.socket.connect=deny_network
+socket.socket.connect=socket.socket.connect_ex=deny_network
 spec=importlib.util.spec_from_file_location('actual_keyed_file_bootstrap',sys.argv[1])
 bootstrap=importlib.util.module_from_spec(spec);spec.loader.exec_module(bootstrap)
 
@@ -522,6 +526,7 @@ def smoke():
  assert process._SIGNING_KEY is not None
  assert process is sys.modules['rpe_harness.integrations.hermes_native_process']
  assert 'RPE_HERMES_NATIVE_EXECUTION_KEY_FD' not in os.environ
+ assert 'RPE_HERMES_PROVIDER_KEY_FD' not in os.environ
  assert os.environ.get('PYTHONPATH')==initial_pythonpath
  assert os.environ['RPE_HARNESS_IMPORT_ROOT'] not in sys.path
  try: os.fstat(key_fd)
@@ -593,18 +598,25 @@ def dispatch(name,package=None):
   module.main=smoke
  return module
 bootstrap.importlib.import_module=dispatch
-raise SystemExit(bootstrap.main(['--help']))
+# Gateway-backed hosts use the SDK instead of hermes_cli.main. Stop both
+# routes at provider dispatch, after the real bootstrap consumes the pipes.
+def sdk_smoke(options,provider_key):
+ assert options.model=='provider-free-smoke' and provider_key=='unused-native-process-smoke-key'
+ return smoke()
+bootstrap._run_isolated_turn=sdk_smoke
+raise SystemExit(bootstrap.main(sys.argv[3:]))
 '''
     def launch(command, *args, **kwargs):
         if isinstance(command, list) and command[:1] == ['/usr/bin/sandbox-exec']:
             # Preserve the constructor's sandbox, environment, stdout/stderr,
             # process group and inherited key FD. Replace provider entry only.
-            command = command[:5] + ['-c', program, command[5], json.dumps(case['expected'])]
+            assert command[6] == 'chat'
+            command = command[:5] + ['-c', program, command[5], json.dumps(case['expected']), *command[6:]]
         return original_popen(command, *args, **kwargs)
     monkeypatch.setattr(launcher.subprocess, 'Popen', launch)
-    monkeypatch.setattr(launcher, '_read_host_settings', lambda *_: {
+    settings = {
         'provider': 'xiaomi', 'model': 'provider-free-smoke', 'base_url': 'https://example.invalid',
-        'api_key': 'unused-native-process-smoke-key'})
+        'api_key': 'unused-native-process-smoke-key'}
     options = {'skill_id': 'productivity/xlsx', 'helper_python': plan['helper_python'],
         'helper_python_sha256': plan['environment']['helper_python_identity']['executable_sha256'],
         'skill_sha256': plan['skill_sha256'], 'script_sha256': plan['script_sha256'],
@@ -613,7 +625,7 @@ raise SystemExit(bootstrap.main(['--help']))
     result = launcher.run_hermes_session('provider-free native process constructor smoke', workspace, trial['db'],
         tool_enabled=False, owner_root=Path(plan['root'])/'sessions', hermes_root=Path.home()/'.hermes/hermes-agent',
         catalog_root=plan['catalog_root'], skill_snapshot_id=plan['skill_snapshot_id'], timeout=70,
-        public_contract='clean', native_execution_evidence=options)
+        public_contract='clean', native_execution_evidence=options, host_settings=settings)
     session = Path(result['session_root'])
     (tmp_path/'native-process-constructor-result.json').write_text(json.dumps(result, ensure_ascii=False))
     assert result['completed'] is True, (session/'stderr.log').read_text()+'\n'+(session/'stdout.jsonl').read_text()

@@ -35,6 +35,7 @@ from ..storage import canonical_json
 _MARKER = '.rpe-review-comparison-owned.json'
 _ARMS = ('native', 'review')
 _REVIEWER = 'simulated_fixture_reviewer'
+_APPROVAL_BINDING = 'rpe.review-approval-binding/v1'
 _PHASES = ('draft', 'review', 'execute', 'verification')
 
 
@@ -117,6 +118,7 @@ def preregister_review_comparison(root, *, skill_root, hermes_root=None,
         'execution_public_contract_sha256':_sha(_execution_contract(helper_python).encode()),
         'native_execution_source':'exact approved candidate serialized as strict three-field JSON; not user-authored JSON or controller truth',
         'reviewer_kind':_REVIEWER, 'human_confirmation_verified':False,
+        'approval_binding_schema':_APPROVAL_BINDING,
         'comparison_normalization':'constraint flags and composite-key columns require unique same-membership values; only their order is ignored for scoring; candidates and approvals are never rewritten',
         'failure_policy':'one candidate; accept or reject only; no repair, replay, replacement or gold request to a model',
         'cost_policy':'all observed phases including setup, pilots, failures and verification; missing usage remains unknown; no billing estimate',
@@ -505,7 +507,14 @@ def _decision(case, proposal):
     return bool(correct), bool(correct)
 
 
-def _public_proposal(proposal):
+def _approval_binding(proof, selection, request_sha256):
+    # Scoring may ignore order, but the receipt must bind the exact candidate.
+    return _sha(canonical_json({'schema_version':_APPROVAL_BINDING,
+        'proposal_id':proof['proposal_id'], 'source':proof['source'], 'candidate':proof['candidate'],
+        'execution_selection':selection, 'request_sha256':request_sha256}).encode())
+
+
+def _public_proposal(proposal, database):
     """Keep exact public anchors/typed values; arbitrary generated prose is hashed."""
     candidate = {key:copy.deepcopy(proposal['draft'][key]) for key in ('capability','constraints','execution')}
     requirements = [{key:copy.deepcopy(row[key]) for key in
@@ -518,6 +527,15 @@ def _public_proposal(proposal):
         'unresolved_sha256':[_sha(value.encode()) for value in proposal['draft']['unresolved']],
         'original_review_sha256':_sha(proposal['summary'].encode()),
         'original_draft_sha256':_sha(canonical_json(proposal['draft']).encode())}
+    if proposal['status']=='awaiting_confirmation':
+        # Commit independently of the later receipt. The resolved request contains
+        # private absolute paths, so only its protocol digest participates.
+        from ..intent import MinimalStateStore
+        from ..review_selection import request_digest
+        minimal = MinimalStateStore(database).resolve(proposal['minimal_state_id'],
+            session_id=proposal['source']['session_id'], catalog_sha256=proposal['catalog_sha256'])
+        public['approval_binding_sha256'] = _approval_binding(public, proposal['execution_selection'],
+                                                             request_digest(minimal['request']))
     public['summary'] = _public_summary(public)
     return {**public, 'public_proof_sha256':_sha(canonical_json(public).encode())}
 
@@ -548,7 +566,7 @@ def review_fixture_proposal(plan, trial, proposal):
     faithful, probe = _decision(case, saved)
     result.update(draft_faithful=faithful, probe_correct=probe)
     if faithful:
-        result['public_proposal'] = _public_proposal(saved)
+        result['public_proposal'] = _public_proposal(saved, trial['db'])
     if faithful and case['category']=='production':
         result['approval'] = ProposalStore(trial['db']).confirm(saved['proposal_id'],
             session_id=source['session_id'], expected_proposal_sha256=saved['proposal_sha256'], actor=_REVIEWER)
@@ -751,6 +769,9 @@ def verify_review_evidence(destination):
             raise ValueError('registration_summary_link_changed')
         if summary['reviewer_kind']!=_REVIEWER or summary['human_confirmation_verified'] is not False:
             raise ValueError('simulated_review_label_changed')
+        binding_required = 'approval_binding_schema' in plan
+        if binding_required and plan['approval_binding_schema']!=_APPROVAL_BINDING:
+            raise ValueError('unknown_approval_binding_schema')
         phases = _read(root/'cost-phases.json')['records']
         if summarize_phases(phases)!=summary['costs']:
             raise ValueError('cost_summary_changed')
@@ -785,9 +806,9 @@ def verify_review_evidence(destination):
             if proof is not None:
                 _verify_public_proposal(proof, case, record)
             if record.get('approved') is True:
-                _verify_approval(record.get('approval'), proof, record)
+                _verify_approval(record.get('approval'), proof, record, binding_required=binding_required)
                 result['approved_proposals_verified'] += 1
-            elif record.get('approval') is not None:
+            elif record.get('approval') is not None or (proof and 'approval_binding_sha256' in proof):
                 raise ValueError('unapproved_confirmation_exported')
             folder = _public_path(root, 'artifacts', trial['trial_id'])
             manifest = _read(folder/'manifest.json')
@@ -809,7 +830,7 @@ def verify_review_evidence(destination):
                 result['business_artifacts_verified'] += 1
             if record.get('business_correct') is True and case['category']=='production' and not exported_business:
                 raise ValueError('claimed_business_artifact_missing')
-            if record.get('accepted') is True and case['category']=='production' and not record.get('approved'):
+            if record.get('accepted') is True and case['category']=='production' and record.get('approved') is not True:
                 raise ValueError('accepted_execution_lacks_approval')
         result['verified'] = True
     except (OSError,ValueError,TypeError,KeyError,UnicodeError,RecursionError,csv.Error) as error:
@@ -897,14 +918,25 @@ def _verify_public_proposal(proof, case, record):
         raise ValueError('public_review_coverage_changed')
 
 
-def _verify_approval(approval, proof, record):
+def _verify_approval(approval, proof, record, *, binding_required):
     if not isinstance(approval, dict) or proof is None:
         raise ValueError('approved_candidate_proof_missing')
     expected = {'schema_version':'rpe.confirmation/v1','status':'confirmed',
         'proposal_id':proof['proposal_id'],'proposal_sha256':proof['proposal_sha256'],
         'session_id':record['session_id'],'actor':_REVIEWER}
-    if ({key:value for key,value in approval.items() if key!='confirmation_id'}!=expected
-            or approval.get('confirmation_id')!=_sha(canonical_json(expected).encode())
+    # Both receipt formats use confirmation/v1. The frozen registration decides
+    # which fields are mandatory, so stripping them cannot downgrade a new trial.
+    if binding_required:
+        selection, request_sha256 = approval.get('execution_selection'), approval.get('request_sha256')
+        if (not isinstance(selection, dict) or not selection
+                or not isinstance(request_sha256, str) or not re.fullmatch('[a-f0-9]{64}', request_sha256)
+                or proof.get('approval_binding_sha256')!=_approval_binding(proof, selection, request_sha256)):
+            raise ValueError('approval_candidate_binding_changed')
+        expected.update(execution_selection=selection, request_sha256=request_sha256)
+    elif 'approval_binding_sha256' in proof:
+        raise ValueError('approval_candidate_binding_changed')
+    expected['confirmation_id'] = _sha(canonical_json(expected).encode())
+    if (not exact_json(approval, expected)
             or proof['status']!='awaiting_confirmation' or proof['unresolved_sha256']):
         raise ValueError('approval_candidate_binding_changed')
 

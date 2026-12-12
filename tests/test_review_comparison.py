@@ -145,19 +145,34 @@ def test_simulated_reviewer_approves_exact_faithful_candidate_and_keeps_unknown_
     assert review['approval']['actor']=='simulated_fixture_reviewer'
     assert review['public_proposal']['requirements'][0]['span']==[22,35]
     assert 'PRIVATE_ROW_TEXT' not in json.dumps(review, ensure_ascii=False)
+    assert trial['workspace'] not in json.dumps(review, ensure_ascii=False)
     assert not (Path(trial['workspace'])/'output.csv').exists()
 
 
-def test_simulated_reviewer_rejects_wrong_key_without_repair_or_confirmation(review_plan):
+@pytest.mark.parametrize('legacy', [False, True])
+def test_simulated_reviewer_rejects_wrong_key_without_repair_or_confirmation(review_plan, monkeypatch, legacy):
+    from rpe_harness import proposal as proposals
     module = api()
-    trial, proposal = stored_csv_proposal(review_plan, wrong_key=True)
-    assert proposal['status']=='awaiting_confirmation'
+    with monkeypatch.context() as patch:
+        if legacy:
+            # A pre-gate proposal still exercises the independent fixture reviewer.
+            patch.setattr(proposals, 'explicit_parameter_conflict', lambda raw, draft: None)
+        trial, proposal = stored_csv_proposal(review_plan, wrong_key=True)
+    if legacy:
+        assert proposal['status']=='awaiting_confirmation'
+    else:
+        assert proposal['status']=='needs_context'
+        assert proposal['parameter_conflict']['expected']==['地区', '编号']
+        assert proposal['parameter_conflict']['proposed']==['地区']
     review = module.review_fixture_proposal(review_plan, trial, proposal)
     assert review['approved'] is False and review['draft_faithful'] is False
     assert review['approval'] is None
     from rpe_harness.proposal import ProposalStore
     saved = ProposalStore(trial['db']).show(proposal['proposal_id'], session_id='fixture-session')
     assert saved['draft']['execution']['key_columns']==['地区']
+    with pytest.raises(ValueError, match='contradicts' if legacy else 'unresolved'):
+        ProposalStore(trial['db']).confirm(saved['proposal_id'], session_id='fixture-session',
+            expected_proposal_sha256=saved['proposal_id'], actor='test')
     import sqlite3
     with sqlite3.connect(trial['db']) as database:
         assert database.execute('SELECT count(*) FROM rpe_confirmations').fetchone()[0]==0
@@ -305,12 +320,8 @@ def test_full_trial_timer_includes_mandatory_gates_outside_narrow_phase_timers(r
     assert summary['by_arm']['native']['formal_full_trial_elapsed_seconds_sum']==0.0
 
 
-@pytest.mark.parametrize('alter,error', [
-    ('approval','approval_candidate_binding_changed'),
-    ('span','public_source_span_changed'),
-    ('cost','cost_phase_binding_changed'),
-])
-def test_offline_verifier_recomputes_inner_bindings_even_when_outer_hash_is_rewritten(review_plan, tmp_path, alter, error):
+@pytest.fixture
+def exported_review(review_plan, tmp_path):
     module = api()
     trial, proposal = stored_csv_proposal(review_plan)
     review = module.review_fixture_proposal(review_plan, trial, proposal)
@@ -324,6 +335,30 @@ def test_offline_verifier_recomputes_inner_bindings_even_when_outer_hash_is_rewr
     module._save(Path(review_plan['root'])/'records'/(trial['trial_id']+'.json'), record)
     destination = tmp_path/'public'
     module.export_review_evidence(review_plan['root'], destination)
+    shutil.rmtree(review_plan['root'])
+    return destination
+
+
+def _rehash(document, field):
+    from rpe_harness.storage import canonical_json
+    document.pop(field)
+    document[field] = api()._sha(canonical_json(document).encode())
+
+
+def _rewrite(path, document):
+    document.pop('sha256')
+    path.unlink()
+    api()._save(path, document)
+
+
+@pytest.mark.parametrize('alter,error', [
+    ('approval','approval_candidate_binding_changed'),
+    ('span','public_source_span_changed'),
+    ('cost','cost_phase_binding_changed'),
+])
+def test_offline_verifier_recomputes_inner_bindings_even_when_outer_hash_is_rewritten(exported_review, alter, error):
+    module = api()
+    destination = exported_review
     if alter=='cost':
         path = destination/'cost-phases.json'
         document = module._read(path)
@@ -332,9 +367,7 @@ def test_offline_verifier_recomputes_inner_bindings_even_when_outer_hash_is_rewr
         from rpe_harness.experiments.cost_ledger import summarize_phases
         summary = module._read(destination/'summary.json')
         summary['costs'] = summarize_phases(document['records'])
-        summary.pop('sha256')
-        (destination/'summary.json').unlink()
-        module._save(destination/'summary.json', summary)
+        _rewrite(destination/'summary.json', summary)
     else:
         path = destination/'summary.json'
         document = module._read(path)
@@ -343,13 +376,72 @@ def test_offline_verifier_recomputes_inner_bindings_even_when_outer_hash_is_rewr
         else:
             proof = document['records'][0]['public_proposal']
             proof['requirements'][0]['span'] = [0,1]
-            from rpe_harness.storage import canonical_json
-            proof['public_proof_sha256'] = module._sha(canonical_json({k:v for k,v in proof.items()
-                if k!='public_proof_sha256'}).encode())
-    document.pop('sha256')
-    path.unlink()
-    module._save(path, document)
+            _rehash(proof, 'public_proof_sha256')
+    _rewrite(path, document)
     result = module.verify_review_evidence(destination)
+    assert result['verified'] is False and result['errors']==[error]
+
+
+@pytest.mark.parametrize('alter', [
+    'request', 'selection', 'partial', 'extra', 'candidate_order', 'receipt_id', 'downgrade', 'legacy',
+])
+def test_offline_approval_checks_survive_rehashed_receipts_and_preserve_legacy_evidence(exported_review, alter):
+    module = api()
+    path = exported_review/'summary.json'
+    summary = module._read(path)
+    record = summary['records'][0]
+    approval, proof = record['approval'], record['public_proposal']
+    if alter=='request':
+        approval['request_sha256'] = 'a'*64
+    elif alter=='selection':
+        approval['execution_selection']['generations']['executor:csv_executor'] += 1
+    elif alter=='partial':
+        approval.pop('execution_selection')
+    elif alter=='extra':
+        approval['extra'] = True
+    elif alter=='candidate_order':
+        # Scoring accepts both orders. Approval covers exactly the reviewed one.
+        proof['candidate']['execution']['key_columns'].reverse()
+        from rpe_harness.storage import canonical_json
+        proof['candidate_sha256'] = module._sha(canonical_json(proof['candidate']).encode())
+        proof['summary'] = module._public_summary(proof)
+    elif alter in {'downgrade', 'legacy'}:
+        approval.pop('request_sha256')
+        approval.pop('execution_selection')
+        proof.pop('approval_binding_sha256')
+        if alter=='legacy':
+            registration = exported_review/'preregistration.json'
+            plan = module._read(registration)
+            plan.pop('approval_binding_schema')
+            _rewrite(registration, plan)
+    _rehash(approval, 'confirmation_id')
+    if alter=='receipt_id':
+        approval['confirmation_id'] = 'b'*64
+    _rehash(proof, 'public_proof_sha256')
+    record.pop('sha256')
+    record['sha256'] = module._sha(module._json(record).encode())
+    _rewrite(path, summary)
+    result = module.verify_review_evidence(exported_review)
+    if alter=='legacy':
+        assert result['verified'] is True and result['approved_proposals_verified']==1
+    else:
+        assert result['verified'] is False and result['errors']==['approval_candidate_binding_changed']
+
+
+@pytest.mark.parametrize('strip_binding', [False, True])
+def test_offline_approval_cannot_be_bypassed_with_a_truthy_non_boolean(exported_review, strip_binding):
+    module = api()
+    path = exported_review/'summary.json'
+    summary = module._read(path)
+    record = summary['records'][0]
+    record.update(approved=1, accepted=True, approval=None)
+    if strip_binding:
+        proof = record['public_proposal']
+        proof.pop('approval_binding_sha256')
+        _rehash(proof, 'public_proof_sha256')
+    _rewrite(path, summary)
+    result = module.verify_review_evidence(exported_review)
+    error = 'accepted_execution_lacks_approval' if strip_binding else 'unapproved_confirmation_exported'
     assert result['verified'] is False and result['errors']==[error]
 
 

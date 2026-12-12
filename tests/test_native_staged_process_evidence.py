@@ -67,9 +67,39 @@ def invoke(config, command):
 def test_staged_stdout_accepts_same_call_copy_without_parsing_copy_command(staged_case, copy, monkeypatch):
     config, argv = staged_case
     monkeypatch.setattr(native, '_SIGNING_KEY', b's'*32)
+    # The success case needs a helper that outlives registration even on a busy CI host.
+    # Signal only after the kernel accepts the watch. All events and exit codes are real.
+    helper = Path(config['helper_path'])
+    helper.write_text("""import time
+from pathlib import Path
+deadline = time.monotonic() + 3
+while not Path('registered').exists():
+    if time.monotonic() >= deadline:
+        raise SystemExit('observer registration timed out')
+    time.sleep(.005)
+time.sleep(.05)
+print('real helper output')
+""")
+    config['script_sha256'] = hashlib.sha256(helper.read_bytes()).hexdigest()
+    kernel = native.select
+
+    class ObservedQueue:
+        def __init__(self):
+            self.queue = kernel.kqueue()
+
+        def control(self, changes, *args):
+            events = self.queue.control(changes, *args)
+            if changes and any(change.filter == kernel.KQ_FILTER_PROC for change in changes):
+                (Path(config['workspace'])/'registered').touch()
+            return events
+
+        def close(self):
+            self.queue.close()
+
+    monkeypatch.setattr(native, 'select', SimpleNamespace(**(vars(kernel) | {'kqueue': ObservedQueue})))
     child, row = invoke(config, shlex.join(argv)+' > helper-stdout.json; '+copy)
     assert child.returncode == 0
-    assert row['verified'] is True, row
+    assert row['verified'] is True, row['process_observation_error']
     assert row['kernel_exit_observed'] is True and row['process_returncode'] == 0
     assert row['artifact_binding'] == 'same_call_final_bytes_equal_observed_stdout_not_exclusive_writer'
     expected = hashlib.sha256(b'real helper output\n').hexdigest()

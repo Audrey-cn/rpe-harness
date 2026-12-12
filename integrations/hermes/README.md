@@ -1,5 +1,7 @@
 # Hermes 1.6 接入
 
+单用户宿主也可通过 [本地 CSV 交付命令](../../docs/hermes-delivery.md) 启用 `/rpe-csv`。该模式仅创建去重提案，使用宿主选定的 CSV 和当前会话，审批与执行分别由可信宿主发起。
+
 推荐使用仓库或已安装 wheel 的 `rpe-harness hermes run`。它按次加载原生插件，结束后清理临时宿主 home，不需要长期安装到日常 Hermes 配置。
 
 1.6 新增 `--entry-mode skills --catalog-root ...`：发现真实快照、原生 skill_view 加载、来源上下文恢复、rpe_task 执行和独立 gate。目录及恢复由认证父入口处理，宿主读取隔离快照。原生对照可以加载同一快照；详细配置与边界见 [真实技能](../../docs/real-skills.md)。

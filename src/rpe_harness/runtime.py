@@ -206,6 +206,8 @@ class HarnessRuntime:
             expected_plan: ExecutionPlan | None = None, retry_of: str | None = None) -> dict:
         from .execution import publish_output, cleanup_staging
         from .evolution.candidates import prepare_candidate, quarantine_candidate
+        from .review_selection import (SelectionChanged, approval_for_event, check_selection,
+                                       prepare_reviewed, review_claim_guard)
         if not isinstance(payload, dict):
             raise ValueError('request must be a JSON object')
         # Admission and execution consume one owned snapshot, even if a caller
@@ -214,7 +216,15 @@ class HarnessRuntime:
         event_id = payload.get('event_id')
         if not isinstance(event_id, str) or not event_id.strip():
             event_id = 'invalid-' + uuid.uuid4().hex
-        record, fresh = self.store.claim_event(source, event_id, payload)
+        guard = review_claim_guard(event_id, source, payload)
+        try:
+            if guard is None:
+                record, fresh = self.store.claim_event(source, event_id, payload)
+            else:
+                record, fresh = self.store.claim_event(source, event_id, payload, before_claim=guard)
+        except SelectionChanged as error:
+            return {'status': 'rejected', 'event_id': event_id,
+                    'error': {'code': 'execution_selection_changed', 'message': str(error)}}
         if not fresh:
             return record
         run_id, prepared = record['run_id'], None
@@ -231,8 +241,11 @@ class HarnessRuntime:
                     source_ref=plan.source_ref, session_id=plan.session_id)
             if expected_plan is not None and plan.sha256 != expected_plan.sha256:
                 raise ValueError('request no longer matches the anchored original execution plan')
+            selection = approval_for_event(self.store, payload, retry_of)
             self.store.mark_running(run_id, state.to_dict())
             evidence = {'plan': plan.to_dict(), 'plan_sha256': plan.sha256}
+            if selection is not None:
+                evidence['execution_selection'] = selection
             if retry_of is not None:
                 evidence['retry_of'] = retry_of
             self.store.step(run_id, 'plan', evidence)
@@ -242,6 +255,10 @@ class HarnessRuntime:
             if availability and (not availability['enabled'] or availability['is_dormant']):
                 raise ValueError('registered executor is disabled or dormant')
             self.store.step(run_id, stage, {'reason': 'registered_contract', 'plan_sha256': plan.sha256}, skill_id=skill_id)
+            if selection is not None:
+                with self.store.connect() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    material = check_selection(plan, self.store.path, db, selection)
             stage = 'execute'
             self.store.step(run_id, stage, {'plan_sha256': plan.sha256}, attempted=True)
             builtin = {'kind': 'builtin', 'executor_id': plan.executor_id,
@@ -251,8 +268,10 @@ class HarnessRuntime:
                 binding = dict(plan.skill_binding)
                 actual.update(native_helper='xlsx_read.py',script_sha256=binding['script_sha256'],
                               skill_sha256=binding['skill_sha256'],snapshot_id=binding['snapshot_id'])
-            prepared = (prepare_candidate(plan, self.store.path)
-                        if plan.capability in {'tabular.deduplicate', 'json.normalize'} else None)
+            if selection is not None:
+                prepared = prepare_reviewed(plan, selection, material, self.store, run_id)
+            elif plan.capability in {'tabular.deduplicate', 'json.normalize'}:
+                prepared = prepare_candidate(plan, self.store.path)
             candidate_version = None
             if prepared is None:
                 prepared = prepare_plan(plan)
@@ -322,7 +341,8 @@ class HarnessRuntime:
             try:
                 self.store.step(run_id, stage)
                 answer = self.store.finish(run_id, status, verification=verification,
-                    error={'code': 'invalid_request' if status == 'rejected' else 'execution_failed',
+                    error={'code': 'execution_selection_changed' if isinstance(exc, SelectionChanged)
+                           else 'invalid_request' if status == 'rejected' else 'execution_failed',
                            'type': type(exc).__name__, 'message': str(exc)})
             except RunCancelled:
                 answer = self.store.get(run_id)

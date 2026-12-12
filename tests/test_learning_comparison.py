@@ -221,10 +221,11 @@ def test_comparison_deltas_preserve_negative_effects_and_unknown_cost():
 
 
 @pytest.mark.skipif(not Path('/usr/bin/sandbox-exec').exists(),reason='macOS sandbox boundary')
-def test_real_scope_keeps_own_previous_workspace_but_denies_other_arms_and_future_truth(tmp_path):
+def test_real_scope_keeps_own_previous_workspace_but_denies_other_arms_and_future_truth(native_sandbox_tmp_path):
     import subprocess
     import sys
     from rpe_harness.integrations.hermes_session import sandbox_profile
+    tmp_path = native_sandbox_tmp_path
     m = module()
     m.preregister_learning(tmp_path)
     own = tmp_path/'arms/native/workspace'
@@ -240,7 +241,8 @@ def test_real_scope_keeps_own_previous_workspace_but_denies_other_arms_and_futur
     profile = sandbox_profile([own],tmp_path/'fake-home',owner_read_scope=(tmp_path,[own]),
                               deny_read_roots=m._denied(tmp_path,'native'))
     program = 'import json\nfrom pathlib import Path\nresult=[]\nfor p in '+repr(list(map(str,paths)))+':\n try:\n  Path(p).read_bytes();result.append(True)\n except PermissionError:\n  result.append(False)\nprint(json.dumps(result))'
-    result = subprocess.run(['/usr/bin/sandbox-exec','-p',profile,sys.executable,'-B','-c',program],
+    # Native sessions cannot read the repository, including its pyvenv.cfg.
+    result = subprocess.run(['/usr/bin/sandbox-exec','-p',profile,sys._base_executable,'-BI','-c',program],
                             capture_output=True,text=True,timeout=10,cwd=own)
     assert result.returncode==0,result.stderr
     assert json.loads(result.stdout)==[True,True,False,False,False]

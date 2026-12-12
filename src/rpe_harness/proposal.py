@@ -32,12 +32,25 @@ from .skill_catalog import _absolute
 from .context import ContextStore, SourceRef
 from .review_context import recover_context, validate_context
 from .review_quotes import resolve_quote_ref, source_quote_anchors
+from .review_values import explicit_parameter_conflict
 from .tasks import contract_from_plan, plan_from_request
+from .review_selection import SelectionChanged, check_selection, inspect_selection, request_digest
 
 _SCHEMA = 'rpe.proposal/v1'
 _CONFIRM_SCHEMA = 'rpe.confirmation/v1'
 _DRAFT_FIELDS = {'capability', 'constraints', 'execution', 'requirements', 'unresolved'}
 _MAX_DOCUMENT = 512 * 1024
+
+
+class _CatalogChanged(ValueError):
+    """A confirmed workbook inspection lost its trusted catalog before launch."""
+
+    def __init__(self):
+        super().__init__('Workbook inspection catalog changed or is unavailable. Review a fresh proposal.')
+
+    def rejection(self, event_id):
+        return {'status': 'rejected', 'event_id': event_id,
+                'error': {'code': 'capability_catalog_changed', 'message': str(self)}}
 
 
 def _sha(value):
@@ -195,6 +208,8 @@ def render_review(document):
         lines.append('技能选择（确认前重新核验原始来源）：' + _shown(document['skill_selection']))
     lines.append('标准化执行合同（所有值均属于确认范围）：')
     lines.append(_shown(document['machine_contract']))
+    if 'execution_selection' in document:
+        lines.append('执行版本与回退策略（版本或来源变化需重新审阅）：' + _shown(document['execution_selection']))
     defaults = {}
     draft = document['draft']
     if type(draft) is dict and type(draft.get('execution')) is dict:
@@ -246,6 +261,12 @@ def create_proposal(raw, draft, *, db_path, workspace, session_id, source_ref,
         except (ValueError, TypeError, KeyError, OSError) as error:
             context_errors.append('invalid skill selection: ' + str(error))
     rows, missing, errors = _rows(raw, draft, source_contents)
+    conflict = explicit_parameter_conflict(raw, draft)
+    if conflict:
+        missing.append(conflict['field'])
+        errors.append('parameter_value_conflict: ' + conflict['field'] +
+                      ' 原文 ' + _shown(conflict['quote']) + ' 要求 ' + _shown(conflict['expected']) +
+                      '，草案为 ' + _shown(conflict['proposed']) + '。请核对后重新提交。')
     parameter_evidence = None
     if value_evidence:
         from .review_values import validate_parameter_witnesses
@@ -326,7 +347,8 @@ def create_proposal(raw, draft, *, db_path, workspace, session_id, source_ref,
                     if expected_input_sha256 is not None and result['input_sha256'] != expected_input_sha256:
                         return {'status': 'conflict', 'error_code': 'upstream_artifact_changed'}
                     status = 'awaiting_confirmation'
-                    machine = contract_from_plan(plan_from_request(result['request']))
+                    plan = plan_from_request(result['request'])
+                    machine = contract_from_plan(plan)
                 else:
                     status = 'unsupported' if result['status'] == 'unsupported' else 'needs_context'
                     if status == 'needs_context':
@@ -353,12 +375,23 @@ def create_proposal(raw, draft, *, db_path, workspace, session_id, source_ref,
         'review_context': bound_context, 'context_recovery': recovery,
         'field_provenance': provenance, 'skill_selection': bound_selection,
         'missing': sorted(set(missing)), 'errors': errors}
+    store = ProposalStore(db_path)
+    if status == 'awaiting_confirmation':
+        try:
+            with store._connect() as db:
+                db.execute('BEGIN IMMEDIATE')
+                document['execution_selection'], _ = inspect_selection(plan, store.db_path, db)
+        except SelectionChanged:
+            document['status'] = 'unsupported'
+            document['errors'].append('execution_selection_unavailable: check active version and source trust')
     if parameter_evidence is not None:
         document['parameter_evidence'] = parameter_evidence
+    if conflict:
+        document['parameter_conflict'] = conflict
     document['summary'] = render_review(document)
     if len(_canonical(document)) > _MAX_DOCUMENT:
         return {'status': 'needs_context', 'missing': ['bounded_review'], 'errors': ['review exceeds 512 KiB']}
-    return ProposalStore(db_path)._save(document)
+    return store._save(document)
 
 
 class ProposalStore:
@@ -429,6 +462,8 @@ class ProposalStore:
                     {key: value for key, value in historical.items() if key != 'recovery_id'}):
                 raise ValueError('review context source freshness or recovery changed')
         rows, missing, errors = _rows(proposal['source']['raw'], proposal['draft'], source_contents)
+        if explicit_parameter_conflict(proposal['source']['raw'], proposal['draft']):
+            raise ValueError('proposal contradicts an explicit source parameter; review a fresh proposal')
         if 'parameter_evidence' in proposal:
             from .review_values import validate_parameter_witnesses
             evidence = validate_parameter_witnesses(proposal['source']['raw'], proposal['draft'], source_contents)
@@ -478,12 +513,22 @@ class ProposalStore:
         proposal = self.show(proposal_id, session_id=session_id)
         if expected_proposal_sha256 != proposal_id:
             raise ValueError('expected proposal digest differs from the displayed review')
-        self._minimal(proposal, session_id=session_id, catalog_sha256=self._catalog(proposal).snapshot_id)
+        minimal = self._minimal(proposal, session_id=session_id, catalog_sha256=self._catalog(proposal).snapshot_id)
+        plan = plan_from_request(minimal['request'])
+        selection = proposal.get('execution_selection')
         document = {'schema_version': _CONFIRM_SCHEMA, 'status': 'confirmed',
             'proposal_id': proposal_id, 'proposal_sha256': proposal_id,
-            'session_id': session_id, 'actor': actor}
+            'session_id': session_id, 'actor': actor, 'execution_selection': selection,
+            'request_sha256': request_digest(minimal['request'])}
         raw, confirmation_id = _canonical(document), _sha(document)
         with self._connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            check_selection(plan, self.db_path, db, selection)
+            if proposal['draft']['capability'] == 'xlsx.inspect':
+                consumed = db.execute('SELECT result FROM rpe_proposal_executions WHERE confirmation_id=?',
+                                      (confirmation_id,)).fetchone()
+                if consumed and consumed[0] and json.loads(consumed[0]).get('status') == 'rejected':
+                    raise ValueError('Workbook approval was rejected. Review a fresh proposal.')
             db.execute('INSERT OR IGNORE INTO rpe_confirmations VALUES (?,?,?)', (confirmation_id, proposal_id, raw))
             saved = db.execute('SELECT confirmation_id,document FROM rpe_confirmations WHERE proposal_id=?', (proposal_id,)).fetchone()
         if saved[0] != confirmation_id or bytes(saved[1]) != raw:
@@ -509,6 +554,8 @@ class ProposalStore:
             raise ValueError('execution timeout must be between 0 and 120 seconds')
         confirmation = self._get(confirmation_id, confirmation=True)
         proposal = self.show(confirmation['proposal_id'], session_id=session_id)
+        if confirmation['proposal_sha256'] != proposal['proposal_sha256']:
+            raise ValueError('confirmation proposal integrity failed')
         if confirmation['session_id'] != session_id or _absolute(workspace) != Path(proposal['workspace']):
             raise ValueError('execution session or workspace differs from confirmation')
         source = proposal['catalog_source']
@@ -528,18 +575,45 @@ class ProposalStore:
                 'status': 'running', 'event_id': event_id, 'confirmation_id': confirmation_id,
                 'proposal_id': proposal['proposal_id']}
 
+        def catalog_digest():
+            if proposal['draft']['capability'] != 'xlsx.inspect':
+                return self._catalog(proposal).snapshot_id
+            # Only the trusted catalog probe can classify an unavailable binding.
+            # Malformed requests, scope errors and changed inputs remain distinct.
+            try:
+                digest = self._catalog(proposal).snapshot_id
+            except (ValueError, OSError, KeyError, TypeError, sqlite3.Error) as error:
+                raise _CatalogChanged() from error
+            if digest != proposal['catalog_sha256']:
+                raise _CatalogChanged()
+            return digest
+
+        def revalidate(*, prepare=False):
+            digest = catalog_digest()
+            try:
+                document = self.resolve(confirmation_id, session_id=session_id, catalog_sha256=digest)
+                if prepare:
+                    payload = copy.deepcopy(document['request'])
+                    payload['event_id'] = event_id
+                    return payload, plan_from_request(payload)
+            except (ValueError, OSError, KeyError, sqlite3.Error):
+                # The binding may have changed between reading the catalog and
+                # checking the selected skill, minimal state or execution plan.
+                if proposal['draft']['capability'] == 'xlsx.inspect':
+                    catalog_digest()
+                raise
+
         # Source revalidation persists fresh evidence through its own connection;
         # it must precede the write transaction that claims this execution.
         with self._connect() as db:
             previous = prior_result(db)
         if previous is not None:
             return previous
+        rejection = None
         try:
-            document = self.resolve(confirmation_id, session_id=session_id,
-                catalog_sha256=self._catalog(proposal).snapshot_id)
-            payload = copy.deepcopy(document['request'])
-            payload['event_id'] = event_id
-            plan_from_request(payload)
+            payload, plan = revalidate(prepare=True)
+        except _CatalogChanged as error:
+            rejection = error.rejection(event_id)
         except (ValueError, OSError):
             # Another caller may have claimed/published while this caller was
             # validating. Its durable claim remains the authoritative result.
@@ -555,12 +629,26 @@ class ProposalStore:
             previous = prior_result(db)
             if previous is not None:
                 return previous
+            if rejection is None:
+                try:
+                    selection = confirmation.get('execution_selection')
+                    if _canonical(selection) != _canonical(proposal.get('execution_selection')):
+                        raise SelectionChanged()
+                    check_selection(plan, self.db_path, db, selection)
+                except SelectionChanged as error:
+                    rejection = {'status': 'rejected', 'event_id': event_id,
+                                 'error': {'code': 'execution_selection_changed', 'message': str(error)}}
+            if rejection is not None:
+                rejection.update(confirmation_id=confirmation_id, proposal_id=proposal['proposal_id'],
+                    worker_cleanup={'cleanup_complete': True, 'remaining_children': [], 'errors': []})
+                db.execute('INSERT INTO rpe_proposal_executions VALUES (?,?,?)',
+                           (confirmation_id, event_id, _canonical(rejection)))
+                return rejection
             db.execute('INSERT INTO rpe_proposal_executions VALUES (?,?,NULL)', (confirmation_id, event_id))
         try:
             result = _execute_worker(payload, self.db_path, Path(proposal['workspace']),
                 proposal['input_sha256'], proposal['path_facts'], timeout=timeout, python=python,
-                revalidate=lambda: self.resolve(confirmation_id, session_id=session_id,
-                    catalog_sha256=self._catalog(proposal).snapshot_id))
+                revalidate=revalidate)
         except (OSError, ValueError, TypeError, subprocess.SubprocessError) as error:
             # A caught parent failure has a durable terminal outcome. Only an
             # actual parent crash may leave the consumed claim without a result.
@@ -704,6 +792,8 @@ def _execute_worker(payload, database, workspace, input_sha256, path_facts, *, t
                     raise ValueError('invalid fixed CLI worker response')
                 result = parsed
                 break
+        except _CatalogChanged as error:
+            result = error.rejection(payload['event_id'])
         except TimeoutError:
             result = {'status': 'failed', 'error': {'code': 'harness_timeout'}}
         except (OSError, ValueError, TypeError, subprocess.SubprocessError) as error:

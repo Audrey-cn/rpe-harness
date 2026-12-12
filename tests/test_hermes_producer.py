@@ -1,5 +1,4 @@
 """Explicit producer sessions constrain actual writes, without approving code."""
-import importlib.util
 import json
 import os
 import shutil
@@ -9,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from rpe_harness.integrations import hermes, hermes_bootstrap, hermes_session
+from rpe_harness.integrations import hermes, hermes_session
 from test_hermes_integration import configured_plugin
 
 
@@ -176,25 +175,42 @@ def test_producer_rejects_incompatible_profiles_before_launch(tmp_path, monkeypa
 
 
 @pytest.mark.skipif(not os.environ.get('RPE_HERMES_SOURCE'), reason='set RPE_HERMES_SOURCE for installed toolset SDK')
-def test_bootstrap_registers_custom_toolset_through_actual_installed_sdk_only_for_producer(tmp_path, monkeypatch):
-    source = Path(os.environ['RPE_HERMES_SOURCE']) / 'toolsets.py'
-    spec = importlib.util.spec_from_file_location('producer_sdk_toolsets', source)
-    sdk = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(sdk)
-    monkeypatch.setattr(hermes_bootstrap.importlib, 'import_module', lambda name: sdk if name == 'toolsets' else pytest.fail(name))
-    monkeypatch.setenv('RPE_HERMES_ENTRY_MODE', 'optional')
-    hermes_bootstrap.install_producer_toolset()
-    assert 'rpe_producer_only' not in sdk.TOOLSETS
-    monkeypatch.setenv('RPE_HERMES_ENTRY_MODE', 'producer')
-    hermes_bootstrap.install_producer_toolset()
-    assert sdk.validate_toolset('rpe_producer_only') is True
-    assert sdk.TOOLSETS['rpe_producer_only']['tools'] == ['write_file']
-    assert sdk.TOOLSETS['rpe_producer_only']['includes'] == []
+def test_bootstrap_registers_custom_toolset_through_actual_installed_sdk_only_for_producer(tmp_path):
+    # The SDK's compatibility loader installs global aliases. Loading it into
+    # pytest changes how unrelated host tests serialize their tool schemas.
+    installed = Path(os.environ['RPE_HERMES_SOURCE']).resolve()
+    program = """
+import os, sys
+def offline(event, args):
+    if event in ('socket.connect', 'socket.getaddrinfo', 'subprocess.Popen'):
+        raise PermissionError('offline toolset test: ' + event)
+sys.addaudithook(offline)
+sys.path[:0] = sys.argv[1:]
+from rpe_harness.integrations.hermes_bootstrap import install_producer_toolset
+os.environ['RPE_HERMES_ENTRY_MODE'] = 'optional'
+install_producer_toolset()
+assert 'toolsets' not in sys.modules
+import toolsets
+assert 'rpe_producer_only' not in toolsets.TOOLSETS
+os.environ['RPE_HERMES_ENTRY_MODE'] = 'producer'
+install_producer_toolset()
+assert toolsets.validate_toolset('rpe_producer_only') is True
+assert toolsets.TOOLSETS['rpe_producer_only']['tools'] == ['write_file']
+assert toolsets.TOOLSETS['rpe_producer_only']['includes'] == []
+"""
+    env = {'PATH': os.defpath, 'HOME': str(tmp_path), 'TMPDIR': str(tmp_path),
+           'HERMES_HOME': str(tmp_path/'.hermes'), 'HERMES_DISABLE_LAZY_INSTALLS': '1'}
+    result = subprocess.run([str(installed/'.venv/bin/python'), '-BIu', '-c', program,
+                             str(Path(__file__).resolve().parents[1]/'src'), str(installed)],
+                            cwd=tmp_path, env=env, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
 
 
 @pytest.mark.skipif(not Path('/usr/bin/sandbox-exec').exists(), reason='macOS isolated launcher')
 @pytest.mark.parametrize('entry_mode', ['optional', 'producer'])
-def test_isolated_launcher_selects_exact_toolset_and_keeps_observer_only_scope(tmp_path, monkeypatch, entry_mode):
+def test_isolated_launcher_selects_exact_toolset_and_keeps_observer_only_scope(
+        owned_hermes_tmp_path, monkeypatch, entry_mode):
+    tmp_path = owned_hermes_tmp_path
     runtime = tmp_path / 'runtime/lib/python/site-packages'
     package = runtime / 'rpe_harness'
     integrations = package / 'integrations'
