@@ -33,7 +33,7 @@
 
 ---
 
-## 🏗️ Architecture
+## 🏗 Architecture
 
 ```mermaid
 flowchart LR
@@ -61,7 +61,7 @@ flowchart LR
 
 ---
 
-## ⚖️ How RPE Compares
+## ⚖ How RPE Compares
 
 | Dimension | **LangGraph** | **Temporal / Trigger.dev** | **PydanticAI / TrueForge** | **RPE-Harness** |
 | :--- | :--- | :--- | :--- | :--- |
@@ -219,7 +219,7 @@ const res = await trustedActions.executeTask({
 
 ---
 
-## ⚠️ Honest Scope & Current Limits
+## ⚠ Honest Scope & Current Limits
 
 We publish boundaries as openly as benchmarks:
 

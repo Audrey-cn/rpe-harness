@@ -33,7 +33,7 @@
 
 ---
 
-## 🏗️ 核心架构
+## 🏗 核心架构
 
 ```mermaid
 flowchart LR
@@ -61,7 +61,7 @@ flowchart LR
 
 ---
 
-## ⚖️ 竞品对比
+## ⚖ 竞品对比
 
 | 维度 | **LangGraph** | **Temporal / Trigger.dev** | **PydanticAI / TrueForge** | **RPE-Harness（本项目）** |
 | :--- | :--- | :--- | :--- | :--- |
@@ -219,7 +219,7 @@ const res = await trustedActions.executeTask({
 
 ---
 
-## ⚠️ 诚实的当前边界
+## ⚠ 诚实的当前边界
 
 我们把边界和基准数据写得一样透明：
 
