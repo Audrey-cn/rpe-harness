@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml)
 
-`v2.4.1` · `Linux (bwrap) / macOS (seatbelt) / Windows (Job Object)` · `Stdio MCP + Local Approval Inbox` · `7 Built-in Contracts + SDK` · `MIT License`
+[`v2.4.1`](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1) · `Linux (bwrap) / macOS (seatbelt) / Windows (Job Object)` · `Stdio MCP + Local Approval Inbox` · `7 Built-in Contracts + SDK` · `MIT License`
 
 <p><strong>English</strong> | <a href="README.zh-CN.md"><strong>简体中文</strong></a></p>
 
@@ -14,8 +14,8 @@
   <a href="#-what-rpe-harness-does-for-your-coding-agents">Why RPE</a> ·
   <a href="#-architecture">Architecture</a> ·
   <a href="#-how-rpe-compares">vs Alternatives</a> ·
-  <a href="#-5-family-live-benchmarks">5-Family Benchmarks</a> ·
-  <a href="#-30-second-quickstart">Quickstart</a> ·
+  <a href="#-historical-benchmarks">Benchmarks</a> ·
+  <a href="#-quickstart">Quickstart</a> ·
   <a href="#-honest-scope--current-limits">Honest Limits</a>
 </p>
 
@@ -25,15 +25,11 @@
 
 ## 🎯 What RPE-Harness Does for Your Coding Agents
 
-If you use **Claude Code, Codex CLI, Hermes, or custom AI agents** on real local files, you've probably hit the same three frustrations: **burning tokens on repeated retries, babysitting outputs to catch subtle mistakes, and worrying an agent will overwrite the wrong file.**
+**RPE-Harness** runs file operations proposed by a coding agent on your machine. It uses one SQLite ledger and two direct dependencies (`openpyxl` and `cloudpickle`) and requires no background service.
 
-**RPE-Harness** sits right underneath your coding agent as a lightweight local kernel (1 SQLite file, 2 pip dependencies: `openpyxl` + `cloudpickle`, zero cloud setup) to improve three everyday dimensions:
-
-- **💰 Cut Token Budget (59%–98% fewer tokens in live tests)** — Stop paying an LLM to ingest giant files or burn 20k+ tokens discovering that a requirement is missing or two docs contradict each other. RPE's **C2 SourceResolver** catches missing/conflicting inputs in `~1 ms` at **0 tokens**, and for valid tasks the LLM only writes a tiny structured draft while deterministic local code processes the data (`O(1)` token cost regardless of file size — **−98.0% tokens** & **11.5× faster** in our 10-step, 200–300 row pipeline benchmark).
-- **⚡ Boost Reliability & Speed (Zero babysitting)** — No more manually diffing whether an AI silently dropped leading zeros (`0041` → `41`), altered JSON numbers (`1.0` → `1`, `-0` → `0`), or clobbered your original file. Every output is automatically verified by an **Independent Artifact Oracle** before atomic no-overwrite publish—and if you hit **Cancel** mid-run, RPE cleanly fences publication or tells you honestly if it already landed.
-- **🎯 Lock Down Precision & Control** — Keep the LLM doing what it's best at (understanding messy natural-language intent), while locking actual execution behind **digest-bound user confirmation** (`C4 HostAPI`). A model can never forge approval, silently mutate parameters after you click confirm, or replay a stale draft across hosts.
-
-> **When to plug it in:** Anytime you want an AI coding agent to handle repeatable local data/file workflows, enforce a hard human-approval gate before touching disk, or run the same safe task protocol across Claude Code, Codex CLI, Hermes, and Node.js tools.
+- **💰 Let the model specify the rule and process the data locally.** For CSV deduplication, the model supplies the key columns and the executor handles the rows. Token usage varies by task and interface. See [five recorded runs](reports/v2.3.2/long-horizon-benchmark/README.md).
+- **⚡ Check the file before delivery.** Contract checks can catch missing leading zeros in a CSV ID like `0041` or a changed JSON number spelling like `1.0`. Review the business rule separately.
+- **🎯 Review before execution.** The host uses `HostAPI` to bind approval to the proposal version and digest. Changes to the parameters require fresh approval.
 
 ---
 
@@ -55,11 +51,11 @@ flowchart LR
 | Layer | Module | Guarantee |
 | :--- | :--- | :--- |
 | **Zero-Dep Stdio MCP + Local Approval Inbox** | [`mcp_server.py`](src/rpe_harness/mcp_server.py) · [`inbox.py`](src/rpe_harness/inbox.py) | `rpe-harness mcp` speaks pure stdlib JSON-RPC 2.0 MCP for **Claude Code, Codex CLI, Cursor, and Hermes** (exposing only model-safe tools). Pair it with `rpe-harness inbox` (interactive CLI) or `rpe-harness inbox --web` (loopback-only CSRF-guarded Web Approval UI) for one-click trusted human confirmation & execution. |
-| **Contract Plugin SDK (`rpe.contract/v1`)** | [`contract_sdk.py`](src/rpe_harness/contract_sdk.py) · [`dev_contracts.py`](src/rpe_harness/dev_contracts.py) · [`proposal_worker.py`](src/rpe_harness/proposal_worker.py) | Declarative `ContractPlugin` interface fully wired end-to-end into `ProposalStore`, `HostAPI`, and `MCP` (`entry_points` discovery + digest-pinned worker transport). Ships **7 built-in verified contracts**: `tabular.deduplicate`, `tabular.filter`, `json.normalize`, `json.patch`, `env.patch`, `sqlite.query_export`, and `xlsx.inspect`. |
-| **C2 · Narrow Source Resolver** | [`source_resolver.py`](src/rpe_harness/source_resolver.py) | Resolves individual authorized fields in ≤2 bounded reads; blocks `needs_user`, `conflict`, `stale` (SHA mismatch), and `forbidden` (cross-job/session) in **~1 ms at 0 tokens** without leaking private fields into prompts. |
-| **C4 · Host-Neutral Task Facade** | [`host_api.py`](src/rpe_harness/host_api.py) · [`operations.py`](src/rpe_harness/operations.py) · [`host_cli.py`](src/rpe_harness/host_cli.py) | 7 host-neutral methods (`start`, `show`, `confirm`, `execute`, `cancel`, `reconcile`, `handoff`) + thin JSON CLI (`rpe host ...`). Imports **no** agent loop; reuses existing SQLite ledgers. |
+| **Contract Plugin SDK (`rpe.contract/v1`)** | [`contract_sdk.py`](src/rpe_harness/contract_sdk.py) · [`dev_contracts.py`](src/rpe_harness/dev_contracts.py) · [`proposal_worker.py`](src/rpe_harness/proposal_worker.py) | The catalog lists seven contracts. CSV deduplication and filtering, JSON formatting and patching, environment edits and SQLite exports are ready by default. `xlsx.inspect` requires an adapter. Register plugins through `entry_points`. |
+| **C2 · Narrow Source Resolver** | [`source_resolver.py`](src/rpe_harness/source_resolver.py) | Reads selected fields from authorized sources. Reports missing, conflicting, stale or forbidden inputs locally without calling a model. |
+| **C4 · Host-Neutral Task Facade** | [`host_api.py`](src/rpe_harness/host_api.py) · [`operations.py`](src/rpe_harness/operations.py) · [`host_cli.py`](src/rpe_harness/host_cli.py) | 7 host-neutral methods (`start`, `show`, `confirm`, `execute`, `cancel`, `reconcile`, `handoff`) + thin JSON CLI (`rpe-harness host ...`). Imports **no** agent loop; reuses existing SQLite ledgers. |
 | **C4 · Atomic Cancel-vs-Publish** | [`storage.py`](src/rpe_harness/storage.py) · [`server.py`](src/rpe_harness/server.py) · [`file_lock.py`](src/rpe_harness/file_lock.py) | Idempotent CLI (`runs cancel`) & guarded loopback HTTP (`POST /runs/<id>/cancel`). Immediately fences publication; returns honest `too_late` if publication already started; portable `fcntl` (POSIX) + `msvcrt` (Windows) locking. |
-| **Universal Host Adapters** | [`integrations/dsh/`](integrations/dsh/) · [`integrations/hermes/`](integrations/hermes/) | Zero-dependency Node.js ESM &amp; Python thin bridges (`execFile` over `rpe host`) ready for **Claude Code, Codex CLI, Hermes, or any custom agent host**. Injects non-spoofable `host_id` / `owner` / `session_id`; invalidates prior confirmations on cross-host handoff. |
+| **Universal Host Adapters** | [`integrations/dsh/`](integrations/dsh/) · [`integrations/hermes/`](integrations/hermes/) | Zero-dependency Node.js ESM &amp; Python thin bridges (`execFile` over `rpe-harness host`) ready for **Claude Code, Codex CLI, Hermes, or any custom agent host**. Injects non-spoofable `host_id` / `owner` / `session_id`; invalidates prior confirmations on cross-host handoff. |
 | **3-OS Containment & Signed Assets** | [`evolution/sandbox.py`](src/rpe_harness/evolution/sandbox.py) · [`assets/`](src/rpe_harness/assets/) | Native OS containment across all 3 platforms: macOS `sandbox-exec`, Linux `bwrap` (`bubblewrap` with `--unshare-pid` + read-only input mount), and Windows Win32 **Job Object** (`ctypes`: suspended assignment + hard process memory cap + `ActiveProcessLimit=1` + `KILL_ON_JOB_CLOSE`), paired with honest `sandbox_capabilities()` reporting and SHA-256 / RSA-SHA256 asset provenance. |
 | **2-Round Red-Team Hardening (`v2.3.1–v2.3.2`)** | [`tests/test_v231_hardening.py`](tests/test_v231_hardening.py) · [`tests/test_v232_hardening.py`](tests/test_v232_hardening.py) | Audited across 2 independent read-only red-team rounds (**264 dedicated hardening tests**): loopback `Host`/port & same-origin `Origin` DNS-rebinding guards on both `server.py` and `inbox.py`, `frame-ancestors 'none'` clickjacking headers, bounded `read_regular_file` anti-FIFO/symlink sandbox reads, frozen SQLite snapshots with `set_progress_handler` step limits, and malformed UTF-8/nesting resilience on MCP stdio. |
 
@@ -77,11 +73,11 @@ flowchart LR
 
 ---
 
-## 📊 5-Family Live Benchmarks
+## 📊 Historical Benchmarks
 
-Measured on **2026-11-27** across **5 model families (20/20 Oracle pass)** on identical controlled tasks (2 positive deterministic execution tasks + 2 negative boundary probes — full receipts in [`reports/v1.18.0/c3-multimodel-comparison/`](reports/v1.18.0/c3-multimodel-comparison/README.md)):
+The [small-file benchmark](reports/v1.18.0/c3-multimodel-comparison/README.md) on 2026-11-27 covered two file operations and two boundary checks. Both paths passed 20/20 checks across five runs. The table shows usage for each run.
 
-| Model | Harness Mode | RPE Pass | Native Pass | RPE Total Cost | Native Total Cost | Reduction |
+| Model | Harness Mode | RPE Pass | Native Pass | RPE Usage | Native Usage | Reduction |
 | :--- | :--- | :---: | :---: | ---: | ---: | ---: |
 | **`mimo-v2.6-pro`** (Xiaomi) | Raw Chat API | **4/4** | 4/4 | **309 tok** | 869 tok | **−64.4%** |
 | **`deepseek-chat`** (DeepSeek) | Raw Chat API | **4/4** | 4/4 | **219 tok** | 541 tok | **−59.5%** |
@@ -89,36 +85,40 @@ Measured on **2026-11-27** across **5 model families (20/20 Oracle pass)** on id
 | **`gpt-6.1-sol`** (OpenAI) | `codex-cli` Agent CLI | **4/4** | 4/4 | **28,156 tok** | 88,086 tok | **−68.0%** |
 | **`Gemini`** (Google) | Antigravity Subagent | **4/4** | 4/4 | **159 chars** *(2 calls)* | 203 chars *(4 calls)* | **−21.7% chars** *(tokens unexposed)* |
 
-### Long-Horizon 10-Step Pipeline Benchmark (5 Model Families · `v2.3.2`)
+### Historical `v2.3.2` benchmark · Seven shared steps and three extra checks
 
-Beyond 6-row toy files, we ran the same **10-step chained engineering pipeline** across **all 5 model families** ([`scripts/long_horizon_benchmark.py`](scripts/long_horizon_benchmark.py) · [`full 5-family receipts`](reports/v2.3.2/long-horizon-benchmark/README.md)) over a **300-row SQLite DB, 200-row leading-zero CSV, 160-row chained filter, 100-key nested JSON, 60-line `.env.production` with inline comments, C2 conflict gate, destructive SQL guard, cancel fence, and MCP → Local Approval Inbox execution**:
+On 2026-11-27, five runs covered SQLite export, CSV deduplication and filtering, JSON patching and minification, an environment file edit and a source conflict. Across the seven shared steps, direct output passed **24/35** checks and RPE passed **35/35** under their respective rules. Model names link to raw results.
 
-| Model Family | Harness Mode | RPE Pass (All 10 / Paired 7) | Native Pass (Paired 7) | RPE Total Cost | Native Total Cost | Cost Reduction | Speedup |
-| :--- | :--- | :---: | :---: | ---: | ---: | ---: | ---: |
-| **`qwen4-max`** (Alibaba) | Raw Chat API | **10/10 (7/7)** | 5/7 *(dedup & filter failed)* | **709 tok** | 35,209 tok | **−98.0%** | **11.5×** |
-| **`mimo-v2.6-pro`** (Xiaomi) | Raw Chat API | **10/10 (7/7)** | 4/7 *(dedup, filter & .env failed)* | **727 tok** | 33,819 tok | **−97.9%** | **13.0×** |
-| **`deepseek-chat`** (DeepSeek) | Raw Chat API | **10/10 (7/7)** | 5/7 *(dedup & filter failed)* | **494 tok** | 23,119 tok | **−97.9%** | **6.8×** |
-| **`gpt-6.1-sol`** (OpenAI) | `codex-cli` Agent CLI | **10/10 (7/7)** | 5/7 *(dedup & filter failed)* | **75,232 tok** | 112,981 tok | **−33.4%** *(incl. CLI prompt)* | **2.6×** |
-| **`Gemini`** (Google) | Antigravity Subagent | **10/10 (7/7)** | 5/7 *(dedup & filter failed)* | **632 chars** | 22,482 chars | **−97.2% chars** *(tokens unexposed)* | — |
+| Model and interface | Direct pass | RPE pass | Failed direct steps | Direct → RPE usage | Reduction |
+| :--- | ---: | ---: | :--- | ---: | ---: |
+| [Qwen4 Max · API](reports/v2.3.2/long-horizon-benchmark/results.json) | 5/7 | 7/7 | CSV deduplication, filtering | 35,209 → 709 tokens | 98.0% |
+| [MiMo v2.6 Pro · API](reports/v2.3.2/long-horizon-benchmark/results-mimo-v2.6-pro.json) | 4/7 | 7/7 | CSV deduplication, filtering, environment file edit | 33,819 → 727 tokens | 97.9% |
+| [DeepSeek Chat · API](reports/v2.3.2/long-horizon-benchmark/results-deepseek-chat.json) | 5/7 | 7/7 | CSV deduplication, filtering | 23,119 → 494 tokens | 97.9% |
+| [gpt-6.1-sol · Codex CLI](reports/v2.3.2/long-horizon-benchmark/results-gpt-6.1-sol.json) | 5/7 | 7/7 | CSV deduplication, environment file edit | 112,981 → 75,232 tokens | 33.4% |
+| [Gemini · Antigravity](reports/v2.3.2/long-horizon-benchmark/results-gemini.json) | 5/7 | 7/7 | CSV deduplication, filtering | 22,482 → 632 output chars | 97.2% |
 
-> **Evidence-First Caveats:** Every single tested family failed direct in-context 200-row CSV deduplication and 160-row chained filtering (`24/35` paired pass overall, **68.6%**), whereas RPE-Harness achieved **50/50 (100%)** byte-exact Oracle pass across all 5 families. `codex-cli` counts include fixed per-invocation CLI system/tool prompt overhead (comparable only within the same harness); Gemini's subagent harness does not expose raw provider tokens so output characters are reported honestly instead. In a separate real-Hermes XLSX comparison (`v1.15.3`, [`report`](reports/v1.15.3/1.15.3兼容与复验.md)), RPE produced byte-identical output with **−82.8%** fewer tokens (`11,755` vs `68,327`).
+**Reading the table.** The [original script](https://github.com/Audrey-cn/rpe-harness/blob/b8719731151d5d581fc8d846cdf1f2ae015be516/scripts/long_horizon_benchmark.py) checked some direct answers against files produced by RPE. The two paths used different prompts and scoring rules. RPE handled JSON minification and conflict detection without a model call. Codex CLI usage includes startup instructions and tool definitions. Gemini exposed output characters only. These runs cannot predict session costs or establish independently scored accuracy.
+
+**Three additional checks.** Only RPE ran the destructive SQL guard, stale approval and cancellation check, and MCP inbox workflow, passing **15/15**. Historical timing totals include these steps. The [full report and correction](reports/v2.3.2/long-horizon-benchmark/README.md) preserves the recorded timings and explains how the [newer scoring script](https://github.com/Audrey-cn/rpe-harness/blob/db60cffb6fbe48f69d8e85e884440083eb441914/scripts/long_horizon_benchmark.py#L597-L620) differs.
 
 ---
 
-## 🚀 30-Second Quickstart
+## 🚀 Quickstart
 
 ### 1. Install (Linux / macOS / Windows)
 
-The `v2.4.0` tag is retained for traceability. Its Linux release checks failed, so no GitHub Release assets were published. [2.4.1](docs/releases/2.4.1.md) retains the same features and fixes a database path check that could release SQLite locks.
+Install the published [`v2.4.1` wheel](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1) in a virtual environment with Python 3.10 or newer. Review the [upgrade notes](docs/releases/2.4.1.md) before upgrading. Rolling back to the original `v2.3.2` requires a pre-upgrade snapshot.
 
-**Install the 2.4.1 wheel after publication. For local testing before release, use the source checkout below.**
+The `v2.4.0` tag remains for traceability after its [Linux release check failed](https://github.com/Audrey-cn/rpe-harness/actions/runs/48959090451). Version `2.4.1` [fixed a read-only check that could release SQLite locks](https://github.com/Audrey-cn/rpe-harness/pull/4) and added a [two-process regression test](tests/test_review_execution_selection.py#L20-L53).
 
 ```bash
 python -m pip install https://github.com/Audrey-cn/rpe-harness/releases/download/v2.4.1/rpe_harness-2.4.1-py3-none-any.whl
 rpe-harness host capabilities
 ```
 
-**Or install editable from source:**
+Look for `"version": "2.4.1"` and inspect `contract_readiness`. The [local JSON walkthrough](docs/host-selected-delivery.md#试用-cli) uses temporary files and requires no model key. After approval and execution, check that the output keeps both `"0041"` and `1.00e+2`.
+
+To work from source, use a separate environment and run the following commands.
 
 ```bash
 git clone https://github.com/Audrey-cn/rpe-harness.git
@@ -129,7 +129,7 @@ pip install -e ".[dev]"
 rpe-harness host capabilities
 ```
 
-### 2. Mount in Claude Code / Codex CLI / Cursor via 5-Line `mcp.json`
+### 2. Configure a client that accepts `mcpServers`
 
 ```json
 {
@@ -168,9 +168,9 @@ DEFAULT_REGISTRY.register(ContractPlugin(
 
 Or publish via `[project.entry-points."rpe_harness.contracts"]` in `pyproject.toml` for automatic discovery.
 
-### 4. Embed from Python (`HostAPI`) or Node.js
+### 4. Embed from Python (`HostAPI`)
 
-This branch can prepare a CSV deduplication or JSON formatting proposal from an exact request and a host-selected file. See the [CLI and Python examples](docs/host-selected-delivery.md). Approval and execution remain separate.
+RPE can prepare a CSV deduplication or JSON formatting proposal from an exact request and a host-selected file. See the [CLI and Python examples](docs/host-selected-delivery.md). Approval and execution remain separate.
 
 ```python
 from rpe_harness.host_api import HostAPI, TrustedHostAction
@@ -194,7 +194,7 @@ receipt = api.confirm_task(
 result = api.execute_task(op["operation_id"], "alice", confirmation_id=receipt["confirmation_id"])
 ```
 
-### 3. Embed from Node.js / Any JS Host (Claude Code · Codex CLI · Custom Agents)
+### 5. Embed from Node.js / Any JS Host (Claude Code · Codex CLI · Custom Agents)
 
 ```js
 import { createDshRpePlugin } from './integrations/dsh/index.mjs'; // zero-dep Node.js reference bridge
@@ -223,7 +223,7 @@ const res = await trustedActions.executeTask({
 
 We publish boundaries as openly as benchmarks:
 
-1. **Built-in contracts vs custom plugins**: The kernel ships **7 verified built-in contracts** (`tabular.deduplicate`, `tabular.filter`, `json.normalize`, `json.patch`, `env.patch`, `sqlite.query_export`, `xlsx.inspect`) plus the **`rpe.contract/v1` Plugin SDK** (`entry_points`), all wired end-to-end through MCP / HostAPI confirmation and independent oracles.
+1. **Available operations.** Check [`contract_readiness`](src/rpe_harness/host_api.py#L24-L56) before proposing a task. A default install reports `unsupported` and `no_adapter` for `xlsx.inspect`. Check again after configuring an adapter and use only operations marked `ready`.
 2. **OS containment scope across platforms**: `sandbox_capabilities()` reports exact guarantees per OS. macOS `sandbox-exec` denies forks and restricts filesystem/network access. Linux `bwrap` isolates filesystem/network access and mounts the copied input read-only; `pid_namespace_mode` explicitly reports `unshare_pid` when PID-namespace teardown contains descendants, or `fallback_no_pid_namespace` when the host denies that namespace. Linux candidate execution requires kernel/AppArmor support for `bwrap --unshare-pid` and fails closed when unavailable (`candidate_execution_available=false`, with a reason). The fallback command remains available for diagnostics with filesystem/network limits, but its process-group cleanup cannot contain descendants that change process groups and is never used to run untrusted candidates. Postflight input/output reads reject symlinks and non-regular files and enforce byte limits. Windows `windows-job-object` enforces hard process memory, `ActiveProcessLimit=1`, and process-tree `KILL_ON_JOB_CLOSE` containment (filesystem/network remain host ACL).
 3. **Soak vs multi-day chaos**: `v2.1.0` ships a reproducible **120-iteration fault-injection soak harness** ([`scripts/soak_test.py`](scripts/soak_test.py), [`receipt`](reports/v2.1.0/soak/README.md): **120/120 pass**, 0 leaked staging files, SQLite `PRAGMA integrity_check == ok`); multi-day distributed chaos benchmarks remain out of scope for a single-node local kernel.
 
@@ -236,7 +236,7 @@ We publish boundaries as openly as benchmarks:
 | Full Chinese documentation & CLI/HTTP reference | [README.zh-CN.md](README.zh-CN.md) |
 | Progenitor / Akasha asset fusion design | [docs/fusion.md](docs/fusion.md) |
 | Node.js universal host bridge reference & E2E tests | [integrations/dsh/README.md](integrations/dsh/README.md) |
-| 4-family live C3 comparison report | [reports/v1.18.0/c3-multimodel-comparison/README.md](reports/v1.18.0/c3-multimodel-comparison/README.md) |
+| 5-family live C3 comparison report | [reports/v1.18.0/c3-multimodel-comparison/README.md](reports/v1.18.0/c3-multimodel-comparison/README.md) |
 | Real-Hermes XLSX paired verification (`v1.15.3`) | [reports/v1.15.3/1.15.3兼容与复验.md](reports/v1.15.3/1.15.3兼容与复验.md) |
 | License | [MIT](LICENSE) · [Third-Party Notices](THIRD_PARTY_NOTICES.md) |
 

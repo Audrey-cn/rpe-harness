@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml)
 
-`v2.4.1` · `Linux (bwrap) / macOS (seatbelt) / Windows (Job Object)` · `Stdio MCP + 本地审批台` · `7 大内置合约 + 插件 SDK` · `MIT 许可证`
+[`v2.4.1`](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1) · `Linux (bwrap) / macOS (seatbelt) / Windows (Job Object)` · `Stdio MCP + 本地审批台` · `7 大内置合约 + 插件 SDK` · `MIT 许可证`
 
 <p><a href="README.md"><strong>English</strong></a> | <strong>简体中文</strong></p>
 
@@ -14,8 +14,8 @@
   <a href="#-rpe-harness-能为你的编程-agent-带来什么">为什么用 RPE</a> ·
   <a href="#-核心架构">核心架构</a> ·
   <a href="#-竞品对比">竞品对比</a> ·
-  <a href="#-五大家族真实对照实测">五大家族实测</a> ·
-  <a href="#-30-秒快速上手">快速上手</a> ·
+  <a href="#-五组历史测试">历史测试</a> ·
+  <a href="#-快速上手">快速上手</a> ·
   <a href="#-诚实的当前边界">当前边界</a>
 </p>
 
@@ -25,15 +25,11 @@
 
 ## 🎯 RPE-Harness 能为你的编程 Agent 带来什么？
 
-如果你平时用 **Claude Code、Codex CLI、Hermes 或自研 Agent** 处理本地文件与工程任务，一定遇到过这三个最头疼的问题：**Token 烧得快、跑完还得人工肉眼复核怕出错、点“允许”又怕它把源文件改坏。**
+**RPE-Harness** 在本机执行编程 Agent 提出的文件操作。它使用一个 SQLite 账本和两个直接依赖（`openpyxl`、`cloudpickle`），无需常驻服务。
 
-**RPE-Harness** 就像装在 Agent 底层的轻量级“本地执行安全阀”（零后台服务、单 SQLite 账本、仅 2 个依赖：`openpyxl` + `cloudpickle`），直接从开发者最关心的三个维度提效：
-
-- **💰 省预算（实测节省 59%–98% Token）**——别再让大模型整篇吞大文件，或者烧掉几万 Token 才发现少了个关键条件、两份文档写冲突了。RPE 的 **C2 `SourceResolver`** 会在调用模型前 `~1 ms`、**0 Token** 精准拦截缺参/冲突；正常任务也只让模型输出几十个字的轻量草案，真正的文件处理交给本地确定性代码（文件再大，Token 消耗也是 `O(1)` 常数级——在 10 步 200–300 行大文件长线实测中节省 **−98.0% Token**、提速 **11.5×**）。
-- **⚡ 提效率（告别反复返工与人工盯梢）**——不用再每次肉眼检查 AI 有没有悄悄吃掉前导零（`0041` → `41`）、改坏 JSON 数值（`1.0` → `1` / `-0` → `0`）或覆盖原文件。每次产物都会经过**独立 Oracle 自动验真**再独占原子落盘；中途想停，**原子取消**也会干净收敛、绝不留下半截脏文件。
-- **🎯 保精度与可控性（把“理解”和“执行”分开）**——让大模型专心做它最擅长的事（理解模糊的自然语言并整理清单），真正落盘前必须走宿主侧的 **digest 绑定确认（C4 `HostAPI`）**，杜绝模型擅自改参数、拿旧草稿误执行或跨宿主重放旧授权。
-
-> **最适合什么场景？** 当你需要让编程 Agent 稳定处理可复用的本地数据/文件工作流、在写盘前加一道不可绕过的人工确认闸门，或者想在 Claude Code、Codex CLI、Hermes 与 Node.js 工具之间复用同一套安全执行协议时，直接挂上 RPE-Harness 即可。
+- **💰 让模型给出规则，本机处理数据。** 例如 CSV 去重时，模型只需给出键列，执行器逐行处理文件。实际 Token 用量取决于任务和接入方式，见[五组历史记录](reports/v2.3.2/long-horizon-benchmark/README.md)。
+- **⚡ 核对交付结果。** 发布前按合约检查输出，例如 CSV 编号 `0041` 的前导零和 JSON 数值 `1.0` 的写法。业务规则本身仍需复核。
+- **🎯 先审阅，再执行。** 宿主用 `HostAPI` 将确认绑定到提案版本和摘要。参数变更后需要重新确认。
 
 ---
 
@@ -55,11 +51,11 @@ flowchart LR
 | 模块 | 代码入口 | 核心保证 |
 | :--- | :--- | :--- |
 | **零依赖 Stdio MCP + 本地审批台** | [`mcp_server.py`](src/rpe_harness/mcp_server.py) · [`inbox.py`](src/rpe_harness/inbox.py) | `rpe-harness mcp` 纯标准库 JSON-RPC 2.0 接入 **Claude Code、Codex CLI、Cursor 与 Hermes**（仅暴露模型安全工具）；配套 `rpe-harness inbox`（终端一键审批）与 `rpe-harness inbox --web`（仅回环绑定 + CSRF 校验的暗色单页 Web 审批台），打通人机确认最后一公里。 |
-| **声明式合约插件 SDK (`rpe.contract/v1`)** | [`contract_sdk.py`](src/rpe_harness/contract_sdk.py) · [`dev_contracts.py`](src/rpe_harness/dev_contracts.py) · [`proposal_worker.py`](src/rpe_harness/proposal_worker.py) | `ContractPlugin` 已全链路打通 `ProposalStore / HostAPI / MCP` 审批闭环（支持 `entry_points` 自动发现与 digest 钉死传输）；开箱内置 **7 个带独立 Oracle 的核心合约**：`tabular.deduplicate`、`tabular.filter`、`json.normalize`、`json.patch`、`env.patch`、`sqlite.query_export`、`xlsx.inspect`。 |
-| **C2 · 窄授权来源补取** | [`source_resolver.py`](src/rpe_harness/source_resolver.py) | 仅在显式授权的 `source_refs` 内最多做 2 次有界读取；**~1 ms、0 token** 确定性拦截 `needs_user / conflict / stale / forbidden`，彻底隔离来源里的无关隐私字段。 |
-| **C4 · 宿主无关任务门面** | [`host_api.py`](src/rpe_harness/host_api.py) · [`operations.py`](src/rpe_harness/operations.py) · [`host_cli.py`](src/rpe_harness/host_cli.py) | 7 个标准方法（`start / show / confirm / execute / cancel / reconcile / handoff`）+ 薄 JSON CLI（`rpe host ...`）；不导入任何 Agent 循环，复用同一 SQLite 账本。 |
+| **声明式合约插件 SDK (`rpe.contract/v1`)** | [`contract_sdk.py`](src/rpe_harness/contract_sdk.py) · [`dev_contracts.py`](src/rpe_harness/dev_contracts.py) · [`proposal_worker.py`](src/rpe_harness/proposal_worker.py) | 内置目录列出 7 个合约。默认安装可执行 CSV 去重与过滤、JSON 格式化与修改、环境文件修改和 SQLite 导出。使用 `xlsx.inspect` 需要适配器。可通过 `entry_points` 注册自定义合约。 |
+| **C2 · 窄授权来源补取** | [`source_resolver.py`](src/rpe_harness/source_resolver.py) | 只读取授权来源中的指定字段。遇到缺失、冲突、过期或权限不足时，在本机返回状态，无需调用模型。 |
+| **C4 · 宿主无关任务门面** | [`host_api.py`](src/rpe_harness/host_api.py) · [`operations.py`](src/rpe_harness/operations.py) · [`host_cli.py`](src/rpe_harness/host_cli.py) | 7 个标准方法（`start / show / confirm / execute / cancel / reconcile / handoff`）+ 薄 JSON CLI（`rpe-harness host ...`）；不导入任何 Agent 循环，复用同一 SQLite 账本。 |
 | **C4 · 原子取消 vs 发布竞态** | [`storage.py`](src/rpe_harness/storage.py) · [`server.py`](src/rpe_harness/server.py) · [`file_lock.py`](src/rpe_harness/file_lock.py) | 幂等 CLI（`runs cancel`）与回环 HTTP（`POST /runs/<id>/cancel`）；立即围栏发布，已进入发布则如实返回 `too_late`；内置 `fcntl`（POSIX）+ `msvcrt`（Windows）跨平台文件锁。 |
-| **通用宿主薄适配层** | [`integrations/dsh/`](integrations/dsh/) · [`integrations/hermes/`](integrations/hermes/) | 零依赖 Node.js ESM 与 Python 薄桥接（通过 `execFile` 对接 `rpe host`），可快速适配 **Claude Code、Codex CLI、Hermes 或任意自定义宿主**；跨宿主交接强制废止原确认。 |
+| **通用宿主薄适配层** | [`integrations/dsh/`](integrations/dsh/) · [`integrations/hermes/`](integrations/hermes/) | 零依赖 Node.js ESM 与 Python 薄桥接（通过 `execFile` 对接 `rpe-harness host`），可快速适配 **Claude Code、Codex CLI、Hermes 或任意自定义宿主**；跨宿主交接强制废止原确认。 |
 | **三平台原生隔离与签名资产** | [`evolution/sandbox.py`](src/rpe_harness/evolution/sandbox.py) · [`assets/`](src/rpe_harness/assets/) | 覆盖三平台原生隔离后端：macOS `sandbox-exec`、Linux `bwrap`（`--unshare-pid` + 只读输入挂载）与 Windows 原生 **Win32 Job Object**（纯 `ctypes` 挂起绑定 + 硬内存上限 + `ActiveProcessLimit=1` + 进程树随句柄销毁），通过 `sandbox_capabilities()` 诚实声明每平台边界，配合 SHA-256 / RSA-SHA256 资产签名验真。 |
 | **两轮独立红队安全硬化（`v2.3.1–v2.3.2`）** | [`tests/test_v231_hardening.py`](tests/test_v231_hardening.py) · [`tests/test_v232_hardening.py`](tests/test_v232_hardening.py) | 经两轮独立只读红队审计并补齐 **264 项专项硬化回归测试**：`server.py` 与 `inbox.py` 全量防 DNS 重绑定（回环 `Host`/端口与同源 `Origin` 校验）及防点击劫持头（`frame-ancestors 'none'`）、沙箱有界 `read_regular_file` 防 FIFO/软链逃逸、SQLite 冻结快照 + `set_progress_handler` 递归步数熔断、MCP stdio 非法 UTF-8 与深层嵌套容错。 |
 
@@ -77,11 +73,11 @@ flowchart LR
 
 ---
 
-## 📊 五大家族真实对照实测
+## 📊 五组历史测试
 
-2026-11-27 在 **5 个模型家族（20/20 独立 Oracle 全绿）** 上运行完全相同的 4 项受控任务（2 项正向确定性执行 + 2 项负例边界探针），原始回执见 [`reports/v1.18.0/c3-multimodel-comparison/`](reports/v1.18.0/c3-multimodel-comparison/README.md)：
+2026-11-27 的[小文件测试](reports/v1.18.0/c3-multimodel-comparison/README.md)包含两项文件处理和两项边界检查。五组运行中，两条路径均通过 20/20 项检查。下表列出各次运行的用量。
 
-| 模型 | 接入形态 | RPE 通过率 | 原生通过率 | RPE 总开销 | 原生总开销 | 降幅 |
+| 模型 | 接入形态 | RPE 通过率 | 原生通过率 | RPE 用量 | 原生用量 | 降幅 |
 | :--- | :--- | :---: | :---: | ---: | ---: | ---: |
 | **`mimo-v2.6-pro`**（Xiaomi） | 原始 API | **4/4** | 4/4 | **309 tok** | 869 tok | **−64.4%** |
 | **`deepseek-chat`**（DeepSeek） | 原始 API | **4/4** | 4/4 | **219 tok** | 541 tok | **−59.5%** |
@@ -89,36 +85,40 @@ flowchart LR
 | **`gpt-6.1-sol`**（OpenAI） | `codex-cli` Agent 外壳 | **4/4** | 4/4 | **28,156 tok** | 88,086 tok | **−68.0%** |
 | **`Gemini`**（Google） | Antigravity 子代理 | **4/4** | 4/4 | **159 chars** *(仅 2 次调用)* | 203 chars *(4 次调用)* | **−21.7% 字符** *(底层 token 未暴露)* |
 
-### 10 步大文件长线工程管道实测（五大家族全覆盖 · `v2.3.2`）
+### `v2.3.2` 历史测试 · 七步对照与三项额外检查
 
-为突破“仅测 6 行小文件”的边界，我们在 **全部 5 大模型家族** 上实跑了完全相同的 **10 步链式大文件工程管道**（[`scripts/long_horizon_benchmark.py`](scripts/long_horizon_benchmark.py) · [`五大家族完整回执`](reports/v2.3.2/long-horizon-benchmark/README.md)），连续覆盖 **300 行 SQLite 导出、200 行前导零 CSV 去重、160 行链式过滤、100 键嵌套 JSON 补丁与无损压缩、60 行含行内注释 `.env.production` 补丁、C2 冲突门禁、破坏性 SQL 拦截、原子取消与 MCP → 本地审批台闭环**：
+2026-11-27 的五组测试覆盖 SQLite 导出、CSV 去重与过滤、JSON 修改与压缩、环境文件修改和来源冲突检查。按各自的判定规则，七项共同步骤中，直出通过 **24/35**，RPE 通过 **35/35**。模型名链接到原始记录。
 
-| 模型家族 | 接入形态 | RPE 通过（全10步 / 7对照） | 原生直跑（7对照） | RPE 总开销 | 原生总开销 | 成本降幅 | 提速 |
-| :--- | :--- | :---: | :---: | ---: | ---: | ---: | ---: |
-| **`qwen4-max`**（Alibaba 千问） | 原始 API | **10/10 (7/7)** | 5/7 *(去重 & 过滤翻车)* | **709 tok** | 35,209 tok | **−98.0%** | **11.5×** |
-| **`mimo-v2.6-pro`**（Xiaomi） | 原始 API | **10/10 (7/7)** | 4/7 *(去重/过滤/.env 全翻车)* | **727 tok** | 33,819 tok | **−97.9%** | **13.0×** |
-| **`deepseek-chat`**（DeepSeek） | 原始 API | **10/10 (7/7)** | 5/7 *(去重 & 过滤翻车)* | **494 tok** | 23,119 tok | **−97.9%** | **6.8×** |
-| **`gpt-6.1-sol`**（OpenAI） | `codex-cli` Agent 外壳 | **10/10 (7/7)** | 5/7 *(去重 & 过滤翻车)* | **75,232 tok** | 112,981 tok | **−33.4%** *(含 CLI 固定提示)* | **2.6×** |
-| **`Gemini`**（Google） | Antigravity 子代理 | **10/10 (7/7)** | 5/7 *(去重 & 过滤翻车)* | **632 chars** | 22,482 chars | **−97.2% 字符** *(token 未暴露)* | — |
+| 模型与入口 | 直出通过 | RPE 通过 | 直出未通过的步骤 | 直出用量 → RPE 用量 | 降幅 |
+| :--- | ---: | ---: | :--- | ---: | ---: |
+| [Qwen4 Max · API](reports/v2.3.2/long-horizon-benchmark/results.json) | 5/7 | 7/7 | CSV 去重、过滤 | 35,209 → 709 Token | 98.0% |
+| [MiMo v2.6 Pro · API](reports/v2.3.2/long-horizon-benchmark/results-mimo-v2.6-pro.json) | 4/7 | 7/7 | CSV 去重、过滤、环境文件修改 | 33,819 → 727 Token | 97.9% |
+| [DeepSeek Chat · API](reports/v2.3.2/long-horizon-benchmark/results-deepseek-chat.json) | 5/7 | 7/7 | CSV 去重、过滤 | 23,119 → 494 Token | 97.9% |
+| [gpt-6.1-sol · Codex CLI](reports/v2.3.2/long-horizon-benchmark/results-gpt-6.1-sol.json) | 5/7 | 7/7 | CSV 去重、环境文件修改 | 112,981 → 75,232 Token | 33.4% |
+| [Gemini · Antigravity](reports/v2.3.2/long-horizon-benchmark/results-gemini.json) | 5/7 | 7/7 | CSV 去重、过滤 | 22,482 → 632 输出字符 | 97.2% |
 
-> **诚实口径说明**：全部 5 大家族的原生直跑均在 200 行 CSV 去重与 160 行链式过滤上翻车（汇总仅 `24/35`，**68.6%**），而在 RPE-Harness 下全部 5 大家族均达到 **50/50（100%）逐字节 Oracle 精准通过**。`codex-cli` 计数包含每次独立启动的 CLI 系统/工具提示词固定开销（仅在同一外壳内纵向可比）；Gemini 子代理未暴露底层 token，故诚实报告输出字符数。另在 `v1.15.3` 真实 Hermes XLSX 实测（[`报告`](reports/v1.15.3/1.15.3兼容与复验.md)）中，RPE 与原生输出逐字节相同，总 token 减少 **−82.8%**（`11,755` vs `68,327`）。
+**如何读表。** [当时的脚本](https://github.com/Audrey-cn/rpe-harness/blob/b8719731151d5d581fc8d846cdf1f2ae015be516/scripts/long_horizon_benchmark.py)用 RPE 文件核对部分直出结果，两条路径的提示与判定标准不同。RPE 在 JSON 压缩和冲突检查时无需调用模型。Codex CLI 的统计包含启动提示和工具定义，Gemini 仅提供输出字符数。每行只能按该次运行理解，无法据此预测日常成本或独立准确率。
+
+**另计的三项检查。** 仅 RPE 测试了破坏性 SQL 拦截、过期确认与取消、MCP 与本地审批台联动，共通过 **15/15**。历史耗时比较包含这三步。[完整报告与勘误](reports/v2.3.2/long-horizon-benchmark/README.md)保留原始耗时并解释与[新版评分脚本](https://github.com/Audrey-cn/rpe-harness/blob/db60cffb6fbe48f69d8e85e884440083eb441914/scripts/long_horizon_benchmark.py#L597-L620)的区别。
 
 ---
 
-## 🚀 30 秒快速上手
+## 🚀 快速上手
 
 ### 1. 安装（Linux / macOS / Windows 通用）
 
-保留 `v2.4.0` 标签供追溯。该版本未通过 Linux 发行检查，未发布 GitHub Release 资产。[2.4.1](docs/releases/2.4.1.md) 沿用原有功能，修复了数据库路径检查可能意外释放 SQLite 锁的问题。
+使用 Python 3.10 或更高版本，在虚拟环境中安装 [`v2.4.1` 正式版](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1)。升级前请阅读[备份与回退说明](docs/releases/2.4.1.md)，回退至原发行版 `v2.3.2` 需使用升级前快照。
 
-**2.4.1 正式发布后可直接安装下列包。发布前可在候选分支从源码安装。**
+`v2.4.0` 未通过 [Linux 发行检查](https://github.com/Audrey-cn/rpe-harness/actions/runs/48959090451)，保留标签供追溯。`v2.4.1` [修复了只读检查导致的 SQLite 锁丢失](https://github.com/Audrey-cn/rpe-harness/pull/4)，并加入[双进程回归测试](tests/test_review_execution_selection.py#L20-L53)。
 
 ```bash
 python -m pip install https://github.com/Audrey-cn/rpe-harness/releases/download/v2.4.1/rpe_harness-2.4.1-py3-none-any.whl
 rpe-harness host capabilities
 ```
 
-**或从源码可编辑安装：**
+确认返回的 JSON 中有 `"version": "2.4.1"`，并查看 `contract_readiness`。跟着[本地 JSON 示例](docs/host-selected-delivery.md#试用-cli)完成提案、审批和验收，无需模型密钥。压缩后应保留编号 `"0041"` 和数值 `1.00e+2`。
+
+如需从源码开发，在独立环境中执行以下命令。
 
 ```bash
 git clone https://github.com/Audrey-cn/rpe-harness.git
@@ -129,7 +129,7 @@ pip install -e ".[dev]"
 rpe-harness host capabilities
 ```
 
-### 2. 5 行 `mcp.json` 挂载到 Claude Code / Codex CLI / Cursor
+### 2. 配置支持 `mcpServers` 的客户端
 
 ```json
 {
@@ -168,9 +168,9 @@ DEFAULT_REGISTRY.register(ContractPlugin(
 
 也可通过 `pyproject.toml` 的 `[project.entry-points."rpe_harness.contracts"]` 自动发现第三方合约包。
 
-### 4. 从 Python（`HostAPI`）或 Node.js 接入
+### 4. 从 Python（`HostAPI`）接入
 
-本分支可直接用明确的 CSV 去重或 JSON 排版指令和已选文件创建待确认提案。见[隔离 CLI 示例和 Python 接口](docs/host-selected-delivery.md)。审批和执行仍由宿主分开处理。
+可直接用明确的 CSV 去重或 JSON 排版指令和已选文件创建待确认提案。见[隔离 CLI 示例和 Python 接口](docs/host-selected-delivery.md)。审批和执行仍由宿主分开处理。
 
 ```python
 from rpe_harness.host_api import HostAPI, TrustedHostAction
@@ -194,7 +194,7 @@ receipt = api.confirm_task(
 result = api.execute_task(op["operation_id"], "alice", confirmation_id=receipt["confirmation_id"])
 ```
 
-### 3. 从 Node.js / 任意 JS 宿主接入（Claude Code · Codex CLI · 自定义 Agent）
+### 5. 从 Node.js / 任意 JS 宿主接入（Claude Code · Codex CLI · 自定义 Agent）
 
 ```js
 import { createDshRpePlugin } from './integrations/dsh/index.mjs'; // 零依赖 Node.js 参考桥接
@@ -223,7 +223,7 @@ const res = await trustedActions.executeTask({
 
 我们把边界和基准数据写得一样透明：
 
-1. **内置合约与插件扩展**：当前开箱内置 **7 个带独立 Oracle 的核心合约**（`tabular.deduplicate`、`tabular.filter`、`json.normalize`、`json.patch`、`env.patch`、`sqlite.query_export`、`xlsx.inspect`），并通过 **`rpe.contract/v1` 插件 SDK** 全链路打通 MCP / HostAPI 审批与独立验真。
+1. **可执行范围**　查看 [`contract_readiness`](src/rpe_harness/host_api.py#L24-L56) 中每一项的状态。默认安装的 `xlsx.inspect` 显示 `unsupported` 和 `no_adapter`。接入适配器后重新检查，仅对 `ready` 的操作发起提案。
 2. **三平台隔离边界透明声明**：`sandbox_capabilities()` 按平台诚实汇报真实能力——macOS `sandbox-exec` 与 Linux `bwrap` 提供进程 + 文件系统 + 网络隔离；Windows `windows-job-object` 提供硬内存上限、`ActiveProcessLimit=1` 与进程树 `KILL_ON_JOB_CLOSE` 回收（文件系统与网络沿用宿主 ACL，如实声明、绝不伪造）。
 3. **压力测试范围**：`v2.1.0` 内置可复现的 **120 轮故障注入压力测试**（[`scripts/soak_test.py`](scripts/soak_test.py)，[`实测回执`](reports/v2.1.0/soak/README.md)：**120/120 全绿**、0 残留 staging 文件、SQLite `PRAGMA integrity_check == ok`）；面向单机本地内核，不包含多天分布式混沌集群压测。
 
@@ -236,7 +236,7 @@ const res = await trustedActions.executeTask({
 | 英文主首页 | [README.md](README.md) |
 | 阿卡夏（Progenitor）资产融合设计 | [docs/fusion.md](docs/fusion.md) |
 | Node.js 通用宿主桥接参考与端到端测试 | [integrations/dsh/README.md](integrations/dsh/README.md) |
-| 四大家族真实 C3 对照报告 | [reports/v1.18.0/c3-multimodel-comparison/README.md](reports/v1.18.0/c3-multimodel-comparison/README.md) |
+| 五大家族真实 C3 对照报告 | [reports/v1.18.0/c3-multimodel-comparison/README.md](reports/v1.18.0/c3-multimodel-comparison/README.md) |
 | `v1.15.3` 真实 Hermes XLSX 实测报告 | [reports/v1.15.3/1.15.3兼容与复验.md](reports/v1.15.3/1.15.3兼容与复验.md) |
 | 许可证 | [MIT](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md) |
 
