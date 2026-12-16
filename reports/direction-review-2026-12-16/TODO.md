@@ -1,7 +1,7 @@
 # RPE-Harness 后续优化方向实施 TODO（2.5 → 2.6 → 3.0）
 
 **来源**：[多角色质量审查与后续优化方向设计稿](多角色质量审查与后续优化方向设计稿.md)  
-**基线**：`a468b7c49` / `v2.4.1` ｜ **制定日期**：2026-12-16 ｜ **状态**：Wave 1–3 与 D6b-05/D6b-06 已合入本地 `main`；D4-06 Windows A 支与 D8-01 MCSI 纪律已实施并完成本地/Windows 实机/WSL Linux 验证（见 [验收跟进报告](../acceptance-2026-12-16/FOLLOWUP-2026-12-16.md)）；D8 LLM 实验运行、外部发布、外部作者样本与 GitHub Actions 实际运行仍未启动/未验证
+**基线**：`a468b7c49` / `v2.4.1` ｜ **制定日期**：2026-12-16 ｜ **状态**：Wave 1–3 与 D6b-05/D6b-06 已合入 `main`；D4-06 Windows A 支与 D8-01 MCSI 纪律已实施并完成本地/Windows 实机/WSL Linux 验证，随后以官方身份合并并推送至上游 `origin/main`（见 [验收跟进报告](../acceptance-2026-12-16/FOLLOWUP-2026-12-16.md)）；本地/远端仅保留 `main`；D8 LLM 实验运行、外部发布、外部作者样本与 GitHub Actions 实际运行结果仍未验证
 
 ---
 
@@ -418,14 +418,14 @@ D8 预登记（2.5/2.6 只做预登记，不改产品/MCSI 字段、不跑 LLM �
 | D6a-01..06 | [x] | `claude/rpe-2-5-d6a-ci-gates-582c2c` → `rpe-2.5-integration`（合并 `30dbf6607`） | `7325b2d5c`；收集 3,516 项覆盖 100%；全量 3465 passed / 51 skipped（会话报告）；合并后回归 578 passed | 会话 d6a-ci-gates；GitHub Actions 实跑与 PyPI/TestPyPI OIDC 配置未验证 |
 | D3-01..07 | [x] | `claude/rpe-2-5-d3-first-success-ea2e4b` → `rpe-2.5-integration`（合并 `3716359f9`） | `b16e65d33`（8 个主题提交）；D3 新测试+README 契约 47 passed；合并后回归 959 passed | 会话 d3-first-success；Linux/Windows 实机、完整 build-smoke venv 与 PyPI 发布未验证；4 个 native/sandbox 失败为真实 HOME 环境既有问题（干净 HOME 下 skip） |
 | D4-00..05,07 | [x] | `claude/rpe-2-5-d4-reliability-762bd1` → `rpe-2.5-integration`（合并 `009ccf08a`） | `18ebec5b6`（5 个提交）；迁移/回退演练记录；D4 新测试 24+ passed；合并后修复 `3b7a783c6`（test_json_runtime 适配 OSError 可重试语义）；合并后回归 959 passed | 会话 d4-reliability；D4-06 原按 Q4 默认推迟，2026-12-16 已另按 Q4=A 实施（见下行） |
-| D4-06 | [x] | 主线工作区（基于本地 `main` @ `f404bfd2e`，未提交/未 push） | 真实 Windows 11 `sv1-win`（Python 3.12.10）CI 同口径集合 911 passed / 23 skipped / 3 subtests（首轮发现并在后续轮次修复 `sandbox-exec` 路径模拟问题）；WSL Ubuntu 24.04 全量结果见跟进报告；本地定向 575 passed / 1 skipped（含新边界用例）；`ruff` 全通过 | 会话主线；验收跟进报告 `reports/acceptance-2026-12-16/FOLLOWUP-2026-12-16.md`；含 C-16/C-21/C-22/C-04、Linux bwrap 读写/遮蔽对等加固、Windows 超时清理重试 |
+| D4-06 | [x] | `main`（feature `ac46fd7bb`，merge `dee86bd00`；作者/提交者 `audrey <auderoy1993@gmail.com>`；已推送 `origin/main`） | 真实 Windows 11 `sv1-win`（Python 3.12.10）CI 同口径集合 911 passed / 23 skipped / 3 subtests（首轮发现并在后续轮次修复 `sandbox-exec` 路径模拟问题）；WSL Ubuntu 24.04 全量结果见跟进报告；本地定向 575 passed / 1 skipped（含新边界用例）；`ruff` 全通过 | 会话主线；验收跟进报告 `reports/acceptance-2026-12-16/FOLLOWUP-2026-12-16.md`；含 C-16/C-21/C-22/C-04、Linux bwrap 读写/遮蔽对等加固、Windows 超时清理重试 |
 | D7a-01..03 | [x] | `claude/rpe-2-5-d7a-import-gate-f279b4` → `rpe-2.5-integration`（合并 `98dc7753d`） | `64f3efe94`；55 项新测试；导入方向基线 53 条 / 0 新增 / 0 过期 | 会话 d7a-import-gate |
 | D5-01..06 | [x] | `claude/rpe-2-6-d5-contract-sdk-7861a9` → `rpe-2.5-integration`（合并 `aac28c8c1`） | `b14d4f6b6`（4 个提交）；新测试 53 passed；跨分支测试适配 `3333defce` | 会话 d5-contract-sdk；npm/PyPI 发布、外部作者小样本未验证 |
 | D7b-01..03 | [x] | `claude/rpe-2-6-d7b-surface-compat-2cbddc` → `rpe-2.5-integration`（合并 `d21c1d25b`） | `5f650d714`；surface/CLI/docs 子集 52 passed；跨分支测试适配 `3333defce` | 会话 d7b-surface-compat；22 个子命令分组（6 稳定 / 16 实验）；历史被跟踪 wheel 15 个待 Q6 |
 | D6b-01..04 | [x] | `claude/rpe-2-6-d6b-evidence-docs-04f668` → `rpe-2.5-integration`（合并 `fbc874272`） | `6114e8de7`；证据/文档测试 46 passed；`shasum -c` 55 项 OK；`git archive` 受控 manifest 通过；全量由主线补跑（Wave 3 3709 passed） | 会话 d6b-evidence-docs；D6b-06 见下一行 |
-| D6b-05, D6b-06 | [x] | `claude/rpe-2-6-d6b-05-reports-slim` → `rpe-2.5-integration` → `main`（合并 `46adac5bb`；`main` ff 自 `08f3dce19`） | `27bbc0f94`（迁移）/`1552e8dba`（执行记录）；归档分支 `archive/reports-2026-12` @ `60874bee91dcd785b48349659c34080bd41dde0f`；受控 reports 2070→122；索引映射 1951 条逐字节/哈希校验通过；定向 54 passed；最终全量 **3715 passed, 51 skipped, 3 subtests**（557.55s，干净 HOME，`46adac5bb`）；`verify_controlled` 55 OK（工作区与干净 `git archive`）；ruff 全通过 | 报告 `reports/acceptance-2026-12-16/REPORT.md`；`reports/repo-slimming-2026-12-16/MIGRATION.md`；`reports/ARCHIVE_INDEX.md`；归档含历史本机路径仅本机保存；未 push/未发布；Linux/Windows/CI 实机、新机器 CONTRIBUTING 实跑未验证 |
+| D6b-05, D6b-06 | [x] | `claude/rpe-2-6-d6b-05-reports-slim` → `rpe-2.5-integration` → `main`（合并 `46adac5bb`；`main` ff 自 `08f3dce19`） | `27bbc0f94`（迁移）/`1552e8dba`（执行记录）；归档分支 `archive/reports-2026-12` @ `60874bee91dcd785b48349659c34080bd41dde0f`；受控 reports 2070→122；索引映射 1951 条逐字节/哈希校验通过；定向 54 passed；最终全量 **3715 passed, 51 skipped, 3 subtests**（557.55s，干净 HOME，`46adac5bb`）；`verify_controlled` 55 OK（工作区与干净 `git archive`）；ruff 全通过 | 报告 `reports/acceptance-2026-12-16/REPORT.md`；`reports/repo-slimming-2026-12-16/MIGRATION.md`；`reports/ARCHIVE_INDEX.md`；归档含历史本机路径仅本机保存；2026-12-16 后续分支清理后归档提交由本地 tag `archive/reports-2026-12` 保留；未发布；Linux/Windows/CI 实机、新机器 CONTRIBUTING 实跑未验证 |
 | D8-02..04 | [x] | 主线（未开独立会话） | `reports/preregistration-2026-12-16/PREREGISTRATION.md`；A/B1/B2/C 预登记草案（未运行任何实验） | 运行待 Q7c 批准预算/timebox；阈值与样本量沿用设计稿与 TODO |
-| D8-01 | [x] | 主线工作区（基于本地 `main` @ `f404bfd2e`，未提交/未 push） | `tests/test_d8_mcsi.py` 等 MCSI/D8 定向 77 passed / 3 subtests；本地全量与 WSL 全量结果见跟进报告；`PREREGISTRATION.md` §6 追加实施记录 | 2026-12-16 按用户「待决策项推进」提前实施；未运行任何 LLM 实验 |
+| D8-01 | [x] | `main`（feature `ac46fd7bb`，merge `dee86bd00`；作者/提交者 `audrey <auderoy1993@gmail.com>`；已推送 `origin/main`） | `tests/test_d8_mcsi.py` 等 MCSI/D8 定向 77 passed / 3 subtests；本地全量与 WSL 全量结果见跟进报告；`PREREGISTRATION.md` §6 追加实施记录 | 2026-12-16 按用户「待决策项推进」提前实施；未运行任何 LLM 实验 |
 | D8-05 | [ ] | 待 Q7c | `reports/preregistration-2026-12-16/Q7C-DECISION.md` | 未批准启动 LLM 实验；待用户提供模型/Provider、货币预算、timebox 起止日期、B2 真实语料/许可与预登记冻结确认 |
 | G3-01..06 | [ ] | | | 3.0 条件性 |
 
@@ -440,7 +440,9 @@ D8 预登记（2.5/2.6 只做预登记，不改产品/MCSI 字段、不跑 LLM �
 
 最终验收全量测试（2026-12-16，干净 HOME `/private/tmp/rpe-clean-home-final-20261216`，Python 3.14.7，本地 `main` @ `46adac5bb`，D6b-05 合并后）：`pytest -p no:cacheprovider -q tests` → **3715 passed, 51 skipped, 3 subtests passed**（557.55s，exit 0；含 `tests/test_reports_archive.py` 6 项新门禁）。
 
-分支清理（2026-12-16）：删除已合并本地分支 10 个 `claude/rpe-*`、`docs/release-evidence-2.4`、`rpe-2.5-integration`；移除 `.claude/worktrees/rpe-*` 9 个工作树（D6a 测试环境在全量测试后移除）；保留 `main`、`archive/reports-2026-12`、`codex/rpe-2.4.1-sqlite`（外部 Codex worktree）与远端引用（未 push）。
+分支清理（2026-12-16 首次）：删除已合并本地分支 10 个 `claude/rpe-*`、`docs/release-evidence-2.4`、`rpe-2.5-integration`；移除 `.claude/worktrees/rpe-*` 9 个工作树（D6a 测试环境在全量测试后移除）；保留 `main`、`archive/reports-2026-12`、`codex/rpe-2.4.1-sqlite`（外部 Codex worktree）与远端引用（未 push）。
+
+分支清理（2026-12-16 后续）：本轮 feature 以官方身份 amend（`ac46fd7bb`）并 merge 入 `main`（`dee86bd00`）后推送 `origin/main`；关闭过期 PR #6 并删除远端 `docs/release-evidence-2.4`，本地删除 `claude/rpe-2-6-d4-d8-secondary-verification`、`codex/rpe-2.4.1-sqlite`（移除其外部 worktree）与 `archive/reports-2026-12` 分支（归档提交 `60874bee9` 由本地 tag `archive/reports-2026-12` 保留）；本地与远端均仅保留 `main`。
 
 ---
 
