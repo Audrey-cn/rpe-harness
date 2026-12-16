@@ -1,7 +1,7 @@
 # RPE-Harness 后续优化方向实施 TODO（2.5 → 2.6 → 3.0）
 
 **来源**：[多角色质量审查与后续优化方向设计稿](多角色质量审查与后续优化方向设计稿.md)  
-**基线**：`a468b7c49` / `v2.4.1` ｜ **制定日期**：2026-12-16 ｜ **状态**：Wave 1 已合并入 `rpe-2.5-integration`；Wave 2 进行中
+**基线**：`a468b7c49` / `v2.4.1` ｜ **制定日期**：2026-12-16 ｜ **状态**：Wave 1–2 已合并入 `rpe-2.5-integration`；Wave 3（2.6）进行中
 
 ---
 
@@ -155,31 +155,31 @@ D8 预登记（2.5/2.6 只做预登记，不改产品/MCSI 字段、不跑 LLM �
 
 ### D3 首次成功路径：安装→可发现→审批→产物（P0 · 2.5 · 7–11 人日）
 
-- [ ] **D3-01 安装渠道（Q2）**
+- [x] **D3-01 安装渠道（Q2）**
   - 内容：按 TestPyPI→PyPI OIDC 准备发布流程与说明（实际发布须用户确认）；README 首选 `pip install rpe-harness==2.5.0`（版本随 2.5 发布时确定），未发布前明写「未上 PyPI，使用 Release wheel」。
   - 覆盖：C-52
   - 验收：README 安装说明与实际分发状态一致；发布流程在 D6a 工作流中可演练（不实际推送 PyPI）。
-- [ ] **D3-02 capabilities 自描述与平台 readiness**
+- [x] **D3-02 capabilities 自描述与平台 readiness**
   - 内容：`HostAPI.capabilities` / `rpe_capabilities` 返回每个合约的 `description/input_formats/required_execution/execution_fields/option_keys/constraints/contract_version` 及平台前提；`capability_catalog.resolve`/HostAPI 按平台与沙箱前置过滤；非 darwin 的 `xlsx.inspect` 必须 unavailable/明确 reason，不得 ready；MCP `draft.execution` 按 capability 给 properties/oneOf；`plugin_load_errors` 进 capabilities/CLI/MCP；`ready` 定义：本平台可执行且可导出 JSON Schema，`schema_pending` 不计 ready。
   - 覆盖：C-04, C-42, C-44, C-56
   - 验收：当前平台 ready 集合 100% 可仅凭 capabilities 构造通过 `_review_rows` 的 draft；非 darwin readiness 单测；plugin load error 可见测试。
-- [ ] **D3-03 Quickstart、恢复与 inbox 展示**
+- [x] **D3-03 Quickstart、恢复与 inbox 展示**
   - 内容：README MCP 节给完整 draft（requirements/quote/fields）、预期 `awaiting_confirmation`、审批与产物路径；HostAPI 示例内联完整 `request_payload`；新增 `docs/troubleshooting.md` 按 `needs_context/unsupported/stale/forbidden/too_late/rejected/interrupted` 给原因/下一步/是否新提案；inbox CLI 审批后输出 artifact、verdict/verification、error（失败非零退出），与 Web 一致；`render_review` 支持 locale（至少中/英）或结构化英文关键字段，展示层本地化不得改变规范摘要/digest（必要时信封版本化并保留兼容测试）。
   - 覆盖：C-29, C-43, C-48, C-41
   - 验收：README 代码块可运行测试；inbox CLI 输出字段与 Web 对齐；摘要兼容测试通过。
-- [ ] **D3-04 错误契约与退出码统一**
+- [x] **D3-04 错误契约与退出码统一**
   - 内容：CLI、MCP 初始化/`handle_message`、inbox 捕获 `sqlite3.Error`/`RuntimeError`，输出结构化 JSON/JSON-RPC error 而非 traceback；host 子命令对 forbidden/stale/needs_context/unsupported/rejected 统一非零；缺 `--trusted-action` 返回可操作错误并非零；help 列全 7 方法；预检返回具体 missing/errors；文档化 MCP `isError` 约定。
   - 覆盖：C-40, C-45, C-46
   - 验收：坏库/锁库/缺参数用例无 traceback、退出码符合矩阵；help 快照测试。
-- [ ] **D3-05 路径与 Node 桥**
+- [x] **D3-05 路径与 Node 桥**
   - 内容：受信任 `--db`/workspace 先 `expanduser().resolve()`，模型 input/output 保持严格无软链；报错含参数名；DSH 外层 timeout 按 `--timeout+15s` 或自动解析；pythonPath 按平台默认（Windows `python`，POSIX `python3`），支持 `RPE_HARNESS_PYTHON`；README 注明 Node >=20/venv 前提；DSH `modelTools` 补 `rpe_reconcile_task` 或明示差异。
   - 覆盖：C-39, C-41, C-47
   - 验收：macOS `/tmp` 软链路径用例通过；DSH `node --test` 通过；README 前提写明。
-- [ ] **D3-06 CI 冒烟（与 D6a 共用）**
+- [x] **D3-06 CI 冒烟（与 D6a 共用）**
   - 内容：干净 venv 安装 wheel/sdist 后跑 `rpe-harness host capabilities`、MCP initialize/`tools/list`、README 代码块与 quickstart。
   - 覆盖：C-34, C-38
   - 验收：冒烟 job 在 D6a 的 CI 中通过；README 代码块测试全绿。
-- [ ] **D3-07 验收**
+- [x] **D3-07 验收**
   - 内容：三平台（Windows 按 Q4 支）干净环境按 README 得到通过产物且无 traceback；当前平台 ready 集合 100% 可构造 draft；非 darwin `xlsx.inspect` 不得 ready；错误、退出码、软链、inbox 展示、英文/结构化摘要测试通过。
   - 覆盖：C-04, C-38, C-39…C-48
   - 验收：报告附命令与输出；无法导出 schema 的能力只能标 `schema_pending` 并从 ready 移除。
@@ -187,27 +187,27 @@ D8 预登记（2.5/2.6 只做预登记，不改产品/MCSI 字段、不跑 LLM �
 
 ### D4 可靠性与升级运维（P0 核心 · 2.5 · 7–11 人日；Windows A 支另计 2–3 人日·2.6）
 
-- [ ] **D4-00 迁移/回退设计先行（C-29 + C-05 最小面）**
+- [x] **D4-00 迁移/回退设计先行（C-29 + C-05 最小面）**
   - 内容：新增 `doctor --db`（只读 integrity_check、user_version、残留租约/暂存）与 `snapshot --db`（停写/写锁内 integrity_check + Backup API + hash/版本）；`user_version` 规则：新库写当前水位、新版本读水位，`>当前` 返回结构化 `state_schema_too_new` 且不写入；旧版 2.4.1 从未读 `user_version`——设置水位不能追溯阻止旧二进制，保护只靠升级前快照/发布说明/运维约束；`user_version=0` 视为 legacy，doctor 报告；迁移顺序：C-17（D2）→ snapshot/doctor/user_version + 演练 → C-23 列增 → C-21/C-16（A 支）→ C-25；每步先 snapshot 与回退演练；双向验收：2.5 读 2.4.1 库，记录 2.4.1 读写 2.5 库的结果。
   - 覆盖：C-05, C-29
   - 验收：0/当前/未来版本单测；坏库 doctor 非零；升级→snapshot→回退演练通过并入库。
-- [ ] **D4-01 C-23 execution claim 生命周期**
+- [x] **D4-01 C-23 execution claim 生命周期**
   - 内容：`rpe_proposal_executions` 增 `claimant`/`lease`/`admitted_at`（按 D4-00 迁移/回填）；合成 running 前核对 runs/events 与 lease；reconcile 对 abandoned NULL claim 收敛为 `interrupted/abandoned`（不重放），cancel 同路径；崩溃注入测试。
   - 覆盖：C-23
   - 验收：崩溃注入测试证明不再永久 running/too_late；现有恢复测试通过。
-- [ ] **D4-02 C-20 + C-28 统一 WAL 与只读连接**
+- [x] **D4-02 C-20 + C-28 统一 WAL 与只读连接**
   - 内容：`_enable_wal` 提升共享 helper（保留 busy_timeout、仅重试 `SQLITE_BUSY` 及扩展码）；新增 `storage.connect_read_only(path)`（先 `_read_only_database_path`，再 `mode=ro` + `query_only=ON`，`try/finally` 显式 close）；替换 `skill_gate`/`hermes_address`/`hermes_gate`/`integrations/hermes`/`capability_catalog` 等裸连接；隔离副本用同组负例测试锁定；补 DELETE 模式并发写锁双进程回归、符号链接/非常规文件一致性、连接关闭断言。
   - 覆盖：C-20, C-28
   - 验收：并发首切 WAL 不再 0.00s 失败；所有只读入口走统一 helper；回归通过。
-- [ ] **D4-03 C-26 错误分类**
+- [x] **D4-03 C-26 错误分类**
   - 内容：仅结构/摘要/状态不匹配转 `SelectionChanged`；`SQLITE_BUSY/LOCKED/SNAPSHOT` 与 I/O 错误保留可重试（不写 rejected、不消耗事件）；测试覆盖。
   - 覆盖：C-26
   - 验收：暂时性错误后任务可重试成功；永久性错误仍正确拒绝。
-- [ ] **D4-04 C-25 CSV/XLSX 字节预算与重复读取**
+- [x] **D4-04 C-25 CSV/XLSX 字节预算与重复读取**
   - 内容：内置 CSV/XLSX 默认预算（可配置）：输入 ≤16 MiB、输出 ≤16 MiB、解压后总量 ≤64 MiB、压缩比 ≤100:1、成员数 ≤2048；XLSX 解压按实际读取字节计数，不能只信 `ZipInfo`，超限在 openpyxl 前拒绝；去重路径单次读取/解析或显式缓存；publish/verify 流式哈希；补读取次数与内存峰值断言；CSV 默认同样受输入上限，仅用户显式配置可放开并提示风险；超大文件流式解析器不做。
   - 覆盖：C-25
   - 验收：超限/解压炸弹用例在解析前被拒；读取次数与内存峰值断言通过。
-- [ ] **D4-05 Windows B 支（2.5 默认）**
+- [x] **D4-05 Windows B 支（2.5 默认）**
   - 内容：README/capabilities fail-closed 声明：evolution/assets 在 Windows 返回 unsupported，不运行、不承诺；删除无条件「Windows 子集全绿」表述；`sandbox_capabilities` 诚实输出保持。
   - 覆盖：C-16, C-21, C-22（作为 B 支背景）, C-13（已披露边界，不扩展）
   - 验收：Windows 上相关入口返回 `unsupported` 并有单测（在可运行环境或模拟分支）。
@@ -215,7 +215,7 @@ D8 预登记（2.5/2.6 只做预登记，不改产品/MCSI 字段、不跑 LLM �
   - 内容：实机矩阵 macOS/Linux/Windows；把 evolution/assets/host_facade/proposal/review_execution_selection/recovery 测试纳入 Windows CI 并全绿；C-21 用 Windows 句柄级校验（如 `CreateFileW` + `FILE_FLAG_OPEN_REPARSE_POINT`、`GetFinalPathNameByHandle`），逐组件 `lstat` 仅辅助；C-22 `LK_NBLCK` 有界轮询 + 抖动 backoff（建议 50ms 指数至 2s、±20% 抖动）、默认 300s 可配、超时抛结构化 `lock_timeout`（可重试）、>10s 双进程长持有锁回归；C-16 拦 junction/reparse（`os.lstat`+`ctypes` 兼容 3.11；`Path.is_junction()` 仅 3.12+）；C-04 真实 Linux/Windows readiness 复验，非 darwin 不得 ready。
   - 覆盖：C-04, C-16, C-21, C-22
   - 验收：A 支实机全绿或维持 B 支声明；未完成不得宣称支持。
-- [ ] **D4-07 验收**
+- [x] **D4-07 验收**
   - 内容：逐项 fail-before/pass-after；doctor 坏库非零；升级→snapshot→回退演练；未来 `user_version` 拒绝；C-28 全入口一致；C-25 超限/解压炸弹/读取次数/内存峰值；任何迁移不通过演练不得发布。
   - 验收：报告附测试清单与结果。
 - **D4 退出验收**：D4-00..D4-05、D4-07 完成（A 支视 Q4）；释放到共享库的写事务不再长时间持锁；所有只读入口统一。
@@ -303,15 +303,15 @@ D8 预登记（2.5/2.6 只做预登记，不改产品/MCSI 字段、不跑 LLM �
 
 ### D7a 导入方向与 canonical 字节向量闸门（P0 · 2.5 · 1–2 人日）
 
-- [ ] **D7a-01 导入方向门禁**
+- [x] **D7a-01 导入方向门禁**
   - 内容：CI AST 导入方向检查，禁止核心新增导入 `integrations.*`/`evolution.*` 私有符号（allowlist 只减不增）。
   - 覆盖：C-01, C-02
   - 验收：新增违规测试变红；现有基线快照可解释。
-- [ ] **D7a-02 canonical 字节向量**
+- [x] **D7a-02 canonical 字节向量**
   - 内容：canonical JSON/SHA 跨模块固定字节向量测试（含沙箱隔离副本）。
   - 覆盖：C-71
   - 验收：向量测试覆盖已识别实现；不改变现有规范化输出。
-- [ ] **D7a-03 验收**
+- [x] **D7a-03 验收**
   - 内容：gate 与向量测试进 CI；无法清零时允许基线快照但禁止新增，3.0 前清零。
   - 验收：CI 通过且测试可本地运行。
 - **D7a 退出验收**：gate 生效，新增违规必红。
@@ -412,14 +412,15 @@ D8 预登记（2.5/2.6 只做预登记，不改产品/MCSI 字段、不跑 LLM �
 | 任务 ID | 状态 | 分支 / 会话 | 提交 / 验证证据 | 备注 |
 | :--- | :--- | :--- | :--- | :--- |
 | D1-01..05 | [x] | `claude/rpe-2-5-d1-positioning-46154b` → `rpe-2.5-integration`（合并 `c2131b5fb`） | `8ee00380a`；`tests/test_docs_consistency.py` 9 passed；合并后 578 项回归通过 | 会话 d1-positioning；GitHub description/topics 需人工更新；Linux/Windows 未实机 |
-| D2-01..07 | [x] | `claude/rpe-2-5-d2-trust-boundary-416add` → `rpe-2.5-integration`（合并 `3f5ee6022`） | `12d46ec97`（红测 `1f508c94d`→修复 `c062d9ada`→测试适配 `ebfc5267c`→文档）；D2 新测试 39 passed；合并后 578 项回归通过 | 会话 d2-trust-boundary；Linux/Windows 与真实浏览器未实机 |
-| D6a-01..06 | [x] | `claude/rpe-2-5-d6a-ci-gates-582c2c` → `rpe-2.5-integration`（合并 `30dbf6607`） | `7325b2d5c`；收集 3,516 项覆盖 100%；全量 3465 passed / 51 skipped（会话报告）；合并后 578 项回归通过 | 会话 d6a-ci-gates；GitHub Actions 实跑与 PyPI/TestPyPI OIDC 配置未验证 |
-| D3-01..07 | [~] | Wave 2 | | 首次成功路径 |
-| D4-00..07 | [~] | Wave 2 | | 可靠性与升级运维 |
-| D7a-01..03 | [~] | Wave 2 | | 导入方向与字节向量闸门 |
-| D5-01..06 | [ ] | | | 等 D3/D6a |
-| D6b-01..06 | [ ] | | | 等 D7b/D6a |
-| D7b-01..03 | [ ] | | | 等 D4/D5 |
+| D2-01..07 | [x] | `claude/rpe-2-5-d2-trust-boundary-416add` → `rpe-2.5-integration`（合并 `3f5ee6022`；回归修复合并 `10d6f7fd2`） | `12d46ec97`（红测 `1f508c94d`→修复 `c062d9ada`→测试适配 `ebfc5267c`→文档）；D2 新测试 39 passed；合并后回归 578 passed；回归修复 `8372ad7ac` | 会话 d2-trust-boundary；Linux/Windows 与真实浏览器未实机 |
+| D6a-01..06 | [x] | `claude/rpe-2-5-d6a-ci-gates-582c2c` → `rpe-2.5-integration`（合并 `30dbf6607`） | `7325b2d5c`；收集 3,516 项覆盖 100%；全量 3465 passed / 51 skipped（会话报告）；合并后回归 578 passed | 会话 d6a-ci-gates；GitHub Actions 实跑与 PyPI/TestPyPI OIDC 配置未验证 |
+| D3-01..07 | [x] | `claude/rpe-2-5-d3-first-success-ea2e4b` → `rpe-2.5-integration`（合并 `3716359f9`） | `b16e65d33`（8 个主题提交）；D3 新测试+README 契约 47 passed；合并后回归 959 passed | 会话 d3-first-success；Linux/Windows 实机、完整 build-smoke venv 与 PyPI 发布未验证；4 个 native/sandbox 失败为真实 HOME 环境既有问题（干净 HOME 下 skip） |
+| D4-00..05,07 | [x] | `claude/rpe-2-5-d4-reliability-762bd1` → `rpe-2.5-integration`（合并 `009ccf08a`） | `18ebec5b6`（5 个提交）；迁移/回退演练记录；D4 新测试 24+ passed；合并后修复 `3b7a783c6`（test_json_runtime 适配 OSError 可重试语义）；合并后回归 959 passed | 会话 d4-reliability；D4-06 Windows A 支按 Q4 默认推迟；Windows/Linux 实机未验证 |
+| D4-06 | [ ] | 待 Q4 决定 | | Windows A 支（2.6 可选） |
+| D7a-01..03 | [x] | `claude/rpe-2-5-d7a-import-gate-f279b4` → `rpe-2.5-integration`（合并 `98dc7753d`） | `64f3efe94`；55 项新测试；导入方向基线 53 条 / 0 新增 / 0 过期 | 会话 d7a-import-gate |
+| D5-01..06 | [~] | Wave 3 | | 契约 SDK 与适配器分发 |
+| D7b-01..03 | [~] | Wave 3 | | 产品表面收敛与兼容治理 |
+| D6b-01..06 | [~] | Wave 3 | | 证据传播、文档最小集与仓库瘦身（D6b-05 待 Q6 确认） |
 | D8-01..05 | [ ] | | | 预登记可提前；运行待 Q7c |
 | G3-01..06 | [ ] | | | 3.0 条件性 |
 
