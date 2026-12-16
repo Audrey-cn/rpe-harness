@@ -193,6 +193,9 @@ def _secure_event_ledger(db_path):
 
 
 def _ensure_event_tables(db):
+    # Inside the native sandbox this file is importable but storage.py is not,
+    # so the event ledger keeps its local WAL pragma and state-watermark guard
+    # stays on the parent-side stores only.
     db.execute('PRAGMA journal_mode=WAL')
     db.execute('''CREATE TABLE IF NOT EXISTS hermes_host_events (
         id INTEGER PRIMARY KEY,
@@ -663,7 +666,9 @@ def _recorded_contract(payload):
 def _strict_replay_payload(payload, contract, store, workspace):
     """Reuse the first durable payload only across harmless metadata changes."""
     from .hermes_gate import contract_for
-    with sqlite3.connect(store.path.resolve().as_uri()+'?mode=ro',uri=True) as db:
+    # Keep this file free of storage.py imports: the native sandbox exposes
+    # only a minimal Harness allowlist that does not include storage.py.
+    with sqlite3.connect(store.path.resolve().as_uri() + '?mode=ro', uri=True) as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='events'").fetchone():
             return payload
         row=db.execute("SELECT payload_json FROM events WHERE source='hermes' AND event_id=?",
