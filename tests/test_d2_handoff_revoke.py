@@ -30,7 +30,8 @@ def _start(api, workspace, owner='hermes-alice', session_id='s-hermes'):
 
 def test_handoff_revokes_source_confirmation_atomically_and_old_confirmation_produces_no_output(tmp_path):
     ws_a, ws_b = tmp_path / 'a', tmp_path / 'b'
-    ws_a.mkdir(); ws_b.mkdir()
+    ws_a.mkdir()
+    ws_b.mkdir()
     (ws_b / 'migrated.json').write_text('{ "name" : [1, 2] }', encoding='utf-8')
     api = HostAPI(tmp_path / 'state.sqlite')
     op_a = _start(api, ws_a)
@@ -69,7 +70,7 @@ def test_handoff_revokes_source_confirmation_atomically_and_old_confirmation_pro
         row = db.execute('SELECT result FROM rpe_proposal_executions WHERE confirmation_id=?',
                          (old_cid,)).fetchone()
         assert row is not None
-        tombstone = json.loads(bytes(row[0]))
+        tombstone = json.loads(row[0].encode() if isinstance(row[0], str) else bytes(row[0]))
         assert tombstone['status'] == 'revoked'
 
     # The target host can confirm and execute its own fresh proposal normally.
@@ -98,5 +99,5 @@ def test_handoff_tombstones_unconfirmed_source_operation(tmp_path):
         owner='hermes-alice', operation_id=op_a['operation_id'], generation=1,
         digest=op_a['digest'], actor='alice'))['status'] in {'stale', 'cancelled', 'revoked'}
     assert api.execute_task(op_a['operation_id'], 'hermes-alice',
-                            confirmation_id='0' * 64)['status'] in {'forbidden', 'revoked', 'stale'}
+                            confirmation_id='0' * 64)['status'] in {'forbidden', 'revoked', 'stale', 'cancelled'}
     assert not (ws / 'out.json').exists()

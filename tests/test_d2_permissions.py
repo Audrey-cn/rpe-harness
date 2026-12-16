@@ -7,9 +7,14 @@ import stat
 from contextlib import contextmanager
 from pathlib import Path
 
+import pytest
+
 from rpe_harness.host_api import HostAPI
 from rpe_harness.runtime import HarnessRuntime, default_db_path
 from rpe_harness.storage import secure_database_files
+
+pytestmark = pytest.mark.skipif(
+    os.name == 'nt', reason='POSIX permission bits (0700/0600) are not representable on Windows')
 
 
 @contextmanager

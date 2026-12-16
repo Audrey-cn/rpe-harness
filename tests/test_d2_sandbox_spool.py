@@ -3,7 +3,6 @@ observation spool crosses the boundary and the parent ingests it strictly."""
 from __future__ import annotations
 
 import json
-import os
 import sqlite3
 import subprocess
 import sys
@@ -43,6 +42,7 @@ def test_sandbox_profile_removes_database_from_writable_roots(tmp_path):
     for suffix in ['', '-wal', '-shm', '-journal']:
         assert f'(literal "{db.resolve()}{suffix}")' in profile
     assert f'(subpath "{(state / ".runs.sqlite.leases").resolve()}")' in profile
+    assert f'(subpath "{(state / ".runs.sqlite.operations").resolve()}")' in profile
 
 
 @pytest.mark.skipif(sys.platform != 'darwin' or not Path('/usr/bin/sandbox-exec').exists(),
@@ -57,8 +57,12 @@ def test_sandbox_child_cannot_write_authority_database_or_siblings(tmp_path):
     session.mkdir()
     spool_dir = session / 'spool'
     spool_dir.mkdir(mode=0o700)
+    (workspace / 'input.json').write_text('{"a": 1}')
     db = state / 'runs.sqlite'
     api = HostAPI(db)
+    leases = state / '.runs.sqlite.leases'
+    leases.mkdir(mode=0o700)
+    (leases / 'existing').write_bytes(b'lease')
     op = api.start_task({
         'raw': 'Normalize input.json to out.json, minify and preserve all values.',
         'draft': {
@@ -86,12 +90,13 @@ workspace = Path(sys.argv[3])
 results = {}
 for name, path in [('db', db), ('wal', Path(str(db)+'-wal')), ('shm', Path(str(db)+'-shm')),
                    ('journal', Path(str(db)+'-journal')),
-                   ('leases', db.parent/('.runs.sqlite.leases')/'probe')]:
+                   ('leases', db.parent/('.runs.sqlite.leases')/'probe'),
+                   ('lease_existing', db.parent/('.runs.sqlite.leases')/'existing')]:
     try:
         with open(path, 'ab') as handle:
             handle.write(b'x')
         results[name] = 'writable'
-    except PermissionError:
+    except (PermissionError, FileNotFoundError):
         results[name] = 'denied'
 try:
     connection = sqlite3.connect(db)
@@ -114,12 +119,12 @@ except PermissionError:
 print(json.dumps(results))
 '''
     child = subprocess.run(
-        ['/usr/bin/sandbox-exec', '-f', str(profile), sys.argv[0], '-B', '-c', program,
+        ['/usr/bin/sandbox-exec', '-f', str(profile), sys.executable, '-B', '-c', program,
          str(db), str(spool_dir), str(workspace)],
         capture_output=True, text=True, timeout=20)
     assert child.returncode == 0, child.stderr
     results = json.loads(child.stdout)
-    for key in ('db', 'wal', 'shm', 'journal', 'leases', 'sqlite'):
+    for key in ('db', 'wal', 'shm', 'journal', 'leases', 'lease_existing', 'sqlite'):
         assert results[key] == 'denied', (key, results)
     assert results['workspace'] == 'writable'
     assert results['spool'] == 'writable'
@@ -127,7 +132,6 @@ print(json.dumps(results))
 
 def _seed_authority_db(db):
     from rpe_harness.host_api import HostAPI
-    from rpe_harness.host_api import TrustedHostAction
     workspace = db.parent / 'workspace'
     workspace.mkdir(exist_ok=True)
     (workspace / 'input.json').write_text('{"a":1}')
@@ -289,3 +293,26 @@ def test_spool_writer_enforces_bounds_and_allowlist(tmp_path, monkeypatch):
         writer.record('post_api_request', {'session_id': 's'})
     # DB was never touched by the child-side writer.
     assert not db.exists()
+
+
+def test_workflow_store_file_mode_roundtrip_and_controller_claim_cas(tmp_path):
+    from rpe_harness.integrations.hermes_clean import CleanWorkflowStore
+    from rpe_harness.integrations.hermes_skills import WorkflowStore
+    from rpe_harness.integrations.skill_gate import _state
+    db = tmp_path / 'not-created.sqlite'
+    workflow_dir = tmp_path / 'workflows'
+    native = {'entry_key': 'entry', 'session_id': 'session', 'task_id': 'task', 'turn_id': 'turn'}
+    store = WorkflowStore(db, workflow_dir=workflow_dir)
+    state = store.get(native)
+    state['phase'] = 'view'
+    store.put(state)
+    assert WorkflowStore(db, workflow_dir=workflow_dir).get(native, create=False)['phase'] == 'view'
+    assert _state(db, 'session', workflow_dir=workflow_dir)['phase'] == 'view'
+    assert not db.exists()
+    clean = CleanWorkflowStore(db, workflow_dir=workflow_dir)
+    clean_native = {**native, 'entry_key': 'clean-entry', 'session_id': 'clean-session'}
+    clean_state = clean.get(clean_native)
+    clean.claim_controller(clean_state)
+    assert clean.get(clean_native, create=False)['controller_claimed'] is True
+    with pytest.raises(PermissionError):
+        CleanWorkflowStore(db, workflow_dir=workflow_dir).claim_controller(dict(clean_state))

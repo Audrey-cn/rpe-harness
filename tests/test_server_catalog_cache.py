@@ -25,7 +25,9 @@ def live_server(tmp_path, *, trusted=False):
     if trusted:
         skills.trust_adapter('productivity/xlsx', snapshot_id=snapshot)
     runtime = HarnessRuntime(db_path=db)
-    server = create_server(runtime, port=0, catalog_root=tmp_path / 'catalog')
+    server = create_server(runtime, port=0, catalog_root=tmp_path / 'catalog',
+                           enable_write=True, write_token='test-write-token',
+                           workspace=tmp_path)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:

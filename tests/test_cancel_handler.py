@@ -2,6 +2,7 @@
 import http.client
 import io
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -33,11 +34,14 @@ class MemoryTransport:
 
 def post(runtime, path, body=b'{}', *, headers=None):
     fields = {'Host': '127.0.0.1:18400', 'Content-Type': 'application/json',
-              'Content-Length': str(len(body)), **(headers or {})}
+              'Content-Length': str(len(body)),
+              'Authorization': 'Bearer test-write-token', **(headers or {})}
     request = ('POST ' + path + ' HTTP/1.0\r\n' + ''.join(
         name + ': ' + value + '\r\n' for name, value in fields.items()) + '\r\n')
     transport = MemoryTransport(request.encode('ascii') + body)
-    server = SimpleNamespace(runtime=runtime, request_timeout=2, server_port=18400)
+    server = SimpleNamespace(runtime=runtime, request_timeout=2, server_port=18400,
+                             write_enabled=True, write_token='test-write-token',
+                             workspace=str(Path(runtime.store.path).parent.resolve()))
     HarnessHandler(transport, ('127.0.0.1', 12345), server)
     response = http.client.HTTPResponse(MemoryTransport(bytes(transport.outgoing)))
     try:

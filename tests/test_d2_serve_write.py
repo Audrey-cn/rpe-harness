@@ -7,13 +7,12 @@ import json
 import os
 import threading
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
 from rpe_harness import server as server_module
 from rpe_harness.runtime import HarnessRuntime
-from rpe_harness.server import HarnessHandler, create_server
+from rpe_harness.server import create_server
 
 TOKEN = 'w' * 40
 
@@ -132,22 +131,23 @@ def test_enabled_write_restricts_writes_to_configured_workspace(tmp_path):
         thread.join(timeout=2)
 
 
-def test_enable_write_requires_token_and_workspace():
-    runtime = HarnessRuntime(db_path=Path('/tmp') / 'never-created-d2.sqlite')
+def test_enable_write_requires_token_and_workspace(tmp_path):
+    runtime = HarnessRuntime(db_path=tmp_path / 'never-created-d2.sqlite')
+    existing_file = tmp_path / 'not-a-workspace'
+    existing_file.write_text('x')
     with pytest.raises(ValueError):
         create_server(runtime, port=0, enable_write=True)
     with pytest.raises(ValueError):
         create_server(runtime, port=0, enable_write=True, write_token=TOKEN)
     with pytest.raises(ValueError):
         create_server(runtime, port=0, enable_write=True, write_token=TOKEN,
-                      workspace='/definitely/not/a/workspace/d2')
+                      workspace=tmp_path / 'missing-workspace')
     with pytest.raises(ValueError):
         create_server(runtime, port=0, enable_write=True, write_token=TOKEN,
-                      workspace='/tmp')
-    # Do not leave the never-opened DB behind; HarnessRuntime may have created it.
-    Path('/tmp/never-created-d2.sqlite').unlink(missing_ok=True)
+                      workspace=existing_file)
 
 
+@pytest.mark.skipif(os.name == 'nt', reason='POSIX mode bits and symlinks')
 def test_write_token_file_must_be_private_regular_and_not_symlink(tmp_path):
     token_file = tmp_path / 'write-token'
     token_file.write_text(TOKEN)

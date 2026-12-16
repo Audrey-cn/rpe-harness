@@ -550,12 +550,15 @@ class _V232HTTPTransport:
 def _v232_http_request(method='GET', headers='', *, host='127.0.0.1:18400'):
     recorded = []
     runtime = SimpleNamespace(stats=lambda: {'ok': True}, record_usage=lambda *args: recorded.append(args))
-    server = SimpleNamespace(runtime=runtime, request_timeout=2, server_port=18400)
+    server = SimpleNamespace(runtime=runtime, request_timeout=2, server_port=18400,
+                             write_enabled=True, write_token='test-write-token',
+                             workspace='/')
     body = b'{"skill_id":"builtin/test","success":true}' if method == 'POST' else b''
     path = '/usage' if method == 'POST' else '/stats'
     fields = (f'Host: {host}\r\n' if host is not None else '') + headers
     if method == 'POST':
-        fields += f'Content-Type: application/json\r\nContent-Length: {len(body)}\r\n'
+        fields += ('Authorization: Bearer test-write-token\r\n'
+                   f'Content-Type: application/json\r\nContent-Length: {len(body)}\r\n')
     request = f'{method} {path} HTTP/1.1\r\n{fields}\r\n'.encode('ascii') + body
     transport = _V232HTTPTransport(request)
     HarnessHandler(transport, ('127.0.0.1', 12345), server)
@@ -628,13 +631,16 @@ def test_v232_httpconnection_generated_host_remains_compatible(method):
     payload = b'{"skill_id":"builtin/test","success":true}'
     connection.request(method, '/usage' if method == 'POST' else '/stats',
                        body=payload if method == 'POST' else None,
-                       headers={'Content-Type': 'application/json'} if method == 'POST' else {})
+                       headers={'Content-Type': 'application/json',
+                                'Authorization': 'Bearer test-write-token'}
+                       if method == 'POST' else {})
     recorded = []
     runtime = SimpleNamespace(stats=lambda: {'ok': True},
                               record_usage=lambda *args: recorded.append(args))
     transport = _V232HTTPTransport(bytes(wire.outgoing))
     HarnessHandler(transport, ('127.0.0.1', 12345), SimpleNamespace(
-        runtime=runtime, request_timeout=2, server_port=18400))
+        runtime=runtime, request_timeout=2, server_port=18400, write_enabled=True,
+        write_token='test-write-token', workspace='/'))
     response = http.client.HTTPResponse(_V232HTTPTransport(bytes(transport.outgoing)))
     response.begin()
     assert response.status == 200, response.read()

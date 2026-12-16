@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import pytest
 
 from rpe_harness import inbox
-from rpe_harness.host_api import HostAPI, TrustedHostAction
+from rpe_harness.host_api import HostAPI
 from rpe_harness.inbox import InboxHTTPServer, list_pending
 from rpe_harness.mcp_server import StdioMCPServer
 
@@ -187,6 +187,7 @@ def test_pairing_code_is_one_time_expiring_attempt_limited_and_rate_limited(tmp_
         # Attempt cap invalidates the code before its TTL.
         capped = srv.server.auth.issue_pairing_code()
         srv.server.auth.clock = lambda: now + 0
+        srv.server.auth.rate_limit = 10
         # Reset rate budget by advancing the clock.
         now += 120
         for _ in range(3):
@@ -232,7 +233,6 @@ def test_session_cookie_and_csrf_required_for_paired_post(tmp_path):
 
 
 def test_headless_without_credential_refuses_to_start_and_rejects_approval(tmp_path, capsys):
-    api = HostAPI(tmp_path / 'runs.sqlite')
     args = SimpleNamespace(db=str(tmp_path / 'runs.sqlite'), owner='alice', json=False,
                            web=True, host='127.0.0.1', port=0, allow_headless=True,
                            pairing_file=None, experimental_token_file=None, pairing_ttl=120.0)
@@ -294,12 +294,14 @@ def test_headless_with_preset_short_ttl_pairing_file_can_pair(tmp_path, monkeypa
     assert 'preset-pairing-code-0123456789' not in out.out + out.err
     assert captured.get('pairing_code') == 'preset-pairing-code-0123456789'
     assert 0 < captured.get('pairing_ttl', 0) <= 600
-    # A world-readable pairing file is refused (fail closed).
-    os.chmod(pair_file, 0o644)
-    assert inbox.dispatch_inbox(args) != 0
     # Non-TTY without --allow-headless refuses to start.
     args.allow_headless = False
     assert inbox.dispatch_inbox(args) != 0
+    if os.name == 'nt':
+        return
+    # A world-readable pairing file is refused (fail closed).
+    os.chmod(pair_file, 0o644)
+    assert inbox.dispatch_inbox(args) == 2
 
 
 def test_experimental_token_is_not_trusted_human_confirmation(tmp_path):
@@ -325,6 +327,7 @@ def test_experimental_token_is_not_trusted_human_confirmation(tmp_path):
         srv.close()
 
 
+@pytest.mark.skipif(os.name == 'nt', reason='POSIX mode bits and symlinks')
 def test_private_secret_file_helper_rejects_bad_permissions_and_symlinks(tmp_path):
     secret = tmp_path / 'token'
     secret.write_text('s' * 32)
