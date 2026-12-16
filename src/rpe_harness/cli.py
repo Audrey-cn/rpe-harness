@@ -3,11 +3,27 @@ from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 import sys
 from pathlib import Path
 
 from .runtime import HarnessRuntime
 from .storage import EventConflict
+
+
+def _host_exit_code(result, subcommand):
+    """One exit-code matrix for host subcommands (0 success, 1 failed, 2 state, 3 needs_context)."""
+    status = result.get('status')
+    if status == 'needs_context':
+        return 3
+    if status in ('forbidden', 'stale', 'conflict', 'revoked', 'unsupported', 'rejected',
+                  'too_late', 'error'):
+        return 2
+    if status in ('failed', 'interrupted', 'unverified') or result.get('passed') is False:
+        return 1
+    if status == 'cancelled':
+        return 0 if subcommand in ('cancel', 'show', 'reconcile') else 2
+    return 0
 
 
 def _configuration(parser):
@@ -302,9 +318,8 @@ def main(argv=None):
                 args.evolution_command in ('list', 'show', 'experiences', 'propose')):
             return 0
         status = result.get('status')
-        if (args.command == 'host' and args.host_command == 'start' and (args.from_operation or args.attachment)
-                and status in ('forbidden', 'conflict', 'needs_context', 'unsupported')):
-            return 3 if status == 'needs_context' else 2
+        if args.command == 'host':
+            return _host_exit_code(result, args.host_command)
         if args.command in ('context', 'intent', 'capabilities', 'source') or (
                 args.command == 'review' and args.review_command != 'run'):
             if status == 'unverified':
@@ -317,8 +332,16 @@ def main(argv=None):
         if status in ['received', 'running']:
             return 3
         return 2 if status == 'rejected' else 1 if status in ['failed', 'interrupted', 'cancelled', 'unverified'] or result.get('passed') is False else 0
-    except (ValueError, TypeError, KeyError, OSError) as exc:
-        error = {'status': 'error', 'error_code': 'event_conflict' if isinstance(exc, EventConflict) else 'invalid_request', 'error': str(exc)}
+    except (ValueError, TypeError, KeyError, OSError, sqlite3.Error, RuntimeError) as exc:
+        if isinstance(exc, EventConflict):
+            error_code = 'event_conflict'
+        elif isinstance(exc, sqlite3.Error):
+            error_code = 'database_error'
+        elif isinstance(exc, RuntimeError):
+            error_code = 'runtime_error'
+        else:
+            error_code = 'invalid_request'
+        error = {'status': 'error', 'error_code': error_code, 'error': str(exc)}
         from .semantic_skills import SemanticResolutionError
         if isinstance(exc, SemanticResolutionError):
             error['planner_usage'] = exc.planner_usage
