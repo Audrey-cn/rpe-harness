@@ -107,7 +107,7 @@ flowchart LR
 
 ### 1. 安装（Linux / macOS / Windows 通用）
 
-使用 Python 3.10 或更高版本，在虚拟环境中安装 [`v2.4.1` 正式版](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1)。升级前请阅读[备份与回退说明](docs/releases/2.4.1.md)，回退至原发行版 `v2.3.2` 需使用升级前快照。
+使用 Python 3.11 或更高版本，在虚拟环境中安装 [`v2.4.1` 正式版](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1)。升级前请阅读[备份与回退说明](docs/releases/2.4.1.md)，回退至原发行版 `v2.3.2` 需使用升级前快照。
 
 `v2.4.0` 未通过 [Linux 发行检查](https://github.com/Audrey-cn/rpe-harness/actions/runs/48959090451)，保留标签供追溯。`v2.4.1` [修复了只读检查导致的 SQLite 锁丢失](https://github.com/Audrey-cn/rpe-harness/pull/4)，并加入[双进程回归测试](tests/test_review_execution_selection.py#L20-L53)。
 

@@ -7,7 +7,6 @@ change local trust/configuration, activate receiver assets or publish remotely.
 import argparse
 import copy
 import csv
-import hashlib
 import json
 import os
 from pathlib import Path

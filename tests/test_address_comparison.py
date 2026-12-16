@@ -441,7 +441,7 @@ def test_real_intent_missing_fields_reach_contract_score_without_false_failure(a
 def test_export_never_publishes_failed_or_changed_artifact_bytes(api, registered, tmp_path, after_success):
     import hashlib
     trial = registered['sessions'][0]
-    sentinel = b'PRIVATE_TOKEN_SENTINEL /Users/audrey/private\n'
+    sentinel = b'PRIVATE_TOKEN_SENTINEL /private/example\n'
     def returned(*args,**kwargs):
         if after_success:
             return _native_write_result(registered,trial,'output.csv','地区,编号,金额\n华东,001,10\n华西,001,20\n华东,1,30\n')
@@ -462,7 +462,7 @@ def test_export_never_publishes_failed_or_changed_artifact_bytes(api, registered
     for file in destination.rglob('*'):
         if file.is_file():
             assert b'PRIVATE_TOKEN_SENTINEL' not in file.read_bytes()
-            assert b'/Users/audrey/private' not in file.read_bytes()
+            assert b'/private/example' not in file.read_bytes()
 
 
 def test_duplicate_terminal_keys_cannot_hide_private_bytes_behind_valid_status(api, registered, tmp_path):

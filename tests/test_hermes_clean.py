@@ -234,7 +234,7 @@ def test_clean_rejects_hidden_contract_and_old_context_before_host_setup(tmp_pat
 
 def test_real_installed_hermes_sdk_loads_validates_and_invokes_clean_without_model(clean):
     env = clean
-    sdk_root = Path(os.environ.get('RPE_HERMES_SOURCE', '/Users/audrey/.hermes/hermes-agent'))
+    sdk_root = Path(os.environ.get('RPE_HERMES_SOURCE', Path.home() / '.hermes' / 'hermes-agent'))
     interpreter = sdk_root / '.venv/bin/python'
     if not interpreter.is_file():
         pytest.skip('installed Hermes SDK unavailable')
@@ -313,7 +313,7 @@ print(json.dumps(result))
 
 
 def test_real_sdk_failure_cannot_fall_through_to_provider(clean):
-    sdk_root = Path(os.environ.get('RPE_HERMES_SOURCE', '/Users/audrey/.hermes/hermes-agent'))
+    sdk_root = Path(os.environ.get('RPE_HERMES_SOURCE', Path.home() / '.hermes' / 'hermes-agent'))
     interpreter = sdk_root / '.venv/bin/python'
     if not interpreter.is_file():
         pytest.skip('installed Hermes SDK unavailable')
@@ -381,7 +381,7 @@ def test_bootstrap_guard_denies_missing_clean_registration(monkeypatch):
 
 
 def test_real_sdk_final_http_body_has_only_clean_source_and_typed_xiaomi_settings(clean):
-    sdk_root = Path(os.environ.get('RPE_HERMES_SOURCE', '/Users/audrey/.hermes/hermes-agent'))
+    sdk_root = Path(os.environ.get('RPE_HERMES_SOURCE', Path.home() / '.hermes' / 'hermes-agent'))
     interpreter = sdk_root / '.venv/bin/python'
     if not interpreter.is_file():
         pytest.skip('installed Hermes SDK unavailable')

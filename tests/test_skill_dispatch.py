@@ -12,8 +12,6 @@ from rpe_harness.integrations.hermes import _prepare_request, _normalize_contrac
 
 def inspection_request(tmp_path):
     fixture = Path(__file__).parent / 'fixtures/skills/productivity/xlsx'
-    if not fixture.exists():
-        fixture = Path('/Users/audrey/.hermes/skills/productivity/xlsx')
     skills = tmp_path / 'skill-source'
     shutil.copytree(fixture, skills / 'productivity/xlsx')
     catalog = SkillCatalog(tmp_path / 'state.sqlite', tmp_path / 'owned')

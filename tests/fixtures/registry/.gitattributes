@@ -1,0 +1,4 @@
+# Content-addressed genes and the signed index must stay byte-exact on every OS.
+# Genes are upstream JSON with trailing spaces; keep them byte-for-byte.
+genes/* -text -whitespace
+.akashic_index.json -text

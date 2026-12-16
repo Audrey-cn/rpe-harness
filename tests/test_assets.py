@@ -138,7 +138,7 @@ def test_recipe_and_legacy_abi(tmp_path):
 
 
 def test_registry_six_names_five_contents_stay_discovery_only(tmp_path):
-    registry = Path('/Users/audrey/项目/progenitor-registry/.akashic_index.json')
+    registry = Path(__file__).resolve().parent / 'fixtures/registry/.akashic_index.json'
     rows = api().read_registry(registry)
     assert len(rows) == 6
     assert len({row['content_sha256'] for row in rows}) == 5

@@ -1,4 +1,4 @@
-"""Keep optional inventory contract checks in ordinary hosted CI."""
+"""Keep optional inventory contract checks and full-suite gates in hosted CI."""
 
 from pathlib import Path
 import re
@@ -35,30 +35,31 @@ def linux_job():
     return workflow["jobs"]["linux-core"]
 
 
-def inventory_step(linux_job):
+def pytest_step(linux_job):
     steps = [step for step in linux_job["steps"]
-             if step.get("name") == "Run optional inventory self-tests"]
-    assert len(steps) == 1, "ordinary Linux CI must run the inventory self-tests"
+             if shlex.split(step.get("run", ""))[:1] == ["pytest"]]
+    assert len(steps) == 1, "Linux CI must have exactly one full pytest step"
     return steps[0]
 
 
-def test_inventory_self_tests_run_unconditionally_on_both_linux_pythons(linux_job):
-    step = inventory_step(linux_job)
+def test_inventory_self_tests_run_unconditionally_on_all_linux_pythons(linux_job):
     assert linux_job["runs-on"] == "ubuntu-latest"
-    assert set(linux_job["strategy"]["matrix"]["python-version"]) == {"3.11", "3.12"}
+    assert linux_job["strategy"]["matrix"]["python-version"] == ["3.11", "3.12", "3.13", "3.14"]
     assert "if" not in linux_job
+    step = pytest_step(linux_job)
     assert "if" not in step
     assert step.get("continue-on-error", False) is False
 
 
-def test_inventory_self_test_command_includes_all_inventory_contracts(linux_job):
-    command = shlex.split(inventory_step(linux_job)["run"])
-    assert command[:4] == ["pytest", "-p", "no:cacheprovider", "-q"]
-    assert set(command[4:]) == INVENTORY_TESTS
+def test_full_pytest_command_collects_every_test_file_without_exclusions(linux_job):
+    command = shlex.split(pytest_step(linux_job)["run"])
+    assert command == ["pytest", "-p", "no:cacheprovider", "-q", "tests"]
+    for path in INVENTORY_TESTS:
+        assert (ROOT / path).is_file(), f"inventory contract test missing: {path}"
 
 
-def test_inventory_self_tests_need_no_external_host_or_credentials(linux_job):
-    assert inventory_step(linux_job).get("env") == {
+def test_full_suite_needs_no_external_host_or_credentials(linux_job):
+    assert pytest_step(linux_job).get("env") == {
         "PYTHONPATH": "src", "PYTHONDONTWRITEBYTECODE": "1",
     }
     assert "secrets." not in str(linux_job).lower()
@@ -66,12 +67,10 @@ def test_inventory_self_tests_need_no_external_host_or_credentials(linux_job):
     assert "self-hosted" not in str(linux_job).lower()
 
 
-def test_linux_ruff_includes_inventory_adapters_and_coordinator(linux_job):
+def test_linux_ruff_includes_source_tests_scripts_integrations_and_examples(linux_job):
     lint = next(step for step in linux_job["steps"] if step.get("name") == "Lint with Ruff")
     command = shlex.split(lint["run"])
-    assert command[:2] == ["ruff", "check"]
-    assert {"src", "tests", "scripts/inventory_rehearsal.py", "scripts/release_inventory_check.py",
-            "scripts/release_inventory_preflight.py"}.issubset(command[2:])
+    assert command == ["ruff", "check", "src", "tests", "scripts", "integrations", "examples"]
 
 
 def test_yaml_parser_is_a_dev_dependency_without_adding_a_runtime_dependency():

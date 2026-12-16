@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [project]
@@ -7,7 +7,7 @@ name = "rpe-harness"
 version = "2.4.1"
 description = "State-driven capability addressing for persistent learning agents"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = {text = "MIT"}
 dependencies = [
     "cloudpickle>=3,<4",
@@ -18,11 +18,17 @@ dependencies = [
 rpe-harness = "rpe_harness.cli:main"
 
 [project.optional-dependencies]
+# Build and test tools are pinned exactly for reproducible CI and releases.
 dev = [
-    "pytest>=7.0",
-    "pytest-asyncio>=0.21",
-    "PyYAML>=6.0",
-    "ruff>=0.1",
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "pytest-timeout==2.4.0",
+    "PyYAML==6.0.5",
+    "ruff==0.17.7",
+]
+release = [
+    "build==1.6.1",
+    "twine==7.0.0",
 ]
 
 [tool.hatch.build.targets.sdist]
@@ -33,11 +39,38 @@ packages = ["src/rpe_harness"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.lint]
-# Keep the project's original Ruff checks stable across newer Ruff releases.
-select = ["E4", "E7", "E9", "F"]
+# E, W, I and F are enforced across src/tests/scripts/integrations/examples.
+# Staged legacy baselines (counted 2026-12-16, tracked as D6a-05/C-36; not silent):
+# - E501: existing lines >100 chars (src 2,219 / tests 1,441 / scripts 486);
+#   counted with: ruff check --isolated --line-length 100 --select E501
+# - I001: existing unsorted import blocks (src 129 / tests 219 / scripts 22);
+#   counted with: ruff check --isolated --select I001
+# Everything else in E/W/I/F currently passes with zero violations.
+select = ["E", "W", "I", "F"]
+ignore = ["E501", "I001"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+timeout = 120
+asyncio_default_fixture_loop_scope = "function"
+# Unknown warnings are errors; every ignore below must carry its reason.
+filterwarnings = [
+    "error",
+    # Existing tests/helpers rely on GC for sqlite3 connections; Python 3.13+
+    # emits this destructor ResourceWarning (43,322 in the full local run).
+    "ignore:unclosed database in <sqlite3\\.Connection object:ResourceWarning",
+    # Existing HTTP/lease/tempfile paths leave file objects to GC.
+    "ignore:unclosed file <_io\\.:ResourceWarning",
+    # One offline HTTP test leaves a closed socket object to GC.
+    "ignore:unclosed <socket\\.socket:ResourceWarning",
+    # urllib HTTPError objects in offline 403 tests are cleaned up by GC.
+    "ignore:Implicitly cleaning up <HTTPError:ResourceWarning",
+    # Python 3.12+ warns when multiprocessing forks a multi-threaded test process.
+    "ignore:This process .* is multi-threaded:DeprecationWarning",
+    # Pytest wraps those same sqlite/file/socket GC destructor warnings when
+    # they surface as unraisable exceptions during teardown.
+    "ignore:Exception ignored while finalizing:pytest.PytestUnraisableExceptionWarning",
+]

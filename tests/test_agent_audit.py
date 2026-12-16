@@ -3,6 +3,7 @@ import hashlib
 import importlib
 import json
 import os
+import re
 import signal
 import stat
 import sys
@@ -26,6 +27,14 @@ def audit(tmp_path, monkeypatch):
         'ANTHROPIC_BASE_URL': 'https://test.invalid',
     }}))
     monkeypatch.setattr(module, '_SETTINGS_PATH', settings)
+    # Ambient host variables such as CLAUDE_CODE_SDK_HAS_HOST_AUTH_REFRESH=1
+    # match the redactor's secret-name heuristic and would rewrite short values
+    # like '1' inside expected verdicts; keep the test independent of the host.
+    secret_name = re.compile(
+        r'TOKEN|SECRET|PASSWORD|PASSWD|API.?KEY|AUTH|COOKIE|CREDENTIAL|PRIVATE.?KEY', re.I)
+    for name in list(os.environ):
+        if secret_name.search(name):
+            monkeypatch.delenv(name, raising=False)
     owner = tmp_path/'owner'
     owner.mkdir()
     return module, owner

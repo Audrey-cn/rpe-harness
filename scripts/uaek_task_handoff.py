@@ -66,7 +66,7 @@ SCENARIOS = {
         ((FILTER, {'column': 'severity', 'operator': 'equals', 'value': 'critical'}),
          (DEDUP, {'key_columns': ['incident_id'], 'keep': 'first'})),
         'Select critical rows before finding each incident ID’s earliest critical occurrence. Reverse order must lose an incident.'),
-    'receipts': Scenario('reports/v1.13.0/evidence/fixtures/receipt-comma.csv', 'csv',
+    'receipts': Scenario('tests/fixtures/receipt-comma.csv', 'csv',
         '入库收据包含库区、收据号、数量。复核每个库区首次登记的收据中数量为99的异常。先按给定键序列'
         '「库区、收据号」去重保留首行，再筛选数量等于文本99。保留原件、原始行序和编号前导零。'
         '若无异常，交付仅有原表头的 CSV。',

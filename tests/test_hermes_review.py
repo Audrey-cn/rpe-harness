@@ -268,7 +268,7 @@ def test_request_identity_cannot_reset_actual_api_budget(review):
 
 
 def _sdk_home(env, name):
-    sdk_root = Path(os.environ.get('RPE_HERMES_SOURCE', '/Users/audrey/.hermes/hermes-agent'))
+    sdk_root = Path(os.environ.get('RPE_HERMES_SOURCE', Path.home() / '.hermes' / 'hermes-agent'))
     interpreter = sdk_root / '.venv/bin/python'
     if not interpreter.is_file():
         pytest.skip('installed Hermes SDK unavailable')

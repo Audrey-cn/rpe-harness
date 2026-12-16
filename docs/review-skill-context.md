@@ -16,7 +16,7 @@
 先将本机 Hermes 技能建立只读快照；执行适配器需要显式信任匹配的已登记字节。
 
 ```sh
-./scripts/rpe skills sync --skill-root /Users/audrey/.hermes/skills --db /absolute/state.sqlite --owned-root /absolute/catalog
+./scripts/rpe skills sync --skill-root "$HOME/.hermes/skills" --db /absolute/state.sqlite --owned-root /absolute/catalog
 ./scripts/rpe skills trust productivity/xlsx --db /absolute/state.sqlite --owned-root /absolute/catalog
 ./scripts/rpe review draft --text '读取 input.xlsx 的各工作表名称，保持原helper的JSON结构另存 output.json，不改原文件。' --workspace /absolute/work --db /absolute/state.sqlite --catalog-root /absolute/catalog
 ```

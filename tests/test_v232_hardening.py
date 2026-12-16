@@ -251,10 +251,13 @@ def test_v232_versions_and_three_os_ci_gates():
     assert tomllib.loads((root / "pyproject.toml").read_text())["project"]["version"] == __version__
     assert json.loads((root / "integrations/dsh/package.json").read_text())["version"] == __version__
     ci = (root / ".github/workflows/ci.yml").read_text()
-    for job in ("linux-core", "macos-core", "windows-core"):
-        section = ci.split("  " + job + ":", 1)[1].split("\n  windows-core:", 1)[0].split("\n  macos-core:", 1)[0]
-        assert "tests/test_v232_hardening.py" in section
-    assert ci.count("tests/test_v232_hardening.py") == 3
+    linux = ci.split("  linux-core:", 1)[1].split("\n  build-smoke:", 1)[0]
+    assert "pytest -p no:cacheprovider -q tests" in linux
+    macos = ci.split("  macos-core:", 1)[1].split("\n  windows-core:", 1)[0]
+    windows = ci.split("  windows-core:", 1)[1]
+    assert "tests/test_v232_hardening.py" in macos
+    assert "tests/test_v232_hardening.py" in windows
+    assert ci.count("tests/test_v232_hardening.py") == 2  # macOS/Windows; Linux runs tests/
 
 
 def _v232_sandbox_mock_child(monkeypatch, mutate, *, exit_code=0, after_close=None):
