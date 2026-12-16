@@ -51,8 +51,8 @@ inspect/import/list/show 成功表示检查或存储完成。来源可信与本�
 导出只打包已验收版本的代码和公开清单摘要，不复制数据库、运行ID、输入/输出路径、任务正文或凭据。代码内容原样保留，不提供代码内部秘密的自动脱敏；包写到新目录，不覆盖既有目录，不自动公开发布。默认未签名导出可检查和导入，重新采纳仍需可信签名及本地运行证据。
 
 ```sh
-./scripts/rpe assets registry-list --registry /Users/audrey/项目/progenitor-registry
-./scripts/rpe assets registry-import --registry /Users/audrey/项目/progenitor-registry \
+./scripts/rpe assets registry-list --registry tests/fixtures/registry
+./scripts/rpe assets registry-import --registry tests/fixtures/registry \
   --name json-toolkit --owned-root STATE --db DB
 ```
 
@@ -64,7 +64,7 @@ inspect/import/list/show 成功表示检查或存储完成。来源可信与本�
 
 ```sh
 INSTALLED_PYTHON -B scripts/validate_fusion.py --owned-root NEW_EMPTY_TEST_DIRECTORY \
-  --example examples/capability-package --registry /Users/audrey/项目/progenitor-registry \
+  --example examples/capability-package --registry tests/fixtures/registry \
   --report TEST_REPORT.json
 ```
 

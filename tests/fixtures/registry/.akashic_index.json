@@ -1,0 +1,155 @@
+{
+  "code-reviewer": {
+    "cid": "e80ca2bcbc4475e1b67439739a030634267fddc3b68a4c5ef6597d10c92981c4",
+    "expected_sha256": "e80ca2bcbc4475e1b67439739a030634267fddc3b68a4c5ef6597d10c92981c4",
+    "life_id": "PGN@L1-G3-CODE-REVIEWER",
+    "creator": "Audrey",
+    "description": "代码审查基因 - 检测代码质量问题并提供改进建议",
+    "registered_at": "2026-05-11",
+    "initial_score": 0,
+    "schema_version": "akashic.index/v2",
+    "capability": "code-reviewer",
+    "content_sha256": "e80ca2bcbc4475e1b67439739a030634267fddc3b68a4c5ef6597d10c92981c4",
+    "registry_path": "genes/e80ca2bcbc4475e1b67439739a030634267fddc3b68a4c5ef6597d10c92981c4",
+    "transport_hints": [
+      {
+        "type": "registry_path",
+        "url": "genes/e80ca2bcbc4475e1b67439739a030634267fddc3b68a4c5ef6597d10c92981c4",
+        "priority": 10
+      },
+      {
+        "type": "github_raw",
+        "url": "https://raw.githubusercontent.com/Audrey-cn/progenitor-registry/main/genes/e80ca2bcbc4475e1b67439739a030634267fddc3b68a4c5ef6597d10c92981c4",
+        "priority": 70
+      }
+    ],
+    "trust_state": "registry_verified"
+  },
+  "hello-world": {
+    "cid": "5a702b24b199b21cd612e6221c1b58450e3ba504c82db2f866f057298c180b54",
+    "expected_sha256": "5a702b24b199b21cd612e6221c1b58450e3ba504c82db2f866f057298c180b54",
+    "schema_version": "akashic.index/v2",
+    "capability": "hello-world",
+    "content_sha256": "5a702b24b199b21cd612e6221c1b58450e3ba504c82db2f866f057298c180b54",
+    "registry_path": "genes/5a702b24b199b21cd612e6221c1b58450e3ba504c82db2f866f057298c180b54",
+    "transport_hints": [
+      {
+        "type": "registry_path",
+        "url": "genes/5a702b24b199b21cd612e6221c1b58450e3ba504c82db2f866f057298c180b54",
+        "priority": 10
+      },
+      {
+        "type": "github_raw",
+        "url": "https://raw.githubusercontent.com/Audrey-cn/progenitor-registry/main/genes/5a702b24b199b21cd612e6221c1b58450e3ba504c82db2f866f057298c180b54",
+        "priority": 70
+      }
+    ],
+    "trust_state": "registry_verified",
+    "content_id": "5a702b24b199b21cd612e6221c1b58450e3ba504c82db2f866f057298c180b54"
+  },
+  "hello-world-test": {
+    "cid": "5a702b24b199b21cd612e6221c1b58450e3ba504c82db2f866f057298c180b54",
+    "expected_sha256": "5a702b24b199b21cd612e6221c1b58450e3ba504c82db2f866f057298c180b54",
+    "life_id": "PGN@L1-G1-HELLO-WORLD-TEST",
+    "creator": "Audrey",
+    "description": "",
+    "registered_at": "2026-05-11",
+    "initial_score": 0,
+    "schema_version": "akashic.index/v2",
+    "capability": "hello-world-test",
+    "content_sha256": "5a702b24b199b21cd612e6221c1b58450e3ba504c82db2f866f057298c180b54",
+    "registry_path": "genes/5a702b24b199b21cd612e6221c1b58450e3ba504c82db2f866f057298c180b54",
+    "transport_hints": [
+      {
+        "type": "registry_path",
+        "url": "genes/5a702b24b199b21cd612e6221c1b58450e3ba504c82db2f866f057298c180b54",
+        "priority": 10
+      },
+      {
+        "type": "github_raw",
+        "url": "https://raw.githubusercontent.com/Audrey-cn/progenitor-registry/main/genes/5a702b24b199b21cd612e6221c1b58450e3ba504c82db2f866f057298c180b54",
+        "priority": 70
+      }
+    ],
+    "trust_state": "registry_verified",
+    "content_id": "5a702b24b199b21cd612e6221c1b58450e3ba504c82db2f866f057298c180b54"
+  },
+  "json-toolkit": {
+    "cid": "917b7b8fdd77e19d2ff433cd3f50035648ed86aa2c929622b5cbfafc05130388",
+    "expected_sha256": "917b7b8fdd77e19d2ff433cd3f50035648ed86aa2c929622b5cbfafc05130388",
+    "life_id": "PGN@L1-G5-JSON-TOOLKIT",
+    "creator": "Audrey",
+    "description": "JSON 工具包基因 - 提供 JSON 解析、验证、格式化功能",
+    "registered_at": "2026-05-11",
+    "initial_score": 0,
+    "schema_version": "akashic.index/v2",
+    "capability": "json-toolkit",
+    "content_sha256": "917b7b8fdd77e19d2ff433cd3f50035648ed86aa2c929622b5cbfafc05130388",
+    "registry_path": "genes/917b7b8fdd77e19d2ff433cd3f50035648ed86aa2c929622b5cbfafc05130388",
+    "transport_hints": [
+      {
+        "type": "registry_path",
+        "url": "genes/917b7b8fdd77e19d2ff433cd3f50035648ed86aa2c929622b5cbfafc05130388",
+        "priority": 10
+      },
+      {
+        "type": "github_raw",
+        "url": "https://raw.githubusercontent.com/Audrey-cn/progenitor-registry/main/genes/917b7b8fdd77e19d2ff433cd3f50035648ed86aa2c929622b5cbfafc05130388",
+        "priority": 70
+      }
+    ],
+    "trust_state": "registry_verified"
+  },
+  "log-parser": {
+    "cid": "92337b0606cbaa808617cf9ab848cb80caa7c719eb5e5428931d30aa58b88249",
+    "expected_sha256": "92337b0606cbaa808617cf9ab848cb80caa7c719eb5e5428931d30aa58b88249",
+    "life_id": "PGN@L1-G4-LOG-PARSER",
+    "creator": "Audrey",
+    "description": "日志解析基因 - 解析和分析日志文件，提取关键信息",
+    "registered_at": "2026-05-11",
+    "initial_score": 0,
+    "schema_version": "akashic.index/v2",
+    "capability": "log-parser",
+    "content_sha256": "92337b0606cbaa808617cf9ab848cb80caa7c719eb5e5428931d30aa58b88249",
+    "registry_path": "genes/92337b0606cbaa808617cf9ab848cb80caa7c719eb5e5428931d30aa58b88249",
+    "transport_hints": [
+      {
+        "type": "registry_path",
+        "url": "genes/92337b0606cbaa808617cf9ab848cb80caa7c719eb5e5428931d30aa58b88249",
+        "priority": 10
+      },
+      {
+        "type": "github_raw",
+        "url": "https://raw.githubusercontent.com/Audrey-cn/progenitor-registry/main/genes/92337b0606cbaa808617cf9ab848cb80caa7c719eb5e5428931d30aa58b88249",
+        "priority": 70
+      }
+    ],
+    "trust_state": "registry_verified"
+  },
+  "test-gene": {
+    "cid": "12bdc659727eb8f952771df75655e803a482716c493205873f4373bff61e247f",
+    "expected_sha256": "12bdc659727eb8f952771df75655e803a482716c493205873f4373bff61e247f",
+    "life_id": "PGN@L1-G2-TEST-GENE",
+    "creator": "Audrey",
+    "description": "测试基因用于验证 Gatekeeper v2.0 开放注册功能",
+    "registered_at": "2026-05-11",
+    "initial_score": 0,
+    "schema_version": "akashic.index/v2",
+    "capability": "test-gene",
+    "content_sha256": "12bdc659727eb8f952771df75655e803a482716c493205873f4373bff61e247f",
+    "registry_path": "genes/12bdc659727eb8f952771df75655e803a482716c493205873f4373bff61e247f",
+    "transport_hints": [
+      {
+        "type": "registry_path",
+        "url": "genes/12bdc659727eb8f952771df75655e803a482716c493205873f4373bff61e247f",
+        "priority": 10
+      },
+      {
+        "type": "github_raw",
+        "url": "https://raw.githubusercontent.com/Audrey-cn/progenitor-registry/main/genes/12bdc659727eb8f952771df75655e803a482716c493205873f4373bff61e247f",
+        "priority": 70
+      }
+    ],
+    "trust_state": "registry_verified"
+  }
+}

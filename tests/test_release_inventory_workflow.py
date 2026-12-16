@@ -9,13 +9,14 @@ import ast
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 
 import pytest
-
 import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -65,10 +66,12 @@ def test_inventory_job_preserves_original_workspace_and_forwards_inputs_via_env(
     assert 'inventory_check' in workflow['jobs']
     job = workflow['jobs']['inventory_check']
     assert job['runs-on'] == 'self-hosted'
+    assert job['permissions'] == {'contents': 'read'}
     checkout, preflight, gate = job['steps']
     assert checkout['uses'].startswith('actions/checkout@')
     assert checkout['with']['path'] == '.inventory-gate-tool'
     assert checkout['with']['clean'] is False
+    assert checkout['with']['persist-credentials'] is False
     assert preflight['run'].split() == [
         'python', '.inventory-gate-tool/scripts/release_inventory_preflight.py', '--from-env',
     ]
@@ -89,35 +92,138 @@ def test_inventory_job_preserves_original_workspace_and_forwards_inputs_via_env(
     assert 'continue-on-error' not in gate
 
 
-@pytest.mark.parametrize(('result', 'expected'), [
-    ('skipped', True), ('success', True), ('failure', False), ('cancelled', False),
+def test_release_calls_the_reusable_ci_workflow_before_building(workflow):
+    assert workflow['jobs']['ci']['uses'] == './.github/workflows/ci.yml'
+    build = workflow['jobs']['build']
+    assert build['needs'] == ['inventory_check', 'ci']
+
+
+@pytest.mark.parametrize(('inventory', 'ci', 'expected'), [
+    ('skipped', 'success', True), ('success', 'success', True),
+    ('failure', 'success', False), ('cancelled', 'success', False),
+    ('skipped', 'failure', False), ('skipped', 'cancelled', False),
+    ('skipped', 'skipped', False),
 ])
-def test_build_allows_default_skip_and_verified_gate_but_blocks_failure(workflow, result, expected):
-    job = workflow['jobs']['build-and-release']
+def test_build_allows_default_skip_and_verified_gate_but_requires_ci_success(
+        workflow, inventory, ci, expected):
+    job = workflow['jobs']['build']
     assert job['runs-on'] == 'ubuntu-latest'
-    assert 'needs' in job
-    assert job['needs'] == 'inventory_check'
     assert expression_value(job['if'], {
-        'always()': True, 'needs.inventory_check.result': result,
+        'always()': True,
+        'needs.inventory_check.result': inventory,
+        'needs.ci.result': ci,
     }) is expected
 
 
-@pytest.mark.parametrize(('succeeded', 'is_tag', 'expected'), [
-    (True, True, True), (True, False, False),
-    (False, True, False), (False, False, False),
-])
-def test_both_publishers_require_success_and_version_tag(workflow, succeeded, is_tag, expected):
-    steps = workflow['jobs']['build-and-release']['steps']
-    publishers = [step for step in steps if step.get('name') in (
-        'Create GitHub Release with dist artifacts',
-        'Publish to PyPI (when PYPI_API_TOKEN is configured)',
-    )]
-    assert len(publishers) == 2
-    for publisher in publishers:
-        assert expression_value(publisher['if'], {
-            'success()': succeeded,
-            "startsWith(github.ref, 'refs/tags/v')": is_tag,
+def test_root_permissions_are_read_only_and_privileged_jobs_are_explicit(workflow):
+    assert workflow['permissions'] == {'contents': 'read'}
+    jobs = workflow['jobs']
+    assert jobs['inventory_check']['permissions'] == {'contents': 'read'}
+    assert jobs['ci']['permissions'] == {'contents': 'read'}
+    assert jobs['build']['permissions'] == {'contents': 'read'}
+    assert jobs['release']['permissions'] == {'contents': 'write'}
+    for name in ('publish-testpypi', 'publish-pypi'):
+        assert jobs[name]['permissions'] == {'contents': 'read', 'id-token': 'write'}
+    assert jobs['publish-testpypi']['environment']['name'] == 'testpypi'
+    assert jobs['publish-pypi']['environment']['name'] == 'pypi'
+    raw = (ROOT / '.github/workflows/release.yml').read_text()
+    assert 'secrets.' not in raw
+    assert 'PYPI_API_TOKEN' not in raw and 'TWINE_PASSWORD' not in raw
+
+
+@pytest.mark.parametrize(('result', 'expected'), [('success', True), ('failure', False),
+                                                  ('cancelled', False), ('skipped', False)])
+def test_release_and_testpypi_require_success_and_tag(workflow, result, expected):
+    for name in ('release', 'publish-testpypi'):
+        job = workflow['jobs'][name]
+        assert expression_value(job['if'], {
+            'needs.build.result': result,
+            "startsWith(github.ref, 'refs/tags/v')": True,
         }) is expected
+        assert expression_value(job['if'], {
+            'needs.build.result': result,
+            "startsWith(github.ref, 'refs/tags/v')": False,
+        }) is False
+        assert job['needs'] == 'build'
+
+
+@pytest.mark.parametrize(('build', 'testpypi', 'expected'), [
+    ('success', 'success', True),
+    ('success', 'failure', False),
+    ('success', 'skipped', False),
+    ('failure', 'success', False),
+    ('skipped', 'success', False),
+])
+def test_pypi_requires_build_success_testpypi_success_and_tag(workflow, build, testpypi, expected):
+    job = workflow['jobs']['publish-pypi']
+    assert job['needs'] == ['build', 'publish-testpypi']
+    values = {
+        'needs.build.result': build,
+        'needs.publish-testpypi.result': testpypi,
+        "startsWith(github.ref, 'refs/tags/v')": True,
+    }
+    assert expression_value(job['if'], values) is expected
+    values["startsWith(github.ref, 'refs/tags/v')"] = False
+    assert expression_value(job['if'], values) is False
+
+
+def test_build_binds_checkout_to_tag_target_and_names_artifact_with_commit_sha(workflow):
+    build = workflow['jobs']['build']
+    assert build['outputs']['commit_sha'] == '${{ steps.commit.outputs.commit_sha }}'
+    commit = next(step for step in build['steps'] if step.get('id') == 'commit')
+    assert 'git rev-parse HEAD' in commit['run']
+    assert 'GITHUB_OUTPUT' in commit['run']
+    verify = next(step for step in build['steps']
+                  if step.get('name') == 'Verify HEAD matches the tag target')
+    assert 'refs/tags/${TAG}^{commit}' in verify['run']
+    assert 'git rev-parse HEAD' in verify['run']
+    assert 'HEAD_SHA' in verify['run'] and 'TAG_SHA' in verify['run']
+    upload = next(step for step in build['steps']
+                  if step.get('uses', '').startswith('actions/upload-artifact@'))
+    assert upload['with']['name'] == 'dist-${{ steps.commit.outputs.commit_sha }}'
+    for name in ('release', 'publish-testpypi', 'publish-pypi'):
+        download = next(step for step in workflow['jobs'][name]['steps']
+                        if step.get('uses', '').startswith('actions/download-artifact@'))
+        assert download['with']['name'] == 'dist-${{ needs.build.outputs.commit_sha }}'
+
+
+def test_build_generates_sha256sums_and_release_attaches_verified_dist(workflow):
+    build = workflow['jobs']['build']
+    generate = next(step for step in build['steps']
+                    if step.get('name') == 'Generate SHA256SUMS')
+    assert 'sha256sum' in generate['run'] and 'SHA256SUMS' in generate['run']
+    release = workflow['jobs']['release']
+    verify = next(step for step in release['steps']
+                  if step.get('name') == 'Verify SHA256SUMS before release')
+    assert 'sha256sum --check' in verify['run'] and 'SHA256SUMS' in verify['run']
+    publish = next(step for step in release['steps']
+                   if step.get('name') == 'Create GitHub Release with dist artifacts')
+    assert 'gh release create "$TAG" dist/*' in publish['run']
+    assert '--repo' in publish['run']
+
+
+def test_publishers_use_pinned_oidc_action_with_attestations(workflow):
+    for name, repository in (('publish-testpypi', 'testpypi'), ('publish-pypi', 'pypi')):
+        job = workflow['jobs'][name]
+        verify = next(step for step in job['steps']
+                      if step.get('name') == 'Verify checksums and stage distributions')
+        assert 'sha256sum --check' in verify['run'] and 'SHA256SUMS' in verify['run']
+        publish = next(step for step in job['steps']
+                       if step.get('uses', '').startswith('pypa/gh-action-pypi-publish@'))
+        assert re.fullmatch(r'pypa/gh-action-pypi-publish@[0-9a-f]{40}', publish['uses'])
+        assert publish['with']['attestations'] is True
+        assert publish['with']['packages-dir'] == 'dist/'
+        if repository == 'testpypi':
+            assert publish['with']['repository-url'] == 'https://test.pypi.org/legacy/'
+        else:
+            assert 'repository-url' not in publish['with']
+
+
+def test_all_checkouts_disable_persisted_credentials(workflow):
+    for job in workflow['jobs'].values():
+        for step in job.get('steps', []):
+            if step.get('uses', '').startswith('actions/checkout@'):
+                assert step['with']['persist-credentials'] is False
 
 
 def replay_step(step, directory, overrides):
@@ -155,7 +261,7 @@ def test_release_version_guard(workflow, tmp_path, ref_type, ref_name, mismatch,
     package = tmp_path / 'integrations/dsh/package.json'
     package.parent.mkdir(parents=True)
     package.write_text(json.dumps({'version': dsh_version}))
-    guard = next(step for step in workflow['jobs']['build-and-release']['steps']
+    guard = next(step for step in workflow['jobs']['build']['steps']
                  if step.get('name') == 'Verify package versions and release tag')
     result = replay_step(guard, tmp_path, {
         'GITHUB_REF_TYPE': ref_type, 'GITHUB_REF_NAME': ref_name.format(version=version),

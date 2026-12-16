@@ -5,17 +5,24 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   linux-core:
-    name: Linux Core, DSH & Lint (Ubuntu · Python ${{ matrix.python-version }})
+    name: Linux Full Suite, DSH & Lint (Ubuntu · Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12"]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
@@ -25,89 +32,52 @@ jobs:
           package-manager-cache: false
       - name: Install bubblewrap for Linux sandbox verification
         run: sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap
-      - name: Install package and dev dependencies
-        run: python -m pip install --upgrade pip && pip install -e ".[dev]"
+      - name: Install pinned package and dev tools
+        run: >-
+          python -m pip install --upgrade pip==26.3.1 &&
+          python -m pip install -e ".[dev]"
       - name: Lint with Ruff
-        run: >-
-          ruff check src tests
-          scripts/release_inventory_check.py
-          scripts/release_inventory_preflight.py
-          scripts/inventory_rehearsal.py
-          scripts/long_horizon_benchmark.py
-          scripts/accept_delivery_stage.py
-      - name: Run optional inventory self-tests
+        run: ruff check src tests scripts integrations examples
+      - name: Run full pytest suite
         env:
           PYTHONPATH: src
           PYTHONDONTWRITEBYTECODE: "1"
-        run: >-
-          pytest -p no:cacheprovider -q
-          tests/test_release_inventory_check.py
-          tests/test_release_inventory_workflow.py
-          tests/test_release_inventory_preflight.py
-          tests/test_inventory_rehearsal_workflow.py
-          tests/test_inventory_rehearsal_operator.py
-          tests/test_inventory_rehearsal_recovery.py
-          tests/test_inventory_rehearsal_resume_json.py
-          tests/test_inventory_rehearsal_inflight.py
-          tests/test_inventory_rehearsal_checkout.py
-          tests/test_inventory_rehearsal_terminal.py
-          tests/test_inventory_rehearsal_saved_evidence.py
-          tests/test_inventory_rehearsal_delayed_receipt.py
-          tests/test_inventory_rehearsal_delayed_sources.py
-          tests/test_release_inventory_ci.py
-      - name: Run portable C2/C4/A2/lifecycle/CLI/JSON/asset core tests
-        env:
-          PYTHONPATH: src
-          PYTHONDONTWRITEBYTECODE: "1"
-        run: >-
-          pytest -p no:cacheprovider -q
-          -k "not test_registry_six_names and not test_assets_cli_adoption"
-          tests/test_source_resolver.py
-          tests/test_semantic_skills.py
-          tests/test_host_facade.py
-          tests/test_delivery.py
-          tests/test_delivery_text.py
-          tests/test_hermes_delivery.py
-          tests/test_long_horizon_reference.py
-          tests/test_review_execution_selection.py
-          tests/test_review_explicit_parameters.py
-          tests/test_review_comparison.py
-          tests/test_cross_host_handoff.py
-          tests/test_cancellation.py
-          tests/test_cancel_interfaces.py
-          tests/test_cancel_handler.py
-          tests/test_cancel_worker_protocol.py
-          tests/test_proposal_confirmation_boundaries.py
-          tests/test_plugin_proposal_loop.py
-          tests/test_runtime.py
-          tests/test_recovery.py
-          tests/test_cli.py
-          tests/test_json_runtime.py
-          tests/test_proposal.py
-          tests/test_intent.py
-          tests/test_review_context.py
-          tests/test_review_quote_contract.py
-          tests/test_execution.py
-          tests/test_assets.py
-          tests/test_asset_cli.py
-          tests/test_causal_graph.py
-          tests/test_mcp_server.py
-          tests/test_contract_sdk.py
-          tests/test_dev_contracts.py
-          tests/test_inbox.py
-          tests/test_sandbox_backends.py
-          tests/test_v231_hardening.py
-          tests/test_v232_hardening.py
+        run: pytest -p no:cacheprovider -q tests
       - name: Run DSH second-host Node.js full-loop E2E tests
         env:
           RPE_TEST_PYTHON: python
         run: node --test integrations/dsh/test.mjs
 
+  build-smoke:
+    name: Build Sdist/Wheel & Clean-Venv Smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install pinned build tools
+        run: >-
+          python -m pip install --upgrade pip==26.3.1 &&
+          python -m pip install ".[release]"
+      - name: Build sdist and wheel
+        run: python -m build
+      - name: Verify distributions with twine
+        run: twine check --strict dist/*.whl dist/*.tar.gz
+      - name: Smoke-test built distributions in clean venvs
+        run: python scripts/build_smoke.py --dist dist
+
   macos-core:
     name: macOS Core & DSH Full-Loop (Python 3.12)
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -115,8 +85,10 @@ jobs:
         with:
           node-version: "22"
           package-manager-cache: false
-      - name: Install package and dev dependencies
-        run: python -m pip install --upgrade pip && pip install -e ".[dev]"
+      - name: Install pinned package and dev tools
+        run: >-
+          python -m pip install --upgrade pip==26.3.1 &&
+          python -m pip install -e ".[dev]"
       - name: Run C2/C4/A2 core suite on macOS
         env:
           PYTHONPATH: src
@@ -148,9 +120,11 @@ jobs:
   windows-core:
     name: Windows Core & DSH Adapter (Python 3.12)
     runs-on: windows-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -158,8 +132,10 @@ jobs:
         with:
           node-version: "22"
           package-manager-cache: false
-      - name: Install package and dev dependencies
-        run: python -m pip install --upgrade pip && pip install -e ".[dev]"
+      - name: Install pinned package and dev tools
+        run: >-
+          python -m pip install --upgrade pip==26.3.1 &&
+          python -m pip install -e ".[dev]"
       - name: Run portable C2/C4/A2 core suite on Windows
         env:
           PYTHONPATH: src
@@ -167,7 +143,6 @@ jobs:
           PYTHONUTF8: "1"
         run: >-
           pytest -p no:cacheprovider -v
-          -k "not test_http_can_cancel_a_request_waiting_in_execution"
           tests/test_source_resolver.py
           tests/test_cross_host_handoff.py
           tests/test_cancel_interfaces.py

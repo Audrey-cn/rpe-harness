@@ -280,7 +280,13 @@ def test_installed_native_tools_create_signed_business_artifacts_under_real_sand
     from rpe_harness.integrations.hermes import HostEventStore
     import rpe_harness
     plan, trial, unit_session, workspace, _, evidence, _ = artifact_case
-    hermes_root = Path.home()/'.hermes/hermes-agent'
+    hermes_root = Path(os.environ.get('RPE_HERMES_SOURCE', Path.home()/'.hermes/hermes-agent'))
+    runtime_ready = (
+        (hermes_root / '.venv/bin/python').is_file()
+        and (hermes_root / 'tools/file_tools.py').is_file()
+    )
+    if not runtime_ready:
+        pytest.skip('installed Hermes runtime with tools.file_tools unavailable')
     host_python = hermes_session._installed_python(hermes_root)
     session = Path(plan['root'])/'sessions'/('installed-'+tool)
     home = hermes_session.prepare_home(session, workspace, trial['db'], tool_enabled=False,

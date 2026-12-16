@@ -323,8 +323,8 @@ def test_v231_versions_and_release_gates():
     )
     workflow = (_V231_ROOT / ".github/workflows/release.yml").read_text()
     release = workflow.index("- name: Create GitHub Release")
-    assert workflow.index("ruff check src tests") < release
-    assert workflow.index("pytest -p no:cacheprovider") < release
+    assert workflow.index("uses: ./.github/workflows/ci.yml") < release
+    assert workflow.index("needs: [inventory_check, ci]") < release
     assert workflow.index("GITHUB_REF_NAME") < release
     # Execute the exact version guard embedded in the release workflow.
     guard = workflow.split("python - <<'PY'", 1)[1].split("\n          PY", 1)[0]
@@ -346,7 +346,9 @@ def test_v231_versions_and_release_gates():
         )
         assert (result.returncode == 0) is succeeds, result.stderr
     ci = (_V231_ROOT / ".github/workflows/ci.yml").read_text()
-    assert ci.count("tests/test_v231_hardening.py") == 3
+    assert "ruff check src tests scripts integrations examples" in ci
+    assert "pytest -p no:cacheprovider -q tests" in ci
+    assert ci.count("tests/test_v231_hardening.py") == 2  # macOS/Windows; Linux runs tests/
 
 
 def _v231_dev_plan(plugin, source, raw, options):

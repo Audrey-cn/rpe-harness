@@ -22,7 +22,8 @@ def test_scalar_select_wire_preserves_auto_choice_and_exact_selection(skill_revi
     function = request['tools'][0]['function']
     assert function['parameters']['properties']['skill_id']['type'] == 'string'
     assert '__no_skill__' in json.dumps(request['messages'])
-    runtime = Path('/Users/audrey/.hermes/hermes-agent/.venv/bin/python')
+    sdk_root = Path(os.environ.get('RPE_HERMES_SOURCE', Path.home() / '.hermes' / 'hermes-agent'))
+    runtime = sdk_root / '.venv/bin/python'
     if not runtime.is_file():
         pytest.skip('installed OpenAI SDK runtime unavailable')
     script = r"""
