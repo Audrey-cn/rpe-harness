@@ -4,7 +4,7 @@
 
 <br />
 
-[![CI](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml)
+[![CI](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/Audrey-cn/rpe-harness)](https://github.com/Audrey-cn/rpe-harness/releases/latest)
 
 [`v2.4.1`](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1) · `Linux (bwrap) / macOS (seatbelt) / Windows (Job Object)` · `Stdio MCP + Local Approval Inbox` · `7 Built-in Contracts + SDK` · `MIT License`
 
