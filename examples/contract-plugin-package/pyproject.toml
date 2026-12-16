@@ -1,0 +1,18 @@
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rpe-contract-example"
+version = "0.1.0"
+description = "Installable example ContractPlugin (rpe.contract/v1) for RPE-Harness"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+dependencies = ["rpe-harness>=2.4,<3"]
+
+[project.entry-points."rpe_harness.contracts"]
+example-uppercase = "rpe_contract_example.plugin:PLUGIN"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rpe_contract_example"]
