@@ -104,7 +104,7 @@ import sys
 from pathlib import Path
 import importlib.metadata
 import rpe_harness
-from rpe_harness.host_api import HostAPI
+from rpe_harness.host_api import HostAPI, TrustedHostAction
 
 version = sys.argv[1]
 root = Path(sys.argv[2]).resolve()
@@ -117,6 +117,11 @@ capabilities = HostAPI.capabilities()
 assert capabilities["schema_version"] == "rpe.host/v1"
 assert capabilities["version"] == version
 assert capabilities["mcp_stdio"] is True
+assert capabilities["contract_readiness"]["json.normalize"] == {"status": "ready"}
+metadata = capabilities["contract_metadata"]["json.normalize"]
+assert metadata["required_execution"] == ["input_path", "output_path", "style"]
+assert capabilities["contract_schemas"]["json.normalize"]["properties"]["style"]["enum"] == ["minify", "pretty"]
+assert isinstance(capabilities["plugin_load_errors"], list)
 api = HostAPI(root / "runs.sqlite")
 raw = "Normalize input.json to out.json, minify and preserve all values."
 draft = {
@@ -139,8 +144,17 @@ operation = api.start_task(
 assert operation["status"] == "awaiting_confirmation", operation
 shown = api.show_task(operation["operation_id"], "smoke")
 assert shown["operation_id"] == operation["operation_id"]
+action = TrustedHostAction(owner="smoke", operation_id=operation["operation_id"],
+                           generation=operation["generation"], digest=operation["digest"],
+                           actor="smoke")
+receipt = api.confirm_task(operation["operation_id"], operation["digest"], action)
+assert receipt["status"] == "confirmed", receipt
+executed = api.execute_task(operation["operation_id"], "smoke",
+                            confirmation_id=receipt["confirmation_id"])
+assert executed["status"] == "succeeded", executed.get("execution_result")
+assert (workspace / "out.json").read_text(encoding="utf-8") == '{"name":[1,2]}\n'
 print(json.dumps({"version": version, "schema_version": capabilities["schema_version"],
-                  "operation_status": operation["status"]}))
+                  "operation_status": operation["status"], "quickstart_status": executed["status"]}))
 """
 
 
@@ -194,6 +208,8 @@ def smoke_artifact(artifact: Path, version: str) -> dict:
                         "params": {"protocolVersion": "2024-11-05"}}),
             json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}),
             json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}),
+            json.dumps({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                        "params": {"name": "rpe_capabilities", "arguments": {}}}),
         ]) + "\n"
         mcp = subprocess.run(
             [str(cli), "mcp", "--db", str(workdir / "mcp.sqlite"), "--workspace", str(workdir)],
@@ -212,6 +228,18 @@ def smoke_artifact(artifact: Path, version: str) -> dict:
         names = {tool["name"] for tool in listed.get("tools", [])}
         if names != EXPECTED_MCP_TOOLS:
             raise SystemExit(f"unexpected MCP tool surface: {sorted(names)}")
+        start_tool = next(tool for tool in listed["tools"] if tool["name"] == "rpe_start_task")
+        if not start_tool["inputSchema"]["properties"]["draft"].get("oneOf"):
+            raise SystemExit("rpe_start_task draft schema is missing per-capability oneOf")
+        mcp_caps = by_id.get(3, {}).get("result", {})
+        if mcp_caps.get("isError") is not False:
+            raise SystemExit(f"rpe_capabilities failed over MCP: {mcp_caps}")
+        payload = mcp_caps.get("structuredContent", {})
+        if (payload.get("contract_readiness", {}).get("json.normalize") != {"status": "ready"}
+                or "json.normalize" not in payload.get("contract_metadata", {})
+                or payload.get("contract_schemas", {}).get("json.normalize") is None
+                or not isinstance(payload.get("plugin_load_errors"), list)):
+            raise SystemExit(f"unexpected MCP capabilities metadata: {payload}")
         return {"artifact": artifact.name, **host_result, "mcp_tools": sorted(names)}
     finally:
         shutil.rmtree(root, ignore_errors=True)

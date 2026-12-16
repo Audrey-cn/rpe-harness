@@ -140,6 +140,8 @@ flowchart LR
 
 使用 Python 3.11 或更高版本，在虚拟环境中安装 [`v2.4.1` 正式版](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1)。升级前请阅读[备份与回退说明](docs/releases/2.4.1.md)，回退至原发行版 `v2.3.2` 需使用升级前快照。
 
+**PyPI 状态：** `rpe-harness` **尚未发布到 PyPI**——在首次确认发布前不要依赖 `pip install rpe-harness`。发布工作流已按 TestPyPI → PyPI OIDC Trusted Publishing 准备（含 attestations、无长期令牌），但实际发布仍需要仓库 environments/Trusted Publisher 配置与明确确认。在此之前请使用下方 GitHub Release wheel；2.5 发布后首选命令为 `python -m pip install rpe-harness==2.5.0`（具体版本在发布时确定）。
+
 `v2.4.0` 未通过 [Linux 发行检查](https://github.com/Audrey-cn/rpe-harness/actions/runs/48959090451)，保留标签供追溯。`v2.4.1` [修复了只读检查导致的 SQLite 锁丢失](https://github.com/Audrey-cn/rpe-harness/pull/4)，并加入[双进程回归测试](tests/test_review_execution_selection.py#L20-L53)。
 
 ```bash
@@ -175,11 +177,56 @@ rpe-harness host capabilities
 }
 ```
 
-> MCP 侧**仅暴露**只读与起草工具（`rpe_capabilities`、`rpe_start_task`、`rpe_show_task`、`rpe_reconcile_task`）；模型提单后，在宿主侧一键审批执行：
-> ```bash
-> rpe-harness inbox          # 终端交互式审批队列
-> rpe-harness inbox --web    # 本地回环 Web 审批台（http://127.0.0.1:18401/）
-> ```
+**MCP 首次端到端运行。** 先创建 `/path/to/workspace/input.json`，内容为 `{ "name" : [1, 2] }`。然后从 MCP 客户端发送这份完整的 `tools/call`（草案包含 requirements、原文引用与字段映射）：
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "rpe_start_task",
+    "arguments": {
+      "task": "Normalize input.json to out.json, minify and preserve all values.",
+      "draft": {
+        "capability": "json.normalize",
+        "constraints": [],
+        "execution": {"input_path": "input.json", "output_path": "out.json", "style": "minify"},
+        "requirements": [
+          {"text": "Normalize JSON", "quote": "Normalize", "fields": ["/capability"]},
+          {"text": "Read input.json", "quote": "input.json", "fields": ["/execution/input_path"]},
+          {"text": "Write out.json", "quote": "out.json", "fields": ["/execution/output_path"]},
+          {"text": "Minify", "quote": "minify", "fields": ["/execution/style"]},
+          {"text": "No extra constraints", "quote": null, "fields": ["/constraints"]}
+        ],
+        "unresolved": []
+      }
+    }
+  }
+}
+```
+
+预期返回 `result.structuredContent.status == "awaiting_confirmation"`，带 `operation_id`、`digest` 与 `generation: 1`；此时 `out.json` 尚不存在。发起前先调用 `rpe_capabilities` 查看 `contract_readiness` 与各能力的 `contract_metadata` / `contract_schemas`（draft 的 `oneOf` 分支）——选项、枚举与默认值应从 capabilities 发现，而不是猜测。
+
+在可信终端中带外审批并执行：
+
+```bash
+rpe-harness inbox --db ~/.local/share/rpe-harness/runs.sqlite --owner alice
+# 或本地回环 Web 审批台：
+rpe-harness inbox --web --db ~/.local/share/rpe-harness/runs.sqlite --owner alice
+```
+
+交互式 CLI 需要 TTY；审批执行后会输出 `status`、`artifact`、`verification` 与 `error`，失败时非零退出。加 `--locale en` 可显示英文审阅摘要（仅展示层；规范摘要与 digest 不变）。`inbox --web` 会在可信终端打印一次性配对码：打开 `http://127.0.0.1:18401/`，输入配对码绑定当前浏览器后再审批。Web 审批必须完成该配对交换（HttpOnly 会话 cookie + 每会话 CSRF token）；仅回环地址不构成认证。无 TTY 时使用 `--allow-headless --pairing-file <0600 预置一次性配对码文件>`（或实验性的 `--experimental-token-file`，后者不计入可信人工确认）。成功后查看产物路径：
+
+```bash
+rpe-harness host show <operation_id> --owner alice --db ~/.local/share/rpe-harness/runs.sqlite
+```
+
+预期 `status: "succeeded"`、`artifact.path` = `/path/to/workspace/out.json`、`verification.passed: true`，文件内容为 `{"name":[1,2]}`。若某步停止，[docs/troubleshooting.md](docs/troubleshooting.md) 按 `needs_context`、`unsupported`、`stale`、`forbidden`、`too_late`、`rejected`、`interrupted` 列出原因、下一步与退出码矩阵。
+
+MCP 侧**仅暴露**只读与起草工具（`rpe_capabilities`、`rpe_start_task`、`rpe_show_task`、`rpe_reconcile_task`）；`confirm/execute/cancel/handoff` 严格留在宿主侧。
+
+**MCP `isError` 约定。** 工具输入/预检失败、owner 不允许以及数据库/运行时错误返回 `result.isError: true`，并在 `structuredContent` 给出结构化字段（`status: "error"` 或 `"needs_context"`、`error_code`、`error`、`missing`、`errors`）。`rpe_start_task` 被接受时即使 `structuredContent.status` 为 `needs_context`、`unsupported` 或 `awaiting_confirmation` 也返回 `isError: false`——业务状态以 `structuredContent.status` 为准。JSON-RPC 协议错误（未知方法或特权工具、非法 `tools/call` 参数、服务器初始化失败）使用 JSON-RPC `error` 对象。插件 entry point 导入失败记录在 `plugin_load_errors`。
 
 ### 3. 注册你自己的可验证业务合约（`ContractPlugin` SDK）
 
@@ -209,12 +256,29 @@ DEFAULT_REGISTRY.register(ContractPlugin(
 from rpe_harness.host_api import HostAPI, TrustedHostAction
 
 api = HostAPI("/path/to/runs.sqlite")
+request_payload = {
+    "raw": "Normalize input.json to out.json, minify and preserve all values.",
+    "draft": {
+        "capability": "json.normalize",
+        "constraints": [],
+        "execution": {"input_path": "input.json", "output_path": "out.json", "style": "minify"},
+        "requirements": [
+            {"text": "Normalize JSON", "quote": "Normalize", "fields": ["/capability"]},
+            {"text": "Read input.json", "quote": "input.json", "fields": ["/execution/input_path"]},
+            {"text": "Write out.json", "quote": "out.json", "fields": ["/execution/output_path"]},
+            {"text": "Minify", "quote": "minify", "fields": ["/execution/style"]},
+            {"text": "No extra constraints", "quote": None, "fields": ["/constraints"]},
+        ],
+        "unresolved": [],
+    },
+}
 
 # 1. 模型只起草无权执行的草案（绝不自动确认）
 op = api.start_task(request_payload, {
     "host_id": "my-app", "owner": "alice",
     "session_id": "sess-1", "workspace": "/path/to/workspace",
 })
+assert op["status"] == "awaiting_confirmation", op
 
 # 2. 只有可信宿主的用户确认回调才可构造 TrustedHostAction
 receipt = api.confirm_task(
@@ -225,9 +289,13 @@ receipt = api.confirm_task(
 
 # 3. 确定性执行 + 独立 Oracle 验真落盘
 result = api.execute_task(op["operation_id"], "alice", confirmation_id=receipt["confirmation_id"])
+assert result["status"] == "succeeded", result.get("execution_result")
+assert result["artifact"]["path"].endswith("out.json")
 ```
 
 ### 5. 从 Node.js / 任意 JS 宿主接入（Claude Code · Codex CLI · 自定义 Agent）
+
+需要 **Node.js >= 20**，以及已安装 `rpe-harness` 的 Python 3.11+ 环境（激活 venv，或传入 `pythonPath` / 设置 `RPE_HARNESS_PYTHON`；默认 Windows 为 `python`、POSIX 为 `python3`）。`modelTools` 暴露与 MCP 相同的四个模型安全工具（`rpe_capabilities`、`rpe_start_task`、`rpe_show_task`、`rpe_reconcile_task`）；`trustedActions` 严格留在宿主侧。桥接外层超时按 `--timeout + 15s` 计算（如 `executeTask({..., timeout: 60})` 允许 75 秒）。
 
 ```js
 import { createDshRpePlugin } from './integrations/dsh/index.mjs'; // 零依赖 Node.js 参考桥接
@@ -256,7 +324,7 @@ const res = await trustedActions.executeTask({
 
 我们把边界和基准数据写得一样透明：
 
-1. **可执行范围。** 发起提案前先查看 [`contract_readiness`](src/rpe_harness/host_api.py#L24-L56)。目录列出七个合约：默认六个为 `ready`，`xlsx.inspect` 需适配器（adapter-gated，默认安装对它报告 `unsupported` 与 `no_adapter`）。配置适配器后请重新检查，仅对标记为 `ready` 的操作发起提案。
+1. **可执行范围。** 发起提案前先查看 [`contract_readiness`](src/rpe_harness/host_api.py#L24-L56)。目录列出七个合约：默认六个为 `ready`，`xlsx.inspect` 需适配器（adapter-gated，默认安装对它报告 `unsupported` 与 `no_adapter`）。就绪还要求 `platform_requirements` 中的平台与沙箱前提，以及可导出的执行 JSON Schema：非 darwin 主机对 `xlsx.inspect` 报告 `unavailable` / `platform_unsupported`，无法导出 schema 的能力标 `schema_pending`、绝不算 `ready`。配置适配器后请重新检查，仅对标记为 `ready` 的操作发起提案。
 2. **三平台隔离边界透明声明。** `sandbox_capabilities()` 按平台报告真实保证。macOS `sandbox-exec` 拒绝 fork，并限制文件系统与网络访问。Linux `bwrap` 隔离文件系统与网络访问，并将复制的输入只读挂载；`pid_namespace_mode` 在 PID 命名空间回收能包含后代时明确报告 `unshare_pid`，在宿主禁止该命名空间时报告 `fallback_no_pid_namespace`。Linux 候选执行要求内核/AppArmor 支持 `bwrap --unshare-pid`，不可用时关闭失败（`candidate_execution_available=false`，并带原因）。回退命令仍可用于带文件系统/网络限制的诊断，但其进程组清理无法包含更改进程组的后代，绝不用于运行不可信候选。`postflight` 输入/输出读取拒绝符号链接和非常规文件，并执行字节上限。Windows `windows-job-object` 强制执行硬进程内存上限、`ActiveProcessLimit=1` 与进程树 `KILL_ON_JOB_CLOSE` 回收；文件系统与网络沿用宿主 ACL（`host_acl_only`），不是 OS 沙箱。不支持的平台由 `sandbox_backend()` 报告 `unavailable`，候选执行在那里关闭失败。
 3. **压力测试范围**：`v2.1.0` 内置可复现的 **120 轮故障注入压力测试**（[`scripts/soak_test.py`](scripts/soak_test.py)，[`receipt`](reports/v2.1.0/soak/README.md)：**120/120 全绿**、0 残留 staging 文件、SQLite `PRAGMA integrity_check == ok`）；面向单机本地内核，不包含多天分布式混沌集群压测。
 
@@ -269,6 +337,7 @@ const res = await trustedActions.executeTask({
 | 英文主首页 | [README.md](README.md) |
 | 架构设计记录（1.6，历史） | [docs/architecture.md](docs/architecture.md) |
 | 本地 JSON 原文与已选文件交付示例 | [docs/host-selected-delivery.md](docs/host-selected-delivery.md) |
+| 故障排查：状态码、退出码与恢复 | [docs/troubleshooting.md](docs/troubleshooting.md) |
 | 能力目录与寻址（研究预览） | [docs/capability-addressing.md](docs/capability-addressing.md) |
 | MCSI 规范（研究预览） | [docs/mcsi-spec.md](docs/mcsi-spec.md) |
 | 阿卡夏（Progenitor）资产融合设计 | [docs/fusion.md](docs/fusion.md) |

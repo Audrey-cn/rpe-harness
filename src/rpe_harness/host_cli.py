@@ -109,10 +109,16 @@ def dispatch_host(args):
     if args.host_command == 'show':
         return api.show_task(args.operation_id, args.owner)
     if args.host_command == 'confirm':
-        trusted = (TrustedHostAction(owner=args.owner, operation_id=args.operation_id,
-                                     generation=args.generation, digest=args.digest,
-                                     actor=args.actor)
-                   if args.trusted_action else None)
+        if not args.trusted_action:
+            return {
+                'status': 'forbidden',
+                'error_code': 'trusted_action_required',
+                'error': ('host confirm requires --trusted-action from an explicit trusted host '
+                          'approval (or approve through `rpe-harness inbox`); no confirmation was recorded'),
+            }
+        trusted = TrustedHostAction(owner=args.owner, operation_id=args.operation_id,
+                                    generation=args.generation, digest=args.digest,
+                                    actor=args.actor)
         return api.confirm_task(args.operation_id, args.digest, trusted)
     if args.host_command == 'cancel':
         return api.cancel_task(args.operation_id, args.generation, owner=args.owner, reason=args.reason)

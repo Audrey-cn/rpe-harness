@@ -11,8 +11,10 @@ Security boundary:
 """
 from __future__ import annotations
 
+import copy
 import json
 import os
+import sqlite3
 import sys
 from pathlib import Path
 from typing import Any, BinaryIO, TextIO
@@ -31,9 +33,11 @@ _TOOLS: list[dict[str, Any]] = [
     {
         'name': 'rpe_capabilities',
         'description': (
-            'Inspect RPE-Harness host capabilities, available deterministic contracts, '
-            'sandbox backend, and trust boundary flags. Check contract_readiness before proposing a task. '
-            'Skip unsupported or unavailable contracts, even when listed in contracts.'
+            'Inspect RPE-Harness host capabilities, available deterministic contracts '
+            '(contract_metadata, contract_schemas, platform requirements, plugin_load_errors), '
+            'sandbox backend, and trust boundary flags. Check contract_readiness before proposing '
+            'a task. Skip unsupported, unavailable or schema_pending contracts, even when listed '
+            'in contracts.'
         ),
         'inputSchema': {
             'type': 'object',
@@ -45,9 +49,12 @@ _TOOLS: list[dict[str, Any]] = [
         'name': 'rpe_start_task',
         'description': (
             'Create a reviewable task proposal and frozen digest without confirming or '
-            'executing it. First check rpe_capabilities.contract_readiness and skip unsupported '
-            'or unavailable contracts. Use workspace-relative file names as provided. '
-            'The user/host must explicitly confirm and execute out-of-band.'
+            'executing it. First check rpe_capabilities.contract_readiness and skip unsupported, '
+            'unavailable or schema_pending contracts; draft.execution must match the capability '
+            'schema listed under draft.oneOf. Use workspace-relative file names as provided. '
+            'The user/host must explicitly confirm and execute out-of-band. Precheck failures '
+            'return isError=true with structuredContent missing/errors; accepted proposals '
+            'return isError=false with structuredContent.status (for example awaiting_confirmation).'
         ),
         'inputSchema': {
             'type': 'object',
@@ -123,6 +130,37 @@ _TOOLS: list[dict[str, Any]] = [
 ]
 
 
+def _tools_for(capabilities: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    tools = copy.deepcopy(_TOOLS)
+    if not capabilities:
+        return tools
+    schemas = capabilities.get('contract_schemas') or {}
+    available = [name for name in (capabilities.get('contracts') or [])
+                 if isinstance(schemas.get(name), dict)]
+    if not available:
+        return tools
+    for tool in tools:
+        if tool['name'] != 'rpe_start_task':
+            continue
+        draft = tool['inputSchema']['properties']['draft']
+        draft['properties']['capability'] = {
+            'type': 'string', 'enum': available,
+            'description': 'Catalogued contract capability; select the matching draft.oneOf branch.',
+        }
+        draft['properties']['execution'] = {
+            'type': 'object',
+            'description': 'Capability-specific execution parameters; see draft.oneOf.',
+        }
+        draft['oneOf'] = [
+            {'properties': {'capability': {'const': name},
+                            'execution': copy.deepcopy(schemas[name])},
+             'required': ['capability', 'execution']}
+            for name in available
+        ]
+        break
+    return tools
+
+
 class StdioMCPServer:
     """Pure stdlib JSON-RPC 2.0 MCP server bound to one trusted host identity."""
 
@@ -140,9 +178,18 @@ class StdioMCPServer:
         self.owner = owner
         self.session_id = session_id
         self.workspace = Path(workspace).expanduser().resolve() if workspace else Path.cwd().resolve()
-        self.catalog_root = Path(catalog_root).expanduser().absolute() if catalog_root is not None else None
+        self.catalog_root = (Path(catalog_root).expanduser().resolve()
+                             if catalog_root is not None else None)
         self.skill_snapshot_id = skill_snapshot_id
         self.api = HostAPI(self.db_path)
+
+    def _tools(self) -> list[dict[str, Any]]:
+        try:
+            caps = HostAPI.capabilities(db_path=self.db_path, catalog_root=self.catalog_root,
+                                        skill_snapshot_id=self.skill_snapshot_id)
+        except (ValueError, TypeError, OSError, sqlite3.Error, RuntimeError):
+            caps = None
+        return _tools_for(caps)
 
     def _tool_result(self, payload: Any, *, is_error: bool = False) -> dict[str, Any]:
         return {
@@ -206,7 +253,7 @@ class StdioMCPServer:
                 draft = arguments['draft']
                 try:
                     _bounded(draft)
-                    _, missing, _ = _review_rows(task, draft)
+                    _, missing, missing_errors = _review_rows(task, draft)
                 except (ValueError, TypeError, RecursionError):
                     return self._tool_result({
                         'error': 'No operation created. Use a bounded JSON draft (64 KiB, depth 12).',
@@ -219,10 +266,13 @@ class StdioMCPServer:
                     }, is_error=True)
                 if set(missing) - {'unresolved'}:
                     return self._tool_result({
+                        'status': 'needs_context',
                         'error': 'No operation created. Supply 1 to 32 requirements with text, quote '
                                  '(literal task substring or null for a proposed default), and fields '
                                  'covering only /capability, /constraints and each /execution/<key>. '
                                  'Never map /unresolved or /requirements. Preserve any unresolved issues.',
+                        'missing': sorted(set(missing) - {'unresolved'}) or sorted(set(missing)),
+                        'errors': list(missing_errors),
                     }, is_error=True)
                 req['draft'] = draft
             host_context = {
@@ -279,7 +329,7 @@ class StdioMCPServer:
             return {'jsonrpc': '2.0', 'id': msg_id, 'result': {}}
 
         if method == 'tools/list':
-            return {'jsonrpc': '2.0', 'id': msg_id, 'result': {'tools': _TOOLS}}
+            return {'jsonrpc': '2.0', 'id': msg_id, 'result': {'tools': self._tools()}}
 
         if method == 'tools/call':
             if not isinstance(params, dict) or not isinstance(params.get('name'), str):
@@ -297,11 +347,16 @@ class StdioMCPServer:
                     'id': msg_id,
                     'error': {'code': -32601, 'message': str(exc)},
                 }
-            except (ValueError, TypeError, OSError) as exc:
+            except (ValueError, TypeError, OSError, sqlite3.Error, RuntimeError) as exc:
+                error_code = ('database_error' if isinstance(exc, sqlite3.Error) else
+                              'runtime_error' if isinstance(exc, RuntimeError) else
+                              'invalid_request')
                 return {
                     'jsonrpc': '2.0',
                     'id': msg_id,
-                    'result': self._tool_result({'error': str(exc)}, is_error=True),
+                    'result': self._tool_result({
+                        'status': 'error', 'error_code': error_code, 'error': str(exc),
+                    }, is_error=True),
                 }
 
         return {
@@ -335,7 +390,18 @@ class StdioMCPServer:
                     continue
                 check_json_nesting(line)
                 message = json.loads(line)
-                response = self.handle_message(message)
+                try:
+                    response = self.handle_message(message)
+                except (sqlite3.Error, RuntimeError) as exc:
+                    response = {
+                        'jsonrpc': '2.0',
+                        'id': message.get('id') if isinstance(message, dict) else None,
+                        'error': {'code': -32603, 'message': 'Internal error',
+                                  'data': {'status': 'error',
+                                           'error_code': 'database_error' if isinstance(exc, sqlite3.Error)
+                                           else 'runtime_error',
+                                           'error': str(exc)}},
+                    }
             except (json.JSONDecodeError, UnicodeDecodeError, RecursionError, ValueError) as exc:
                 response: dict[str, Any] | None = {
                     'jsonrpc': '2.0',
@@ -366,12 +432,25 @@ def register_mcp(subparsers) -> None:
 
 
 def dispatch_mcp(args) -> int:
-    server = StdioMCPServer(
-        db_path=args.db,
-        owner=args.owner,
-        session_id=args.session_id,
-        workspace=args.workspace,
-        catalog_root=args.catalog_root,
-        skill_snapshot_id=args.skill_snapshot_id,
-    )
+    try:
+        server = StdioMCPServer(
+            db_path=args.db,
+            owner=args.owner,
+            session_id=args.session_id,
+            workspace=args.workspace,
+            catalog_root=args.catalog_root,
+            skill_snapshot_id=args.skill_snapshot_id,
+        )
+    except (sqlite3.Error, RuntimeError, OSError, ValueError) as exc:
+        payload = {
+            'jsonrpc': '2.0', 'id': None,
+            'error': {'code': -32603, 'message': 'MCP server initialization failed',
+                      'data': {'status': 'error',
+                               'error_code': 'database_error' if isinstance(exc, sqlite3.Error)
+                               else 'runtime_error' if isinstance(exc, RuntimeError)
+                               else 'invalid_request',
+                               'error': str(exc)}},
+        }
+        print(json.dumps(payload, ensure_ascii=True), flush=True)
+        return 1
     return server.serve()

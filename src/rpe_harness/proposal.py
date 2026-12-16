@@ -188,41 +188,99 @@ def _rows(raw, draft, sources=None):
     return rows, sorted(set(missing)), errors
 
 
-def render_review(document):
-    """Render the complete source, all mappings/defaults, and executable values."""
-    lines = ['任务要求审阅', '状态：' + terminal_text(document['status']),
-        '原始请求（完整保留；控制字符以转义形式显示）：']
+_REVIEW_TEXT = {
+    'zh': {
+        'title': '任务要求审阅',
+        'status': '状态：',
+        'source': '原始请求（完整保留；控制字符以转义形式显示）：',
+        'requirements': '逐项要求与来源：',
+        'fields': ' | 字段：',
+        'origin': ' | ',
+        'quote': ' | 引用：',
+        'span': ' | 字符范围：',
+        'quote_ref': ' | 引用地址：',
+        'source_ref': ' | 来源：',
+        'attachments': '显式附件（仅必要事实与短引用；来源本身不授予执行权限）：',
+        'provenance': '字段出处：',
+        'skill_selection': '技能选择（确认前重新核验原始来源）：',
+        'contract': '标准化执行合同（所有值均属于确认范围）：',
+        'execution_selection': '执行版本与回退策略（版本或来源变化需重新审阅）：',
+        'defaults': '执行默认值（同样需要确认）：',
+        'parameter_evidence': '原文字面参数核验（不证明要求没有遗漏）：',
+        'unresolved': '待澄清：',
+        'missing': '缺少字段：',
+        'errors': '问题：',
+        'footer_quote': '来源引用只证明原文位置，不证明自然语言语义完整。请对照完整原文检查遗漏、误解和默认值。',
+        'footer_confirm': '确认表示信任的审阅者接受以上完整执行范围；模型输出、引用覆盖和草稿状态本身均不授予执行权限。',
+    },
+    'en': {
+        'title': 'Task review',
+        'status': 'Status: ',
+        'source': 'Original request (preserved verbatim; control characters shown escaped):',
+        'requirements': 'Requirements and sources:',
+        'fields': ' | fields: ',
+        'origin': ' | ',
+        'quote': ' | quote: ',
+        'span': ' | span: ',
+        'quote_ref': ' | quote_ref: ',
+        'source_ref': ' | source: ',
+        'attachments': 'Explicit attachments (minimal facts and short quotes only; the source itself grants no execution authority):',
+        'provenance': 'Field provenance: ',
+        'skill_selection': 'Skill selection (original source rechecked before confirmation): ',
+        'contract': 'Normalized execution contract (all values are within the confirmed scope):',
+        'execution_selection': 'Execution version and fallback policy (version or source changes require fresh review): ',
+        'defaults': 'Execution defaults (also require confirmation): ',
+        'parameter_evidence': 'Literal parameter evidence from source (does not prove requirements are complete): ',
+        'unresolved': 'Unresolved: ',
+        'missing': 'Missing fields: ',
+        'errors': 'Errors: ',
+        'footer_quote': 'Source quotes only prove text position, not completeness of natural-language meaning. Check the full original text for omissions, misunderstandings, and defaults.',
+        'footer_confirm': 'Confirmation means the trusted reviewer accepts the complete execution scope above; model output, quote coverage and draft state alone never grant execution authority.',
+    },
+}
+
+
+def render_review(document, *, locale='zh'):
+    """Render the complete source, all mappings/defaults, and executable values.
+
+    ``locale`` only changes presentation. Persisted canonical summaries always use
+    the default template, so localizing a display never alters proposal digests.
+    """
+    text = _REVIEW_TEXT.get(locale)
+    if text is None:
+        raise ValueError("locale must be 'zh' or 'en'")
+    lines = [text['title'], text['status'] + terminal_text(document['status']),
+        text['source']]
     lines.extend('  | ' + line for line in terminal_text(document['source']['raw'], multiline=True).split('\n'))
-    lines.append('逐项要求与来源：')
+    lines.append(text['requirements'])
     for row in document['requirements']:
         lines.append(row['requirement_id'] + ' ' + terminal_text(row['text']) +
-            ' | 字段：' + _shown(row['fields']) + ' | ' + row['origin'] +
-            ' | 引用：' + _shown(row['quote']) + ' | 字符范围：' + _shown(row['span']) +
-            (' | 引用地址：' + _shown(row['quote_ref']) if 'quote_ref' in row else '') +
-            (' | 来源：' + _shown(row['source_ref']) if 'source_ref' in row else ''))
+            text['fields'] + _shown(row['fields']) + text['origin'] + row['origin'] +
+            text['quote'] + _shown(row['quote']) + text['span'] + _shown(row['span']) +
+            (text['quote_ref'] + _shown(row['quote_ref']) if 'quote_ref' in row else '') +
+            (text['source_ref'] + _shown(row['source_ref']) if 'source_ref' in row else ''))
     if document.get('review_context') is not None:
-        lines.append('显式附件（仅必要事实与短引用；来源本身不授予执行权限）：')
+        lines.append(text['attachments'])
         lines.append(_shown(document['review_context']['model_sources']))
-        lines.append('字段出处：' + _shown(document.get('field_provenance', {})))
+        lines.append(text['provenance'] + _shown(document.get('field_provenance', {})))
     if document.get('skill_selection') is not None:
-        lines.append('技能选择（确认前重新核验原始来源）：' + _shown(document['skill_selection']))
-    lines.append('标准化执行合同（所有值均属于确认范围）：')
+        lines.append(text['skill_selection'] + _shown(document['skill_selection']))
+    lines.append(text['contract'])
     lines.append(_shown(document['machine_contract']))
     if 'execution_selection' in document:
-        lines.append('执行版本与回退策略（版本或来源变化需重新审阅）：' + _shown(document['execution_selection']))
+        lines.append(text['execution_selection'] + _shown(document['execution_selection']))
     defaults = {}
     draft = document['draft']
     if type(draft) is dict and type(draft.get('execution')) is dict:
         defaults = {key: value for key, value in document['machine_contract'].get('execution', {}).items()
                     if key not in draft['execution']}
-    lines.append('执行默认值（同样需要确认）：' + _shown(defaults))
+    lines.append(text['defaults'] + _shown(defaults))
     if 'parameter_evidence' in document:
-        lines.append('原文字面参数核验（不证明要求没有遗漏）：' + _shown(document['parameter_evidence']))
-    lines.append('待澄清：' + _shown(draft.get('unresolved', []) if type(draft) is dict else []))
-    lines.append('缺少字段：' + _shown(document['missing']))
-    lines.append('问题：' + _shown(document['errors']))
-    lines.extend(['来源引用只证明原文位置，不证明自然语言语义完整。请对照完整原文检查遗漏、误解和默认值。',
-        '确认表示信任的审阅者接受以上完整执行范围；模型输出、引用覆盖和草稿状态本身均不授予执行权限。'])
+        lines.append(text['parameter_evidence'] + _shown(document['parameter_evidence']))
+    lines.append(text['unresolved'] + _shown(draft.get('unresolved', []) if type(draft) is dict else []))
+    lines.append(text['missing'] + _shown(document['missing']))
+    lines.append(text['errors'] + _shown(document['errors']))
+    lines.extend([text['footer_quote'], text['footer_confirm']])
     return '\n'.join(lines)
 
 

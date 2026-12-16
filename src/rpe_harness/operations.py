@@ -13,6 +13,7 @@ from dataclasses import dataclass
 import hashlib
 import json
 import os
+from pathlib import Path
 import sqlite3
 import stat
 import uuid
@@ -60,7 +61,8 @@ class TaskOperations:
 
     def __init__(self, db_path):
         from .storage import _ensure_private_dir, _default_state_dir, secure_database_files
-        self.db_path = _absolute(db_path)
+        # Trusted host configuration: ~ and symlinks (for example macOS /tmp) resolve first.
+        self.db_path = Path(db_path).expanduser().resolve()
         _ensure_private_dir(self.db_path.parent,
             state_dir=self.db_path.parent.resolve() == _default_state_dir().resolve())
         self.proposals = ProposalStore(self.db_path)
@@ -270,9 +272,13 @@ class TaskOperations:
             raise ValueError('upstream_artifact is derived from a verified operation')
         for name in ('owner', 'session_id'):
             _identity(context.get(name), name)
-        workspace = _absolute(context.get('workspace', ''))
-        if not context.get('workspace') or not workspace.is_dir():
-            raise ValueError('host workspace must be an existing directory')
+        workspace_value = context.get('workspace')
+        if (not isinstance(workspace_value, str) or not workspace_value.strip()
+                or '\x00' in workspace_value):
+            raise ValueError('host_context.workspace must be an existing directory')
+        workspace = Path(workspace_value).expanduser().resolve()
+        if not workspace.is_dir():
+            raise ValueError('host_context.workspace must be an existing directory')
         context['workspace'] = str(workspace)
         _identity(context.get('source_ref', 'host-request'), 'source_ref')
         if selected_input is not None:
@@ -508,9 +514,13 @@ class TaskOperations:
         target_ctx = json.loads(canonical_json(target_host_context))
         for name in ('owner', 'session_id'):
             _identity(target_ctx.get(name), name)
-        target_workspace = _absolute(target_ctx.get('workspace', ''))
-        if not target_ctx.get('workspace') or not target_workspace.is_dir():
-            raise ValueError('target host workspace must be an existing directory')
+        target_workspace_value = target_ctx.get('workspace')
+        if (not isinstance(target_workspace_value, str) or not target_workspace_value.strip()
+                or '\x00' in target_workspace_value):
+            raise ValueError('target_host_context.workspace must be an existing directory')
+        target_workspace = Path(target_workspace_value).expanduser().resolve()
+        if not target_workspace.is_dir():
+            raise ValueError('target_host_context.workspace must be an existing directory')
         target_ctx['workspace'] = str(target_workspace)
 
         reauthorized = []

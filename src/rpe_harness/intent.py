@@ -65,7 +65,10 @@ def _normal_execution(execution, workspace):
     result = copy.deepcopy(execution)
     for name in ('input_path', 'output_path'):
         if name in result:
-            result[name] = _path(result[name], workspace)
+            try:
+                result[name] = _path(result[name], workspace)
+            except ValueError as error:
+                raise ValueError(f'execution.{name}: {error}') from error
     normalizations = []
     if result.get('delimiter') in ('TAB', '\\t'):
         result['delimiter'] = '\t'
@@ -160,11 +163,15 @@ def interpret_intent(extracted, *, catalog, workspace, session_id, source_ref, s
         fmt = path_format(execution['input_path'])
         resolved = catalog.resolve(capability, fmt, constraints)
         if resolved['status'] != 'ready':
+            reason = resolved.get('reason')
+            if capability == 'xlsx.inspect' and not known['executable']:
+                message = 'no_adapter: reviewed XLSX binding is unavailable'
+            elif reason:
+                message = f'capability unavailable: {reason}'
+            else:
+                message = 'capability, input format, constraints or adapter is unavailable'
             return _failure(resolved['status'], missing=resolved['missing'],
-                errors=['no_adapter: reviewed XLSX binding is unavailable' if capability == 'xlsx.inspect'
-                        and not known['executable'] else
-                        'capability, input format, constraints or adapter is unavailable'],
-                catalog_sha256=resolved['catalog_sha256'])
+                errors=[message], catalog_sha256=resolved['catalog_sha256'])
         entry = resolved['candidates'][0]
         if capability == 'xlsx.inspect':
             execution['skill_binding'] = copy.deepcopy(entry['skill_binding'])
