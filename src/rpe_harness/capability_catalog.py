@@ -126,10 +126,19 @@ def _path_property(description):
     return {'type': 'string', 'minLength': 1, 'description': description}
 
 
+def _option_schema(entry):
+    option_schema = _OPTION_SCHEMAS.get(entry.get('capability'))
+    if option_schema is None and isinstance(entry.get('option_schema'), dict):
+        option_schema = {
+            'required_options': list(entry['option_schema'].get('required', [])),
+            'properties': entry['option_schema']['properties'],
+        }
+    return option_schema
+
+
 def execution_schema(entry):
     """Export a JSON Schema for a capability's draft execution, or None if pending."""
-    capability = entry.get('capability')
-    option_schema = _OPTION_SCHEMAS.get(capability)
+    option_schema = _option_schema(entry)
     if option_schema is not None:
         properties = {
             'input_path': _path_property('Workspace-relative or absolute input path; no traversal or symlinks.'),
@@ -141,7 +150,7 @@ def execution_schema(entry):
                 'properties': properties}
     if entry.get('adapter_status') == 'plugin':
         if entry.get('option_keys'):
-            # Plugin option types are unknown until declared by the plugin (D5 metadata).
+            # Plugin option types are unknown until declared via option_schema.
             return None
         return {'type': 'object', 'additionalProperties': True,
                 'required': ['input_path', 'output_path'],
@@ -223,6 +232,11 @@ def _plugin_definitions():
         if plugin.capability in reserved:
             continue
         option_schema = _OPTION_SCHEMAS.get(plugin.capability)
+        if option_schema is None and isinstance(plugin.option_schema, dict):
+            option_schema = {
+                'required_options': list(plugin.option_schema.get('required', [])),
+                'properties': plugin.option_schema['properties'],
+            }
         required_options = option_schema['required_options'] if option_schema else []
         option_keys = list(plugin.option_keys)
         entries.append({**plugin.metadata(),
