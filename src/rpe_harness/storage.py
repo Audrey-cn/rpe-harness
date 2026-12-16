@@ -24,6 +24,87 @@ class RunCancelled(RuntimeError):
     """A durable cancellation fenced further work by this run's owner."""
 
 
+def _default_state_dir():
+    return Path(os.environ.get('RPE_STATE_DIR',
+                               str(Path.home() / '.local/share/rpe-harness'))).expanduser()
+
+
+def _chmod_private(path, mode):
+    """Tighten an owned path without following symlinks; never fail the caller."""
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return
+    if stat.S_ISLNK(info.st_mode) or stat.S_IMODE(info.st_mode) == mode:
+        return
+    try:
+        os.chmod(path, mode)
+    except OSError:
+        pass
+
+
+def _ensure_private_dir(path, *, state_dir=False):
+    path = Path(path)
+    existed = path.exists()
+    if not existed:
+        path.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if not existed or state_dir:
+        _chmod_private(path, 0o700)
+
+
+def secure_database_files(db_path):
+    """Enforce 0700 state dir and 0600 database/sibling files independent of umask."""
+    db_path = Path(db_path)
+    try:
+        is_default_state = db_path.parent.resolve() == _default_state_dir().resolve()
+    except OSError:
+        is_default_state = False
+    if is_default_state:
+        _ensure_private_dir(db_path.parent, state_dir=True)
+    for suffix in ('', '-wal', '-shm', '-journal'):
+        candidate = Path(str(db_path) + suffix)
+        if candidate.exists() or candidate.is_symlink():
+            _chmod_private(candidate, 0o600)
+    for suffix, mode in ((('.leases'), 0o700), ('.operations', 0o700)):
+        directory = db_path.parent / ('.' + db_path.name + suffix)
+        if directory.exists() and not directory.is_symlink() and directory.is_dir():
+            _chmod_private(directory, mode)
+            try:
+                for child in directory.iterdir():
+                    _chmod_private(child, 0o600)
+            except OSError:
+                pass
+
+
+def read_private_secret_file(path, *, min_length=16, max_bytes=4096):
+    """Read a 0600 regular secret file without following symlinks."""
+    path = Path(path)
+    try:
+        info = os.lstat(path)
+    except OSError:
+        raise ValueError('secret file is unavailable') from None
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+        raise ValueError('secret file must be a regular file')
+    if os.name != 'nt' and stat.S_IMODE(info.st_mode) & 0o077:
+        raise ValueError('secret file permissions must be 0600')
+    if info.st_size > max_bytes:
+        raise ValueError('secret file exceeds its size limit')
+    descriptor = os.open(path, os.O_RDONLY | NOFOLLOW)
+    try:
+        raw = os.read(descriptor, max_bytes + 1)
+    finally:
+        os.close(descriptor)
+    if len(raw) > max_bytes:
+        raise ValueError('secret file exceeds its size limit')
+    try:
+        value = raw.decode('utf-8').strip()
+    except UnicodeError:
+        raise ValueError('secret file must contain UTF-8 text') from None
+    if len(value) < min_length:
+        raise ValueError('secret value is too short')
+    return value
+
+
 def canonical_json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'),
                       allow_nan=False)
@@ -97,11 +178,14 @@ class RunStore:
     def __init__(self, path: Path | str):
         self._read_only = False
         self.path = Path(path).expanduser().resolve()
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        _ensure_private_dir(self.path.parent,
+                            state_dir=self.path.parent.resolve() == _default_state_dir().resolve())
+        secure_database_files(self.path)
         self.lease_dir = self.path.parent / ('.' + self.path.name + '.leases')
         self._leases = {}
         with self.connect() as db:
             _enable_wal(db)
+            secure_database_files(self.path)
             db.executescript('''
                 CREATE TABLE IF NOT EXISTS events (
                     id INTEGER PRIMARY KEY, source TEXT NOT NULL, event_id TEXT NOT NULL,
@@ -126,6 +210,7 @@ class RunStore:
                     skill_id TEXT PRIMARY KEY, enabled INTEGER NOT NULL, dormant INTEGER NOT NULL);
             ''')
             self._migrate_cancellation(db)
+            secure_database_files(self.path)
 
     @staticmethod
     def _migrate_cancellation(db):
@@ -172,6 +257,7 @@ class RunStore:
             db.execute('PRAGMA query_only=ON')
         else:
             db = sqlite3.connect(self.path, timeout=10)
+            secure_database_files(self.path)
         db.row_factory = sqlite3.Row
         db.execute('PRAGMA foreign_keys=ON')
         db.execute('PRAGMA busy_timeout=10000')
@@ -179,6 +265,8 @@ class RunStore:
             with db:
                 yield db
         finally:
+            if not self._read_only:
+                secure_database_files(self.path)
             db.close()
 
     def claim_event(self, source: str, event_id: str, payload: dict, *, before_claim=None) -> tuple[dict, bool]:
@@ -201,8 +289,10 @@ class RunStore:
                 run_id, fresh = uuid.uuid4().hex, True
                 db.execute('INSERT INTO runs(run_id,event_fk,owner_pid,started_at) VALUES(?,?,?,?)',
                            (run_id, event.lastrowid, os.getpid(), time.time()))
-                self.lease_dir.mkdir(exist_ok=True)
+                self.lease_dir.mkdir(exist_ok=True, mode=0o700)
+                _chmod_private(self.lease_dir, 0o700)
                 lease = (self.lease_dir / run_id).open('a+b')
+                _chmod_private(self.lease_dir / run_id, 0o600)
                 lock_exclusive(lease, blocking=False)
                 self._leases[run_id] = lease
         return self.get(run_id), fresh

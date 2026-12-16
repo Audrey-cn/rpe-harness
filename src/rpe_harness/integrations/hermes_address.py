@@ -83,13 +83,14 @@ def _catalog(db_path, catalog_root=None, snapshot_id=None):
 
 
 def address_extension(db_path, workspace, *, catalog_root=None, snapshot_id=None,
-                      source_ref=None, source_facts=None):
+                      source_ref=None, source_facts=None, spool_path=None, workflow_dir=None):
     """Trusted parent callback; the broker validates receipt identity first."""
     from .hermes import HostEventStore
     from ..intent import interpret_intent, MinimalStateStore
     directory = Path(workspace).resolve()
-    events = HostEventStore(db_path)
-    workflows, states = AddressWorkflowStore(db_path), MinimalStateStore(db_path)
+    events = HostEventStore(db_path, spool=spool_path)
+    workflows = AddressWorkflowStore(db_path, workflow_dir=workflow_dir)
+    states = MinimalStateStore(db_path)
     current = _catalog(db_path, catalog_root, snapshot_id)
     lock = threading.RLock()
     source = source_ref or 'native-user-request'

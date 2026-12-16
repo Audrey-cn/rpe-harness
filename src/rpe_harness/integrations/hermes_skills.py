@@ -77,18 +77,89 @@ def _observer_policy(request):
 
 class WorkflowStore:
     """Small durable entry state shared with the parent, with owned JSON snapshots."""
-    def __init__(self, path):
+    def __init__(self, path, *, workflow_dir=None):
         self.path = Path(path)
+        directory = workflow_dir if workflow_dir is not None else os.environ.get('RPE_HERMES_WORKFLOW_DIR')
+        self.workflow_dir = Path(directory) if directory else None
+        if self.workflow_dir is not None:
+            if not self.workflow_dir.is_absolute():
+                raise ValueError('workflow directory must be absolute')
+            self.workflow_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+            try:
+                os.chmod(self.workflow_dir, 0o700)
+            except OSError:
+                pass
+            return
         with sqlite3.connect(self.path, timeout=10) as db:
             db.execute('''CREATE TABLE IF NOT EXISTS rpe_skill_workflows (
                 entry_key TEXT NOT NULL, session_id TEXT NOT NULL, turn_id TEXT NOT NULL,
                 state_json TEXT NOT NULL, state_sha256 TEXT NOT NULL,
                 PRIMARY KEY(entry_key,session_id,turn_id))''')
 
-    def get(self, native, *, create=True):
+    @staticmethod
+    def _key(native):
         key = tuple(native.get(k) for k in ('entry_key', 'session_id', 'turn_id'))
         if any(not isinstance(value, str) or not value for value in key):
             raise ValueError('workflow identity missing')
+        return key
+
+    def _file(self, key):
+        name = digest_json(list(key)) + '.json'
+        return self.workflow_dir / name
+
+    def _read_file_state(self, key):
+        path = self._file(key)
+        try:
+            info = os.lstat(path)
+        except FileNotFoundError:
+            return None
+        if os.path.islink(path) or not os.path.isfile(path) or info.st_size > 256 * 1024:
+            raise ValueError('workflow state file invalid')
+        raw = path.read_text(encoding='utf-8')
+        value = json.loads(raw)
+        if (type(value) is not dict or type(value.get('state')) is not dict
+                or type(value.get('state_sha256')) is not str
+                or digest_json(value['state']) != value['state_sha256']):
+            raise ValueError('workflow state file corrupt')
+        return value['state'], value['state_sha256']
+
+    def _write_file_state(self, state):
+        raw_state = json.dumps(state, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(',', ':'))
+        if len(raw_state.encode()) > 256 * 1024:
+            raise ValueError('workflow state budget exceeded')
+        payload = json.dumps({'state': state, 'state_sha256': digest_json(state)},
+                             ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(',', ':'))
+        key = tuple(state[k] for k in ('entry_key', 'session_id', 'turn_id'))
+        target = self._file(key)
+        temporary = target.with_name(target.name + '.' + uuid.uuid4().hex + '.tmp')
+        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:
+                stream.write(payload)
+        except BaseException:
+            try:
+                temporary.unlink()
+            except OSError:
+                pass
+            raise
+        os.replace(temporary, target)
+
+    def get(self, native, *, create=True):
+        key = self._key(native)
+        if self.workflow_dir is not None:
+            loaded = self._read_file_state(key)
+            if loaded is None:
+                if not create:
+                    raise ValueError('workflow state missing')
+                state = dict(zip(('entry_key', 'session_id', 'turn_id'), key), task_id=native.get('task_id'),
+                             phase='discover', attempts=0, policies={})
+                self.put(state)
+                return state
+            state, _ = loaded
+            if any(state.get(k) != native.get(k) for k in
+                   ('entry_key', 'session_id', 'turn_id', 'task_id')):
+                raise ValueError('workflow state identity or hash mismatch')
+            return state
         with sqlite3.connect(self.path, timeout=10) as db:
             row = db.execute('SELECT state_json,state_sha256 FROM rpe_skill_workflows WHERE '
                              'entry_key=? AND session_id=? AND turn_id=?', key).fetchone()
@@ -106,6 +177,9 @@ class WorkflowStore:
         return state
 
     def put(self, state):
+        if self.workflow_dir is not None:
+            self._write_file_state(state)
+            return
         raw = json.dumps(state, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(',', ':'))
         if len(raw.encode()) > 256 * 1024:
             raise ValueError('workflow state budget exceeded')
@@ -173,7 +247,8 @@ def _paths(facts, workspace):
     return copied
 
 
-def skill_extension(db_path, workspace, *, catalog_root, snapshot_id, context_sources):
+def skill_extension(db_path, workspace, *, catalog_root, snapshot_id, context_sources,
+                    spool_path=None, workflow_dir=None):
     """Trusted parent callback. Native receipt validation precedes this boundary."""
     from .hermes import HostEventStore
     from ..skill_catalog import SkillCatalog
@@ -181,8 +256,8 @@ def skill_extension(db_path, workspace, *, catalog_root, snapshot_id, context_so
     directory = Path(workspace).resolve()
     catalog = SkillCatalog(db_path, catalog_root)
     contexts = ContextStore(db_path)
-    workflows = WorkflowStore(db_path)
-    events = HostEventStore(db_path)
+    workflows = WorkflowStore(db_path, workflow_dir=workflow_dir)
+    events = HostEventStore(db_path, spool=spool_path)
     sources = json.loads(json.dumps(context_sources, allow_nan=False))
     if not isinstance(sources, list) or len(sources) > 8:
         raise ValueError('at most eight trusted context sources are supported')

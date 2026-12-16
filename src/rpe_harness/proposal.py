@@ -397,16 +397,23 @@ def create_proposal(raw, draft, *, db_path, workspace, session_id, source_ref,
 class ProposalStore:
     """Immutable draft and approval records; a separate CAS consumes execution."""
     def __init__(self, db_path):
+        from .storage import _ensure_private_dir, _default_state_dir, secure_database_files
         self.db_path = _absolute(db_path)
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        _ensure_private_dir(self.db_path.parent,
+            state_dir=self.db_path.parent.resolve() == _default_state_dir().resolve())
+        secure_database_files(self.db_path)
         with self._connect() as db:
             db.execute('CREATE TABLE IF NOT EXISTS rpe_proposals (proposal_id TEXT PRIMARY KEY, document BLOB NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS rpe_confirmations (confirmation_id TEXT PRIMARY KEY, proposal_id TEXT UNIQUE NOT NULL, document BLOB NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS rpe_proposal_executions (confirmation_id TEXT PRIMARY KEY, event_id TEXT UNIQUE NOT NULL, result BLOB)')
+            secure_database_files(self.db_path)
 
     def _connect(self):
+        from .storage import secure_database_files
         _absolute(self.db_path)
-        return sqlite3.connect(self.db_path, timeout=10)
+        db = sqlite3.connect(self.db_path, timeout=10)
+        secure_database_files(self.db_path)
+        return db
 
     def _save(self, document):
         raw = _canonical(document)

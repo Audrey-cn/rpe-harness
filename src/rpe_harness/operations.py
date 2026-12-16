@@ -59,7 +59,10 @@ class TaskOperations:
     """Five host-neutral methods. Construction and inspection launch no worker."""
 
     def __init__(self, db_path):
+        from .storage import _ensure_private_dir, _default_state_dir, secure_database_files
         self.db_path = _absolute(db_path)
+        _ensure_private_dir(self.db_path.parent,
+            state_dir=self.db_path.parent.resolve() == _default_state_dir().resolve())
         self.proposals = ProposalStore(self.db_path)
         self.runs = RunStore(self.db_path)
         with self._connect() as db:
@@ -70,10 +73,13 @@ class TaskOperations:
                 confirmation_id TEXT, run_id TEXT,
                 cancelled INTEGER NOT NULL DEFAULT 0 CHECK(cancelled IN (0,1)),
                 cancel_reason TEXT)''')
+            secure_database_files(self.db_path)
 
     def _connect(self):
+        from .storage import secure_database_files
         _absolute(self.db_path)
         db = sqlite3.connect(self.db_path, timeout=10)
+        secure_database_files(self.db_path)
         db.row_factory = sqlite3.Row
         return db
 
@@ -83,9 +89,17 @@ class TaskOperations:
         # A per-operation lock serializes generation transitions across hosts.
         _identity(operation_id, 'operation_id')
         directory = self.db_path.parent / ('.' + self.db_path.name + '.operations')
-        directory.mkdir(exist_ok=True)
+        directory.mkdir(exist_ok=True, mode=0o700)
+        try:
+            os.chmod(directory, 0o700)
+        except OSError:
+            pass
         name = hashlib.sha256(operation_id.encode()).hexdigest() + '.lock'
         descriptor = os.open(directory / name, os.O_RDWR | os.O_CREAT | NOFOLLOW, 0o600)
+        try:
+            os.chmod(directory / name, 0o600)
+        except OSError:
+            pass
         try:
             if not stat.S_ISREG(os.fstat(descriptor).st_mode):
                 raise ValueError('operation lock must be a regular file')
@@ -556,10 +570,53 @@ class TaskOperations:
             'reauthorized_sources': reauthorized,
             'prior_confirmation_invalidated': True,
         }
-        created = self.start_task({'raw': raw_text, 'draft': draft}, target_ctx)
+        # The target draft is non-authoritative; the authority mutation below
+        # inserts the target operation and tombstones the source in one transaction.
+        new_operation_id = uuid.uuid4().hex
+        source_ref = _host_source_ref(target_ctx, new_operation_id)
+        proposal = create_proposal(raw_text, draft, db_path=self.db_path,
+            workspace=target_workspace, session_id=target_ctx['session_id'],
+            source_ref=source_ref)
+        if 'proposal_id' not in proposal:
+            return proposal
+        old_confirmation = source_view.get('confirmation_id')
+        with self._connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            db.execute('INSERT INTO rpe_operations '
+                       '(operation_id,owner,generation,host_context,proposal_id) VALUES(?,?,?,?,?)',
+                       (new_operation_id, target_ctx['owner'], 1, canonical_json(target_ctx),
+                        proposal['proposal_id']))
+            if old_confirmation:
+                event_id = 'review-' + old_confirmation
+                tombstone = {'status': 'revoked', 'reason': 'handoff',
+                    'operation_id': source_operation_id,
+                    'confirmation_id': old_confirmation, 'proposal_id': row['proposal_id'],
+                    'event_id': event_id, 'handoff_to_operation_id': new_operation_id}
+                db.execute('INSERT OR IGNORE INTO rpe_proposal_executions'
+                           '(confirmation_id,event_id,result) VALUES(?,?,?)',
+                           (old_confirmation, event_id, canonical_json(tombstone)))
+            db.execute('UPDATE rpe_operations SET cancelled=1,cancel_reason=?,'
+                       'generation=generation+1 WHERE operation_id=?',
+                       ('handed_off', source_operation_id))
+        created = self.show_task(new_operation_id, target_ctx['owner'])
         if 'operation_id' in created:
             created['handoff_lineage'] = copy.deepcopy(target_ctx['handoff_lineage'])
         return created
+
+    def _revoked_confirmation(self, confirmation_id):
+        if not isinstance(confirmation_id, str) or not confirmation_id:
+            return False
+        with self._connect() as db:
+            row = db.execute('SELECT result FROM rpe_proposal_executions WHERE confirmation_id=?',
+                             (confirmation_id,)).fetchone()
+        if row is None or row['result'] is None:
+            return False
+        try:
+            result = json.loads(bytes(row['result'])
+                                if not isinstance(row['result'], str) else row['result'])
+        except (ValueError, TypeError):
+            return False
+        return isinstance(result, dict) and result.get('status') == 'revoked'
 
     def execute_task(self, operation_id, owner, *, confirmation_id, timeout=60):
         """Execute a confirmed host operation through the existing ProposalStore authority."""
@@ -569,7 +626,13 @@ class TaskOperations:
         view = self._view(row)
         if view['status'] == 'cancelled':
             return {'status': 'cancelled', 'operation_id': operation_id, 'generation': row['generation']}
+        if view['status'] == 'revoked':
+            return {'status': 'revoked', 'error_code': 'confirmation_revoked',
+                    'operation_id': operation_id, 'generation': row['generation']}
         if not view['confirmation_id'] or view['confirmation_id'] != confirmation_id:
+            if self._revoked_confirmation(confirmation_id):
+                return {'status': 'revoked', 'error_code': 'confirmation_revoked',
+                        'operation_id': operation_id, 'generation': row['generation']}
             return self._forbidden()
         ctx = view['host_context']
         result = self.proposals.execute(

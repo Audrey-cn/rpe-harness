@@ -113,6 +113,22 @@ class CleanWorkflowStore(WorkflowStore):
         raw = json.dumps(claimed, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(',', ':'))
         if state.get('controller_claimed') or len(raw.encode()) > 256 * 1024:
             raise PermissionError('clean controller authority already consumed or oversized')
+        if self.workflow_dir is not None:
+            from ..file_lock import NOFOLLOW, lock_exclusive, unlock
+            key = tuple(state[k] for k in ('entry_key', 'session_id', 'turn_id'))
+            lock_path = self.workflow_dir / (self._file(key).name + '.lock')
+            descriptor = os.open(lock_path, os.O_RDWR | os.O_CREAT | NOFOLLOW, 0o600)
+            try:
+                lock_exclusive(descriptor)
+                current = self._read_file_state(key)
+                if current is None or current[1] != previous:
+                    raise PermissionError('clean controller authority changed or consumed')
+                self._write_file_state(claimed)
+            finally:
+                unlock(descriptor)
+                os.close(descriptor)
+            state.update(controller_claimed=True)
+            return
         with sqlite3.connect(self.path, timeout=10) as db:
             changed = db.execute('UPDATE rpe_skill_workflows SET state_json=?,state_sha256=? WHERE '
                 'entry_key=? AND session_id=? AND turn_id=? AND state_sha256=?',
@@ -151,12 +167,14 @@ def _messages(config, state):
                 ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(',', ':'))}]
 
 
-def clean_extension(db_path, workspace, *, raw, source_ref, catalog_root=None, snapshot_id=None):
+def clean_extension(db_path, workspace, *, raw, source_ref, catalog_root=None, snapshot_id=None,
+                    spool_path=None, workflow_dir=None):
     """Parent callback consumes its captured source; model arguments cannot replace it."""
     from .hermes import HostEventStore
     from ..requirements import source_document, interpret_source_intent, SourceStateStore
     directory = Path(workspace).resolve()
-    events, workflows = HostEventStore(db_path), CleanWorkflowStore(db_path)
+    events = HostEventStore(db_path, spool=spool_path)
+    workflows = CleanWorkflowStore(db_path, workflow_dir=workflow_dir)
     states = SourceStateStore(db_path)
     catalog = _catalog(db_path, catalog_root, snapshot_id)
     lock = threading.RLock()
@@ -193,9 +211,9 @@ def clean_extension(db_path, workspace, *, raw, source_ref, catalog_root=None, s
     return extension
 
 
-def controller_envelope(db_path, *, session_id):
+def controller_envelope(db_path, *, session_id, workflow_dir=None):
     from .skill_gate import _state
-    state = _state(db_path, session_id)
+    state = _state(db_path, session_id, workflow_dir=workflow_dir)
     if state.get('entry_mode') != 'clean':
         raise ValueError('clean workflow missing')
     return {'controller': CONTROLLER, 'state_id': state['state_id'],
@@ -203,7 +221,7 @@ def controller_envelope(db_path, *, session_id):
             'session_id': state['session_id'], 'entry_key': state['entry_key']}
 
 
-def prepare_controller_execution(db_path, workspace, body):
+def prepare_controller_execution(db_path, workspace, body, *, spool_path=None, workflow_dir=None):
     """Read-only admission; called while the broker holds its execution lock."""
     from .hermes import HostEventStore, _prepare_request
     from .hermes_gate import contract_for, request_input_sha
@@ -213,12 +231,12 @@ def prepare_controller_execution(db_path, workspace, body):
             or body.get('controller') != CONTROLLER
             or any(type(body.get(k)) is not str or not body[k] for k in body)):
         raise PermissionError('invalid clean controller envelope')
-    state = _state(db_path, body['session_id'])
+    state = _state(db_path, body['session_id'], workflow_dir=workflow_dir)
     if (state.get('entry_mode') != 'clean' or state.get('phase') != 'task' or
             any(body.get(k) != state.get(k) for k in ('state_id', 'session_id', 'entry_key', 'understand_receipt_id'))
             or state.get('controller_claimed')):
         raise PermissionError('clean controller authority missing or consumed')
-    store = HostEventStore(db_path)
+    store = HostEventStore(db_path, spool=spool_path)
     events = store.list(body['session_id'])
     native = {**state['understand_native'], 'entry_key': state['entry_key']}
     _actual_policy(store, native, 'rpe_understand')
@@ -248,7 +266,7 @@ def prepare_controller_execution(db_path, workspace, body):
     return payload, controller, state
 
 
-def finish_controller_execution(db_path, state, receipt, result):
+def finish_controller_execution(db_path, state, receipt, result, *, workflow_dir=None):
     from .hermes import HostEventStore, _compact
     task = _compact(result)
     task.update(receipt_id=receipt['ingest_event_id'], controller_id=CONTROLLER,
@@ -258,7 +276,7 @@ def finish_controller_execution(db_path, state, receipt, result):
         'receipt_id': receipt['ingest_event_id'], 'run_id': task.get('run_id'), 'status': task.get('status')})
     state.update(phase='none', task_result=task, controller_receipt_id=receipt['ingest_event_id'],
                  terminal_status=task['status'])
-    CleanWorkflowStore(db_path).put(state)
+    CleanWorkflowStore(db_path, workflow_dir=workflow_dir).put(state)
     return task
 
 
