@@ -1,7 +1,7 @@
 # RPE-Harness 后续优化方向实施 TODO（2.5 → 2.6 → 3.0）
 
 **来源**：[多角色质量审查与后续优化方向设计稿](多角色质量审查与后续优化方向设计稿.md)  
-**基线**：`a468b7c49` / `v2.4.1` ｜ **制定日期**：2026-12-16 ｜ **状态**：Wave 1–2 已合并入 `rpe-2.5-integration`；Wave 3（2.6）进行中
+**基线**：`a468b7c49` / `v2.4.1` ｜ **制定日期**：2026-12-16 ｜ **状态**：Wave 1–3 已合入 `rpe-2.5-integration`（2.5 与 2.6 工作流完成；待决策：D4-06 / D6b-05 / D8 / 发布与 PR）
 
 ---
 
@@ -222,27 +222,27 @@ D8 预登记（2.5/2.6 只做预登记，不改产品/MCSI 字段、不跑 LLM �
 
 ### D5 契约 SDK 与适配器分发（P1 · 2.6 · 6–10 人日）
 
-- [ ] **D5-01 插件作者指南**
+- [x] **D5-01 插件作者指南**
   - 内容：新增 `docs/contract-plugin-sdk.md`：五字段与 requirements/quote/fields 覆盖规则、`validate_options` 错误约定、`execute`/`verify` 返回约定（`passed is True`）、entry point 组名、假宿主测试、`rpe.contract/v1` 兼容与 `contract_version` 升级规则。
   - 覆盖：C-49
   - 验收：文档包含可复制示例；与 `contract_sdk.py` 实际行为一致。
-- [ ] **D5-02 可安装示例包**
+- [x] **D5-02 可安装示例包**
   - 内容：新增 `examples/contract-plugin-package/`：entry point、通过用例与被独立 Oracle 拒绝用例；CI 干净 venv 安装后断言 capabilities 可见、导入失败可见 `plugin_load_errors`。
   - 覆盖：C-49, C-44
   - 验收：CI 安装与发现测试通过。
-- [ ] **D5-03 公开假宿主 fixture 与能力元数据**
+- [x] **D5-03 公开假宿主 fixture 与能力元数据**
   - 内容：公开假宿主 fixture；ContractPlugin 元数据进 capabilities/MCP（与 D3 共享）。
   - 覆盖：C-49, C-42（元数据部分）
   - 验收：fixture 可被外部插件测试复用；元数据测试通过。
-- [ ] **D5-04 适配器分发**
+- [x] **D5-04 适配器分发**
   - 内容：DSH 发 npm 或明标 reference implementation/需 clone + vendoring；Hermes `plugin.yaml` 纳入版本守卫或说明独立版本轨道/兼容范围（注意 `hermes_session.py:459` 会按 `__version__` 重生成，漂移只影响手工复制者）。
   - 覆盖：C-52
   - 验收：README/集成文档描述与分发物一致；版本守卫测试或明确说明。
-- [ ] **D5-05 C-03 发行边界时间表**
+- [x] **D5-05 C-03 发行边界时间表**
   - 内容：2.6 wheel 保留 `experiments` 为私有子包，加弃用说明与「禁止新增外部引用」断言（零引用 `cold_skill_test`/`stress_test` 可删）；正式移除放 2.7/3.0（Q3 明确导入破坏）；适配器优先 package data + `importlib.resources` 留单一发行物；若独立包须写版本来源、发布流程、与单一版本源的张力及额外成本；CI 断言 wheel 清单（无公开 experiments API/无新增外部引用）。
   - 覆盖：C-03
   - 验收：wheel 清单断言测试通过；弃用说明存在；相关导入测试通过。
-- [ ] **D5-06 验收**
+- [x] **D5-06 验收**
   - 内容：外部开发者按指南完成首插件并跑通（小样本，记录来源与步骤）；示例可安装可发现；schema 不能导出则同 D3 标 `schema_pending`。
   - 验收：报告附小样本结果或标注未验证。
 - **D5 退出验收**：指南、示例包、测试、分发与 wheel 边界断言全部就位。
@@ -276,19 +276,19 @@ D8 预登记（2.5/2.6 只做预登记，不改产品/MCSI 字段、不跑 LLM �
 
 ### D6b 证据传播、文档最小集与仓库瘦身（P1 · 2.6 · 8–12 人日）
 
-- [ ] **D6b-01 Append-only 证据策略（C-58/C-59/C-60）**
+- [x] **D6b-01 Append-only 证据策略（C-58/C-59/C-60）**
   - 内容：历史 JSON/旧 manifest/旧哈希字节不变；README 标 v2.3.2 为 **historical scoring** 并引用评分器差异；需更正 `wall_time_speedup_x`/口径字段时，新增带 `correction` 说明的新版本 JSON/新 manifest（不改旧文件）；`evidence.sha256` 只列受控文件；被忽略本地日志以「大小 + 预期 hash + 本地保留说明」单列，不进 clean-checkout 必过校验；`replay.py` 最小输入纳入版本控制或从 Git 对象重建；修复 dangling prospective 链接并落盘 0/20；明确重建责任（release owner 用 `verify_public.py`）与证明方式（旧文件 git blob hash 与 `a468b7c49` 一致，新文件纯新增 + correction）；说明 `verify_public/replay` 对受控必过、本地日志可选报告缺失的兼容。
   - 覆盖：C-58, C-59, C-60
   - 验收：`git archive HEAD reports/release-2.4.1` 后受控 manifest 通过且 `replay.py --help` 可运行；旧历史文件 hash 与基线一致；新 correction 文件与说明存在；0/20 可追踪。
-- [ ] **D6b-02 README 基准校正**
+- [x] **D6b-02 README 基准校正**
   - 内容：C3 表分列正向任务/负例探针，默认降幅只报正向；说明 2 正例 + 2 负例、探针 RPE 0 模型调用、Codex CLI/Gemini 口径与不可外推、v1.18.0 历史数据；「five runs」改「five model runs」。
   - 覆盖：C-58, C-59
   - 验收：README 中英一致；数字可追溯到记录。
-- [ ] **D6b-03 开源最小集**
+- [x] **D6b-03 开源最小集**
   - 内容：CONTRIBUTING、SECURITY、Issue/PR 模板、CHANGELOG 索引；`docs/superpowers` 标「历史计划」并修失效引用；统一依赖描述。
   - 覆盖：C-53
   - 验收：新机器按 CONTRIBUTING 可跑通测试；模板存在。
-- [ ] **D6b-04 英文文档最小集**
+- [x] **D6b-04 英文文档最小集**
   - 内容：译 release 2.4.1、host-selected-delivery、capability-addressing、两份 integrations README；其余标 `[ZH]`；中文锚点换英文 ID。
   - 覆盖：C-54
   - 验收：README 英文链接指向英文锚点；翻译覆盖最小集。
@@ -318,15 +318,15 @@ D8 预登记（2.5/2.6 只做预登记，不改产品/MCSI 字段、不跑 LLM �
 
 ### D7b 产品表面收敛与兼容治理（P1 · 2.6 · 3–6 人日）
 
-- [ ] **D7b-01 产品表面与命令分组**
+- [x] **D7b-01 产品表面与命令分组**
   - 内容：冻结声明（evolution/assets 维护模式，技能只走 adapter 边界）；serve 写接口默认禁用（D2 已做，这里核对）；旧 JSON route 标 legacy 并移出一级导航；20 子命令分稳定/实验（不删命令）+ help 快照。
   - 覆盖：C-08, C-15
   - 验收：help 分组快照测试通过。
-- [ ] **D7b-02 兼容政策与版本/发行追溯**
+- [x] **D7b-02 兼容政策与版本/发行追溯**
   - 内容：兼容政策（`rpe.host/v1`、MCP 工具集合、数据库/审批摘要、契约版本）；2.4.0 类旧版不可读变更按 major 或标兼容等级；单一版本源，一致性检查扩到 README 字面量与 Hermes 模板；发行追溯策略（tag Actions + SHA256SUMS 为正式资产、`dist/` 不追踪、历史 wheel 带 commit/校验和）并清陈旧 `dist/`。
   - 覆盖：C-03, C-05（兼容部分）, C-10, C-55
   - 验收：版本一致性覆盖 README/plugin 模板；升级/回退演练；发行追溯说明与 SHA256SUMS 一致。
-- [ ] **D7b-03 验收**
+- [x] **D7b-03 验收**
   - 内容：help 分组快照、版本一致性、升级/回退演练、发行追溯说明、D7a gate 无新增违规。
   - 验收：上述测试全绿。
 - **D7b 退出验收**：产品表面稳定/实验分组明确，兼容政策与版本单一源落地。
@@ -418,9 +418,10 @@ D8 预登记（2.5/2.6 只做预登记，不改产品/MCSI 字段、不跑 LLM �
 | D4-00..05,07 | [x] | `claude/rpe-2-5-d4-reliability-762bd1` → `rpe-2.5-integration`（合并 `009ccf08a`） | `18ebec5b6`（5 个提交）；迁移/回退演练记录；D4 新测试 24+ passed；合并后修复 `3b7a783c6`（test_json_runtime 适配 OSError 可重试语义）；合并后回归 959 passed | 会话 d4-reliability；D4-06 Windows A 支按 Q4 默认推迟；Windows/Linux 实机未验证 |
 | D4-06 | [ ] | 待 Q4 决定 | | Windows A 支（2.6 可选） |
 | D7a-01..03 | [x] | `claude/rpe-2-5-d7a-import-gate-f279b4` → `rpe-2.5-integration`（合并 `98dc7753d`） | `64f3efe94`；55 项新测试；导入方向基线 53 条 / 0 新增 / 0 过期 | 会话 d7a-import-gate |
-| D5-01..06 | [~] | Wave 3 | | 契约 SDK 与适配器分发 |
-| D7b-01..03 | [~] | Wave 3 | | 产品表面收敛与兼容治理 |
-| D6b-01..06 | [~] | Wave 3 | | 证据传播、文档最小集与仓库瘦身（D6b-05 待 Q6 确认） |
+| D5-01..06 | [x] | `claude/rpe-2-6-d5-contract-sdk-7861a9` → `rpe-2.5-integration`（合并 `aac28c8c1`） | `b14d4f6b6`（4 个提交）；新测试 53 passed；跨分支测试适配 `3333defce` | 会话 d5-contract-sdk；npm/PyPI 发布、外部作者小样本未验证 |
+| D7b-01..03 | [x] | `claude/rpe-2-6-d7b-surface-compat-2cbddc` → `rpe-2.5-integration`（合并 `d21c1d25b`） | `5f650d714`；surface/CLI/docs 子集 52 passed；跨分支测试适配 `3333defce` | 会话 d7b-surface-compat；22 个子命令分组（6 稳定 / 16 实验）；历史被跟踪 wheel 15 个待 Q6 |
+| D6b-01..04,06 | [x] | `claude/rpe-2-6-d6b-evidence-docs-04f668` → `rpe-2.5-integration`（合并 `fbc874272`） | `6114e8de7`；证据/文档测试 46 passed；`shasum -c` 55 项 OK；`git archive` 受控 manifest 通过 | 会话 d6b-evidence-docs；全量 pytest 未完整跑完（由主线补跑）；D6b-06 中受控 reports<200 未达成，依赖 D6b-05 |
+| D6b-05 | [ ] | 待 Q6 用户确认 | 仅草案：`reports/repo-slimming-2026-12-16/PROPOSAL.md` + 只读脚本草案 | 未删除/迁移任何历史文件 |
 | D8-01..05 | [ ] | | | 预登记可提前；运行待 Q7c |
 | G3-01..06 | [ ] | | | 3.0 条件性 |
 
