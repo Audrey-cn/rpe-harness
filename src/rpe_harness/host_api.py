@@ -8,7 +8,7 @@ existing explicit ProposalStore.execute operation after a confirmed receipt.
 import sqlite3
 import sys
 
-from . import __version__
+from . import __version__, platform_support
 from .capability_catalog import CapabilityCatalog, build_catalog
 from .evolution.sandbox import sandbox_backend, sandbox_capabilities
 from .operations import TaskOperations, TrustedHostAction
@@ -51,6 +51,7 @@ class HostAPI(TaskOperations):
             'platform': sys.platform,
             'sandbox_backend': sandbox_backend(),
             'sandbox_capabilities': sandbox_capabilities(),
+            'evolution_assets': platform_support.evolution_assets_status(),
             'methods': ['start', 'show', 'confirm', 'execute', 'cancel', 'reconcile', 'handoff'],
             'contracts': contracts,
             'contract_readiness': readiness,
