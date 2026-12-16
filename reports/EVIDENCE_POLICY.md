@@ -54,6 +54,23 @@ new check pass.
    - Optional local logs may be missing and are reported, not failed.
    - `verify_public.py` is a release-owner check, not a clean-checkout
      requirement; it is documented in `reports/release-2.4.1/CORRECTION.md`.
+7. **Archived historical evidence (D6b-05, 2026-12-16).**
+   - Historical reports not referenced by active docs, tests or scripts were
+     moved out of the main tree to the local orphan branch
+     `archive/reports-2026-12`. Its `reports/` tree is byte-identical to the
+     pre-migration snapshot; no Git history was rewritten. Paths and SHA-256
+     digests are indexed in [ARCHIVE_INDEX.md](ARCHIVE_INDEX.md).
+   - Files kept in the main tree keep their exact bytes and active links from
+     README, docs, tests and scripts resolve locally. Relative links inside
+     kept historical report bodies to migrated evidence resolve on the archive
+     branch; historical plans under `docs/superpowers/` are preserved as-is
+     and may name archived paths.
+   - New evidence added to `reports/` must respect the repository budget:
+     fewer than 200 tracked files under `reports/`, no tracked `.whl` or
+     `.xml`, no tracked `.log` outside the fixed release evidence packages,
+     and no tracked file over 500 KB. `tests/test_reports_archive.py` enforces
+     these limits and checks that the archive index still matches the archive
+     branch when it is available locally.
 
 ## Existing correction records
 

@@ -45,3 +45,14 @@ reports/engineering-stress-2026-12-12/joint/*
 reports/selected-delivery-2026-12-12/
 scripts/compare_delivery_stage.py
 scripts/compare_selected_delivery.py
+
+# D6b-05: historical reports live on archive/reports-2026-12 (see reports/ARCHIVE_INDEX.md).
+# Keep reports/ slim: stop wheels, pytest logs, XML and large JSON from returning.
+reports/**/*.whl
+reports/**/*.log
+reports/**/*.xml
+reports/v1.2.0/evidence/hermes-repeated-comparison.json
+reports/v1.4.0/evidence/tests-summary.json
+reports/v1.6.0/evidence/observer-facts.json
+reports/v1.7.0/evidence/comparison/final-formal-final.json
+reports/v1.7.0/evidence/comparison/final-production-before-maintenance.json

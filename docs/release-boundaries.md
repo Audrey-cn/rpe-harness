@@ -13,7 +13,7 @@
 
 - **2.6**：`experiments` 作为私有子包保留在 wheel 中，但标记为弃用（见 `src/rpe_harness/experiments/__init__.py`）。任何 `rpe_harness.experiments` 符号都不是公开 API：`rpe_harness/__init__.py` 不导入或导出它，`experiments/__init__.py` 不定义公开符号。
 - **禁止新增外部引用**：`tests/test_wheel_boundary.py` 以 AST 棘轮断言扫描 `src/rpe_harness`（排除 `experiments/` 自身）、`scripts/`、`examples/`、`integrations/`；现有外部引用作为基线固定，新增任何 `import rpe_harness.experiments...` 或 `from .experiments... import` 都会使测试失败。基线目前只包含：`src/rpe_harness/cli.py` 的 `benchmark` 子命令导入（`rpe_harness.experiments.basic_validation`），以及 `scripts/` 中的历史实验驱动脚本；测试文件不在棘轮范围内（测试需要直接导入实验模块）。
-- **零引用脚本**：`cold_skill_test.py` 与 `stress_test.py` 没有运行时引用（只有自身模块与 `data/stress_report.json` 中的实验名字符串），但历史审计清单 `reports/audit-2026-10-13/evidence/*` 记录了它们的文件哈希；在历史证据策略（D6b）清理前先保留，满足“引用清理干净且有测试保障”后可在 2.7 删除。
+- **零引用脚本**：`cold_skill_test.py` 与 `stress_test.py` 没有运行时引用（只有自身模块与 `data/stress_report.json` 中的实验名字符串），但历史审计清单 `reports/audit-2026-10-13/evidence/*` 记录了它们的文件哈希；该审计清单已随 D6b-05 迁至归档分支 `archive/reports-2026-12`（见 `reports/ARCHIVE_INDEX.md`）。两个脚本仍先保留，满足“引用清理干净且有测试保障”后可在 2.7 删除。
 - **2.7 / 3.0 移除**：正式移出 wheel / 删除放在 2.7（或 3.0）。Q3 已明确接受导入破坏：外部消费者若仍需实验代码，应复制对应模块或在源码 checkout 上运行旧版本。2.7 若提供导入兼容 shim，也只保留一个 minor 并在之后移除，同时在发布说明列出。
 
 ## 3. 适配器分发（Q2 / Q3）

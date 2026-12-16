@@ -27,7 +27,12 @@ is appreciated, and credit is given on request.
 - Unreleased branches and development snapshots are not supported in
   production.
 - Older tags and historical `reports/` records are preserved for
-  traceability; they are not maintained for security fixes.
+  traceability; they are not maintained for security fixes. Unreferenced
+  historical reports were moved to the local orphan branch
+  `archive/reports-2026-12` (index in
+  [reports/ARCHIVE_INDEX.md](reports/ARCHIVE_INDEX.md)). That archive contains
+  historical workstation paths from old logs and must not be pushed or
+  published without review.
 
 ## Security model and declared boundaries
 

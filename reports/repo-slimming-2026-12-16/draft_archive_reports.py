@@ -1,8 +1,11 @@
-"""Draft-only migration planner for reports/ slimming (D6b-05, Q6).
+"""Superseded draft migration planner for reports/ slimming (D6b-05, Q6).
 
-Reads `git ls-files reports` and active document/code references, then prints a
-keep/move plan and reviewed command templates. This script never deletes,
-moves, stages, commits, or rewrites Git state.
+D6b-05 was executed on 2026-12-16 using the reviewed keep/move manifest and
+archive branch described in ../ARCHIVE_INDEX.md and MIGRATION.md. This file is
+kept as the original draft only: its reference scan is incomplete (it misses
+directory-prefix references and report-internal links), so do not run its
+emitted git commands as-is, and do not delete, move, stage, commit, or rewrite
+Git state with it.
 """
 from __future__ import annotations
 

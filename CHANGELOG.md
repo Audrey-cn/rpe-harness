@@ -15,6 +15,10 @@ remain under `reports/` and are never rewritten in place (see
 - Recent unreleased changes include Python `>=3.11` (CI matrix 3.11–3.14),
   hardened CI/release workflows with SHA256SUMS and OIDC trusted publishing
   readiness, and fail-closed Windows evolution/assets.
+- Historical reports were archived out of the main tree to the local orphan
+  branch `archive/reports-2026-12` (D6b-05); see
+  [reports/ARCHIVE_INDEX.md](reports/ARCHIVE_INDEX.md). Active evidence links
+  and the append-only 2.4.1 evidence package remain in the main tree.
 
 ## Released versions
 
@@ -23,7 +27,7 @@ remain under `reports/` and are never rewritten in place (see
 | [2.4.1](docs/releases/2.4.1.md) | 2026-12-12 | [中文](docs/releases/2.4.1.zh-CN.md) · [tag](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1). Fixes a POSIX read-only check that could release SQLite locks; no new runtime dependencies. Evidence: [reports/release-2.4.1](reports/release-2.4.1/CORRECTION.md). |
 | 2.4.0 | 2026-12-12 | [Release check failed](docs/releases/2.4.0.md) (withdrawn; tag kept for traceability, no Release assets). |
 | 2.3.2 | 2026-11-27 | [Historical long-horizon benchmark](reports/v2.3.2/long-horizon-benchmark/README.md) · [correction](reports/v2.3.2/long-horizon-benchmark/correction.json) (historical scoring; no bytes rewritten). |
-| 2.3.1 | — | Hardening round; see `reports/v2.3.1/`. |
+| 2.3.1 | — | Hardening round; historical records archived (see [reports/ARCHIVE_INDEX.md](reports/ARCHIVE_INDEX.md)). |
 | 2.1.0 | — | [120/120 fault-injection soak receipt](reports/v2.1.0/soak/README.md). |
 | 1.13.0 | — | [Release notes](docs/releases/1.13.0.md) |
 | 1.12.0 | — | [Release notes](docs/releases/1.12.0.md) |
