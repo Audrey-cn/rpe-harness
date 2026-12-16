@@ -18,6 +18,7 @@ import html
 import json
 import secrets
 import socket
+import sqlite3
 import sys
 import threading
 import time
@@ -27,11 +28,65 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from .host_api import HostAPI, TrustedHostAction
+from .proposal import render_review
 from .runtime import default_db_path
 from .storage import read_private_secret_file
 
 _LOOPBACK_HOSTS = frozenset({'127.0.0.1', 'localhost', '::1'})
 _SESSION_COOKIE = 'rpe_inbox_session'
+_FAILURE_STATUSES = frozenset({'forbidden', 'stale', 'conflict', 'revoked', 'unsupported',
+                               'needs_context', 'rejected', 'too_late', 'error'})
+
+
+def _error_payload(exc: Exception) -> dict[str, Any]:
+    return {'status': 'error',
+            'error_code': 'database_error' if isinstance(exc, sqlite3.Error) else 'runtime_error',
+            'error': str(exc)}
+
+
+def _localized_en(document: Any) -> str | None:
+    if not isinstance(document, dict) or 'source' not in document:
+        return None
+    try:
+        return render_review(document, locale='en')
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _outcome_details(result: dict[str, Any]) -> dict[str, Any]:
+    run = result.get('run') if isinstance(result.get('run'), dict) else {}
+    execution = (result.get('execution_result')
+                 if isinstance(result.get('execution_result'), dict) else {})
+    verification = run.get('verification') or execution.get('verification')
+    artifact = result.get('artifact') or run.get('artifact')
+    error = execution.get('error') or result.get('error')
+    status = result.get('status')
+    if error is None and status not in ('succeeded', 'cancelled', 'confirmed', 'awaiting_confirmation'):
+        error = result.get('reason') or result.get('error_code')
+    return {'status': status, 'artifact': artifact, 'verification': verification,
+            'delivery_verdict': result.get('delivery_verdict'), 'error': error}
+
+
+def _print_outcome(result: dict[str, Any]) -> None:
+    details = _outcome_details(result)
+    print(f"-> status: {details['status']}")
+    artifact = details['artifact']
+    if isinstance(artifact, dict) and artifact.get('path'):
+        print(f"   artifact: {artifact['path']}")
+        if artifact.get('sha256'):
+            print(f"   artifact_sha256: {artifact['sha256']}")
+    else:
+        print('   artifact: none')
+    verification = details['verification']
+    if isinstance(verification, dict):
+        print('   verification: ' + json.dumps(verification, ensure_ascii=False, sort_keys=True))
+    else:
+        print('   verification: none')
+    if details['delivery_verdict'] is not None:
+        print('   delivery_verdict: ' + json.dumps(details['delivery_verdict'], ensure_ascii=False,
+                                                    sort_keys=True))
+    error = details['error']
+    print('   error: ' + ('null' if error is None else json.dumps(error, ensure_ascii=False, sort_keys=True)))
 
 
 def list_pending(api: HostAPI, *, owner: str | None = None) -> list[dict[str, Any]]:
@@ -66,6 +121,7 @@ def list_pending(api: HostAPI, *, owner: str | None = None) -> list[dict[str, An
             'input_path': execution.get('input_path') if isinstance(execution, dict) else None,
             'output_path': execution.get('output_path') if isinstance(execution, dict) else None,
             'summary': proposal.get('summary') or (view.get('source') or {}).get('raw') or '',
+            'summary_en': _localized_en(proposal),
             'host_context': view.get('host_context') or {},
         })
     return pending
@@ -93,13 +149,20 @@ def list_recent(api: HostAPI, *, owner: str | None = None) -> list[dict[str, Any
         if view['status'] == 'awaiting_confirmation':
             continue
         draft = view.get('draft') or {}
-        result = view.get('run') or view.get('execution_result') or {}
+        proposal = view.get('proposal') or {}
+        run = view.get('run') or {}
+        result = run or view.get('execution_result') or {}
+        execution = view.get('execution_result') if isinstance(view.get('execution_result'), dict) else {}
         recent.append({
             'operation_id': view['operation_id'], 'owner': view['owner'],
             'generation': view['generation'], 'digest': view['digest'], 'status': view['status'],
             'capability': draft.get('capability'),
-            'summary': (view.get('proposal') or {}).get('summary') or (view.get('source') or {}).get('raw') or '',
-            'artifact': view.get('artifact'), 'error': result.get('error'),
+            'summary': proposal.get('summary') or (view.get('source') or {}).get('raw') or '',
+            'summary_en': _localized_en(proposal),
+            'artifact': view.get('artifact'),
+            'verification': run.get('verification') or execution.get('verification'),
+            'delivery_verdict': view.get('delivery_verdict'),
+            'error': result.get('error'),
         })
     return recent
 
@@ -360,7 +423,9 @@ async function act(endpoint, payload) {{
     const data = await res.json();
     const error = typeof data.error === 'string' ? data.error : data.error && (data.error.message || JSON.stringify(data.error));
     if (!res.ok) throw new Error(error || `HTTP ${{res.status}}`);
-    toast((data.status || 'done') + (error ? ': ' + error : '') + (data.artifact && data.artifact.path ? ' → ' + data.artifact.path : ''));
+    const verification = data.verification && typeof data.verification === 'object'
+      ? ' · verification=' + (data.verification.passed === true ? 'passed' : 'failed') : '';
+    toast((data.status || 'done') + verification + (error ? ': ' + error : '') + (data.artifact && data.artifact.path ? ' → ' + data.artifact.path : ''));
     await refresh();
   }} catch (error) {{
     toast('Error: ' + error.message);
@@ -391,6 +456,8 @@ function renderItems(id, items, pending) {{
     card.querySelector('.meta').textContent = `op: ${{item.operation_id}} · digest: ${{String(item.digest || '').slice(0,16)}}…`;
     const detail = [item.summary || '(no summary)'];
     if (item.error) detail.push(typeof item.error === 'string' ? item.error : JSON.stringify(item.error));
+    if (item.verification) detail.push('Verification: ' + (item.verification.passed === true ? 'passed' : 'failed'));
+    if (item.delivery_verdict) detail.push('Delivery verdict: ' + (item.delivery_verdict.passed === true ? 'passed' : 'failed'));
     if (item.artifact && item.artifact.path) detail.push('Artifact: ' + item.artifact.path);
     card.querySelector('pre').textContent = detail.join('\\n');
     if (pending) {{
@@ -525,6 +592,12 @@ class InboxHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if not self._trusted_request():
             return
+        try:
+            self._handle_get()
+        except (sqlite3.Error, RuntimeError) as exc:
+            self._send_json(500, _error_payload(exc))
+
+    def _handle_get(self) -> None:
         if self.path == '/':
             session = self._session()
             if session is None:
@@ -604,6 +677,8 @@ class InboxHandler(BaseHTTPRequestHandler):
             self._send_json(200, res)
         except (KeyError, ValueError, TypeError) as exc:
             self._send_json(400, {'error': str(exc)})
+        except (sqlite3.Error, RuntimeError) as exc:
+            self._send_json(500, _error_payload(exc))
 
 
 def _read_pairing_file(path: str) -> str:
@@ -629,9 +704,19 @@ def register_inbox(subparsers) -> None:
                        help='experimental 0600 bearer token file; NOT trusted human confirmation')
     inbox.add_argument('--pairing-ttl', type=float, default=120.0,
                        help='pairing code lifetime in seconds (max 600)')
+    inbox.add_argument('--locale', choices=('zh', 'en'), default='zh',
+                       help='review summary language for interactive CLI (presentation only)')
 
 
 def dispatch_inbox(args) -> dict[str, Any] | int:
+    try:
+        return _dispatch_inbox(args)
+    except (sqlite3.Error, RuntimeError) as exc:
+        print(json.dumps(_error_payload(exc), ensure_ascii=False))
+        return 2
+
+
+def _dispatch_inbox(args) -> dict[str, Any] | int:
     db_path = Path(args.db) if args.db else default_db_path()
     api = HostAPI(db_path)
     if args.web:
@@ -687,32 +772,57 @@ def dispatch_inbox(args) -> dict[str, Any] | int:
     if not pending:
         print('No pending operations awaiting confirmation.')
         return {'status': 'ok', 'pending': []}
+    locale = getattr(args, 'locale', 'zh')
     outcomes = []
+    failure = 0
     for item in pending:
         print(f"\n[{item['capability'] or 'task'}] op={item['operation_id']} owner={item['owner']} gen={item['generation']}")
         print(f"digest: {item['digest']}")
-        print(item['summary'])
-        choice = input('Action [a=approve&execute / c=cancel / s=skip / q=quit]: ').strip().lower()
+        print((item.get('summary_en') if locale == 'en' else None) or item['summary'])
+        try:
+            choice = input('Action [a=approve&execute / c=cancel / s=skip / q=quit]: ').strip().lower()
+        except EOFError:
+            break
         if choice == 'q':
             break
         if choice == 'a':
-            res = approve_and_execute(
-                api,
-                operation_id=item['operation_id'],
-                owner=item['owner'],
-                digest=item['digest'],
-                generation=item['generation'],
-                actor='local-inbox-cli',
-            )
-            print(f"-> {res.get('status')}")
+            try:
+                res = approve_and_execute(
+                    api,
+                    operation_id=item['operation_id'],
+                    owner=item['owner'],
+                    digest=item['digest'],
+                    generation=item['generation'],
+                    actor='local-inbox-cli',
+                )
+            except (sqlite3.Error, RuntimeError) as exc:
+                error = _error_payload(exc)
+                print(json.dumps(error, ensure_ascii=False))
+                outcomes.append(error)
+                failure = max(failure, 1)
+                continue
+            _print_outcome(res)
             outcomes.append(res)
+            if res.get('status') != 'succeeded':
+                failure = max(failure, 2 if res.get('status') in _FAILURE_STATUSES else 1)
         elif choice == 'c':
-            res = reject_operation(
-                api,
-                operation_id=item['operation_id'],
-                owner=item['owner'],
-                generation=item['generation'],
-            )
-            print(f"-> {res.get('status')}")
+            try:
+                res = reject_operation(
+                    api,
+                    operation_id=item['operation_id'],
+                    owner=item['owner'],
+                    generation=item['generation'],
+                )
+            except (sqlite3.Error, RuntimeError) as exc:
+                error = _error_payload(exc)
+                print(json.dumps(error, ensure_ascii=False))
+                outcomes.append(error)
+                failure = max(failure, 1)
+                continue
+            _print_outcome(res)
             outcomes.append(res)
+            if res.get('status') != 'cancelled':
+                failure = max(failure, 2 if res.get('status') in _FAILURE_STATUSES else 1)
+    if failure:
+        return failure
     return {'status': 'ok', 'processed': len(outcomes), 'outcomes': outcomes}
