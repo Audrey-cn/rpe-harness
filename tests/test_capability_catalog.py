@@ -10,6 +10,12 @@ def trusted_catalog(tmp_path):
     root = tmp_path / 'skills'
     shutil.copytree(Path(__file__).parent / 'fixtures/skills/productivity/xlsx',
                     root / 'productivity/xlsx')
+    # Git may check these text fixtures out as CRLF on Windows; the trusted
+    # adapter digest is over canonical LF bytes, independent of the host OS.
+    for fixture_file in root.rglob('*'):
+        if fixture_file.is_file():
+            fixture_file.write_text(fixture_file.read_text(encoding='utf-8'),
+                                    encoding='utf-8', newline='\n')
     skills = SkillCatalog(tmp_path / 'catalog.sqlite', tmp_path / 'owned')
     skills.sync(root)
     skills.trust_adapter('productivity/xlsx')
