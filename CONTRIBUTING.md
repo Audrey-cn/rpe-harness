@@ -55,7 +55,7 @@ and [SECURITY.md](SECURITY.md).
 pytest -p no:cacheprovider -q tests
 
 # Fast subset for docs and evidence changes
-pytest -p no:cacheprovider -q tests/test_docs_consistency.py tests/test_readme_examples.py tests/test_evidence_append_only.py
+pytest -p no:cacheprovider -q tests/test_docs_consistency.py tests/test_readme_examples.py tests/test_evidence_append_only.py tests/test_reports_archive.py
 
 # Lint (CI runs this over all source, test and tool directories)
 ruff check src tests scripts integrations examples
@@ -135,6 +135,17 @@ Good first checks for a fresh machine are the fast subset, then the full suite.
 - Do not rerun model benchmarks as part of a docs change. If a benchmark is
   rerun later, record prompts, raw responses, response-model identity and
   scoring version under a new file.
+- Historical reports not referenced by active docs, tests or scripts were
+  archived on 2026-12-16 to the local orphan branch `archive/reports-2026-12`
+  (D6b-05); paths, SHA-256 digests and restore commands are in
+  [reports/ARCHIVE_INDEX.md](reports/ARCHIVE_INDEX.md). Keep the main
+  `reports/` tree within the budget enforced by
+  `tests/test_reports_archive.py`: fewer than 200 tracked files, no `.whl` or
+  `.xml`, no file over 500 KB, and no `.log` outside the fixed release
+  evidence packages (`reports/release-2.4.1/` and `reports/release-2.4.0/`).
+  `.gitignore` blocks wheels, logs, XML and the five known large JSON records
+  from returning; archive unreferenced history instead of deleting or
+  rewriting it.
 
 ## Pull requests
 

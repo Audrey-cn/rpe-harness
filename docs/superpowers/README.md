@@ -2,7 +2,7 @@
 
 > **[ZH] 历史归档。** 本目录保留早期版本的实现计划与设计规格，仅供追溯当时的决策、术语与任务分解；它们**不是**当前文档、路线图或贡献指南。当前对外文档见 [README](../../README.md)、[CONTRIBUTING](../../CONTRIBUTING.md) 与 [CHANGELOG](../../CHANGELOG.md)。
 
-这些文件按原样保留历史内容，不随当前代码更新。旧计划里的命令、路径和接口可能已经失效或变更。
+这些文件按原样保留历史内容，不随当前代码更新。旧计划里的命令、路径和接口可能已经失效或变更。旧计划里提到的历史 `reports/` 路径大多已随 D6b-05 迁入本机 orphan 分支 `archive/reports-2026-12`，映射与恢复方式见 [reports/ARCHIVE_INDEX.md](../../reports/ARCHIVE_INDEX.md)。
 
 ## Plans (19)
 
@@ -49,3 +49,4 @@
 - [Architecture design record (1.6, historical)](../architecture.md)
 - [Release notes index](../../CHANGELOG.md)
 - [Evidence policy](../../reports/EVIDENCE_POLICY.md)
+- [Archived historical reports (archive index)](../../reports/ARCHIVE_INDEX.md)

@@ -363,6 +363,7 @@ We publish boundaries as openly as benchmarks:
 | Security policy & disclosure | [SECURITY.md](SECURITY.md) |
 | Release notes index | [CHANGELOG.md](CHANGELOG.md) · [docs/releases/2.4.1.md](docs/releases/2.4.1.md) |
 | Evidence policy (append-only) | [reports/EVIDENCE_POLICY.md](reports/EVIDENCE_POLICY.md) |
+| Archived historical reports (path → archive index) | [reports/ARCHIVE_INDEX.md](reports/ARCHIVE_INDEX.md) |
 | Architecture design record (1.6, historical) [ZH] | [docs/architecture.md](docs/architecture.md) |
 | Local JSON host-selected delivery walkthrough | [docs/host-selected-delivery.md](docs/host-selected-delivery.md) · [中文](docs/host-selected-delivery.zh-CN.md) |
 | Troubleshooting: status codes, exit codes, recovery [ZH] | [docs/troubleshooting.md](docs/troubleshooting.md) |

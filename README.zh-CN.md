@@ -363,6 +363,7 @@ const res = await trustedActions.executeTask({
 | 安全政策与披露 | [SECURITY.md](SECURITY.md) |
 | 发布说明索引 | [CHANGELOG.md](CHANGELOG.md) · [docs/releases/2.4.1.zh-CN.md](docs/releases/2.4.1.zh-CN.md) |
 | 证据策略（append-only） | [reports/EVIDENCE_POLICY.md](reports/EVIDENCE_POLICY.md) |
+| 历史报告归档索引（路径 → 归档位置与 SHA-256） | [reports/ARCHIVE_INDEX.md](reports/ARCHIVE_INDEX.md) |
 | 架构设计记录（1.6，历史，[ZH]） | [docs/architecture.md](docs/architecture.md) |
 | 本地 JSON 原文与已选文件交付示例（[ZH]） | [docs/host-selected-delivery.zh-CN.md](docs/host-selected-delivery.zh-CN.md) · [English](docs/host-selected-delivery.md) |
 | 故障排查：状态码、退出码与恢复（[ZH]） | [docs/troubleshooting.md](docs/troubleshooting.md) |

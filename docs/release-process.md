@@ -62,12 +62,13 @@ release is not published to PyPI/TestPyPI without explicit user confirmation
 - Stale local `dist/` directories may be deleted and regenerated at any time;
   nobody should install or certify an artifact from a working tree `dist/`
   without verifying the release `SHA256SUMS`.
-- Historical wheel files that are tracked under `reports/v1.*/artifacts/` and
-  `reports/v1.*/release/` (15 `.whl` files) are archived evidence for old
-  reports, not release assets. Moving or deleting them is Q6/D6b scope and
-  requires explicit confirmation; D7b does not delete or move them. Cleanup
-  target: no tracked wheel outside release assets or an accepted evidence
-  archive.
+- Historical wheel files from old reports were tracked under
+  `reports/v1.*/artifacts/` and `reports/v1.*/release/` (15 `.whl` files).
+  They were moved on 2026-12-16 to the local orphan archive branch
+  `archive/reports-2026-12` (D6b-05, Q6; see `reports/ARCHIVE_INDEX.md`).
+  No wheel is tracked under `reports/` in the main tree anymore, and
+  `.gitignore` blocks `reports/**/*.whl` from returning. Cleanup target: no
+  tracked wheel outside release assets or an accepted evidence archive.
 
 ## 4. Historical release record
 
