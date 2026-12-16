@@ -1,7 +1,7 @@
 # RPE-Harness 后续优化方向实施 TODO（2.5 → 2.6 → 3.0）
 
 **来源**：[多角色质量审查与后续优化方向设计稿](多角色质量审查与后续优化方向设计稿.md)  
-**基线**：`a468b7c49` / `v2.4.1` ｜ **制定日期**：2026-12-16 ｜ **状态**：Wave 1–3 与 D6b-05/D6b-06 已合入本地 `main` 并验收（待决策/未验证：D4-06、D8 运行、外部发布与实机）
+**基线**：`a468b7c49` / `v2.4.1` ｜ **制定日期**：2026-12-16 ｜ **状态**：Wave 1–3 与 D6b-05/D6b-06 已合入本地 `main`；D4-06 Windows A 支与 D8-01 MCSI 纪律已实施并完成本地/Windows 实机/WSL Linux 验证（见 [验收跟进报告](../acceptance-2026-12-16/FOLLOWUP-2026-12-16.md)）；D8 LLM 实验运行、外部发布、外部作者样本与 GitHub Actions 实际运行仍未启动/未验证
 
 ---
 
@@ -28,12 +28,12 @@
 | Q1 | 对外叙事 | 「本地可验证执行与审批内核」，能力寻址/MCSI 标研究预览，3.0 由实验决定 | 已按默认 |
 | Q2 | 安装渠道 | 按 TestPyPI→PyPI(OIDC) 准备并接入工作流；**实际向 PyPI/TestPyPI 发布前需再次确认并配置凭证**；DSH 明标 reference bridge，不发 npm | 外部写操作需确认 |
 | Q3 | experiments/integrations 移出 wheel | 2.6 保留私有子包 + 禁止新增外部引用；2.7/3.0 移除；适配器优先 package data + `importlib.resources` | |
-| Q4 | Windows evolution/assets | 2.5 按 B 支 fail-closed 声明；2.6 若选 A 支再实机与 CI | |
+| Q4 | Windows evolution/assets | 2.5 按 B 支 fail-closed 声明；2.6 采用 A 支：句柄级路径校验/有界轮询锁/junction 拒绝/实机与 CI 列表（2026-12-16 推进实施） | 已实施，D4-06 完成 |
 | Q5 | Python 最低版本 | `>=3.11`，矩阵 3.11–3.14；C-16 用兼容 3.11 的实现（或 `>=3.12` + `Path.is_junction` + 句柄校验） | D6a 执行 |
 | Q6 | reports 历史证据/旧 wheel 迁出 | 允许，保留索引与被引用报告；**实际迁移/删除历史文件前再次确认** | D6b 执行 |
 | Q7a | 威胁模型 | 同 UID shell 视为默认；全模式 fail-closed；0600 token 仅 experimental、非 trusted human confirmation、不计通过 | D2 执行 |
 | Q7b | 隔离投入 | 2.5 B 支 fail-closed + 文档推荐独立 OS 用户拓扑；2.6 再定 A 支 | |
-| Q7c | D8 预算上限与时间盒 | 2.6 后 4 周 timebox，预登记硬上限；**未批不启动** | 待批准 |
+| Q7c | D8 预算上限与时间盒 | 建议 4 周 timebox、预登记硬上限 340 会话（B2 双重复 460）；**D8-01 已提前实施；未批准启动 LLM 实验，不运行** | 运行待批准（见 [Q7C-DECISION.md](../preregistration-2026-12-16/Q7C-DECISION.md)） |
 | Q8 | 冻结扩张 | 2.5–2.6 冻结新宿主/红队/签名机制/xlsx 正则扩张 | 已按默认 |
 
 ---
@@ -211,14 +211,15 @@ D8 预登记（2.5/2.6 只做预登记，不改产品/MCSI 字段、不跑 LLM �
   - 内容：README/capabilities fail-closed 声明：evolution/assets 在 Windows 返回 unsupported，不运行、不承诺；删除无条件「Windows 子集全绿」表述；`sandbox_capabilities` 诚实输出保持。
   - 覆盖：C-16, C-21, C-22（作为 B 支背景）, C-13（已披露边界，不扩展）
   - 验收：Windows 上相关入口返回 `unsupported` 并有单测（在可运行环境或模拟分支）。
-- [ ] **D4-06 Windows A 支（仅当 Q4=A，2.6，2–3 人日）**
+- [x] **D4-06 Windows A 支（Q4=A，2026-12-16 实施）**
   - 内容：实机矩阵 macOS/Linux/Windows；把 evolution/assets/host_facade/proposal/review_execution_selection/recovery 测试纳入 Windows CI 并全绿；C-21 用 Windows 句柄级校验（如 `CreateFileW` + `FILE_FLAG_OPEN_REPARSE_POINT`、`GetFinalPathNameByHandle`），逐组件 `lstat` 仅辅助；C-22 `LK_NBLCK` 有界轮询 + 抖动 backoff（建议 50ms 指数至 2s、±20% 抖动）、默认 300s 可配、超时抛结构化 `lock_timeout`（可重试）、>10s 双进程长持有锁回归；C-16 拦 junction/reparse（`os.lstat`+`ctypes` 兼容 3.11；`Path.is_junction()` 仅 3.12+）；C-04 真实 Linux/Windows readiness 复验，非 darwin 不得 ready。
   - 覆盖：C-04, C-16, C-21, C-22
   - 验收：A 支实机全绿或维持 B 支声明；未完成不得宣称支持。
+  - 实施记录：新增跨平台无跟随目录权威 `safe_fs.py`（POSIX `dir_fd`/`O_NOFOLLOW`；Windows `CreateFileW` reparse-point 句柄 + `GetFinalPathNameByHandleW` 绑定 + `FileAttributeTagInfo`）；assets/evolution/路径绑定/只读存储/路径事实/技能目录/运行时/恢复入口改用句柄级或 reparse 校验；`file_lock.py` 改为 `LK_NBLCK` 有界轮询 + 50ms→2s ±20% 抖动、默认 300s（`RPE_LOCK_TIMEOUT` 可配）、结构化可重试 `lock_timeout` 与 >10s 双进程回归；`platform_support` 声明 evolution/assets 支持（Windows 仍 `host_acl_only` 且不对同 UID 提供隔离）；`tests/test_d4_windows_a.py`（NTFS junction）、`tests/test_d4_locks.py` 与 Windows 测试适配新增；`.github/workflows/ci.yml` Windows job 纳入 evolution/assets/host_facade/proposal/review_execution_selection/recovery/maintenance/D3/D4 测试。
 - [x] **D4-07 验收**
   - 内容：逐项 fail-before/pass-after；doctor 坏库非零；升级→snapshot→回退演练；未来 `user_version` 拒绝；C-28 全入口一致；C-25 超限/解压炸弹/读取次数/内存峰值；任何迁移不通过演练不得发布。
   - 验收：报告附测试清单与结果。
-- **D4 退出验收**：D4-00..D4-05、D4-07 完成（A 支视 Q4）；释放到共享库的写事务不再长时间持锁；所有只读入口统一。
+- **D4 退出验收**：D4-00..D4-07 完成（A 支 D4-06 于 2026-12-16 随 Q4=A 推进完成）；释放到共享库的写事务不再长时间持锁；所有只读入口统一。
 
 ### D5 契约 SDK 与适配器分发（P1 · 2.6 · 6–10 人日）
 
@@ -335,10 +336,11 @@ D8 预登记（2.5/2.6 只做预登记，不改产品/MCSI 字段、不跑 LLM �
 
 > 2.5/2.6 只准备预登记，不改产品/MCSI 字段、不跑 LLM 实验；实际运行在 2.6 退出后的独立 timebox（建议 4 周），预算/最大会话数由 Q7c 批准，未批不启动。MCSI 字段按研究预览弃用流程：保留读取兼容、标 deprecated，至少一个 minor 后移除。
 
-- [ ] **D8-01 MCSI 纪律（进入 timebox 时实施）**
+- [x] **D8-01 MCSI 纪律（2026-12-16 按用户「待决策项推进」提前实施；未运行 LLM 实验）**
   - 内容：移除/重命名自报 `context_tokens_saved` 与 500 字节 `is_minimal`（或改宿主观测字节）；统一 spec 与代码 16 KiB；`ContextStore.recover` 约束保留属性测试（按弃用流程）。
   - 覆盖：C-61
   - 验收：字段/上限一致；属性测试通过。
+  - 实施记录：`context_tokens_saved` 保留读取兼容并触发 `DeprecationWarning`、新状态不序列化该字段；`is_minimal()` 弃用并委托 `within_protocol_limit()`；新增宿主观测 `serialized_bytes()` 与 `MAX_SERIALIZED_BYTES = 16384`；`docs/mcsi-spec.md` 统一 ≤16 KiB；`tests/test_d8_mcsi.py` 增加弃用兼容与多随机种子约束保留属性测试；`reports/preregistration-2026-12-16/PREREGISTRATION.md` §6 追加提前实施记录。
 - [x] **D8-02 实验 A 预登记（C-65 修正，仅文档）**
   - 内容：4 能力（`tabular.deduplicate`、`tabular.filter`、`json.patch`、`json.normalize`；注明后两者为 contract_sdk 插件契约），每能力 6 个合法且有独立 oracle 的未见变体（不做固定叉乘；严格 JSON 下「内联注释」非法）；24 输入，配对双臂，每输入每臂 2 次重复 = 96 会话；分析单元 24 输入（重复为嵌套测量，预登记聚合/模型）；固定单一模型/Provider/版本/温度；主终点独立 oracle 产物 + 约束保留正确率，次终点模型可见输入 token、延迟、补取；预登记配对精确 CI 与 MDE（1 输入差异≈4.17pp，5pp 非劣界功效有限）；H1：正确率损失 ≤5pp 且 token 降幅 ≥30%，否则不成立并保留阴性。
   - 覆盖：C-65
@@ -415,16 +417,22 @@ D8 预登记（2.5/2.6 只做预登记，不改产品/MCSI 字段、不跑 LLM �
 | D2-01..07 | [x] | `claude/rpe-2-5-d2-trust-boundary-416add` → `rpe-2.5-integration`（合并 `3f5ee6022`；回归修复合并 `10d6f7fd2`） | `12d46ec97`（红测 `1f508c94d`→修复 `c062d9ada`→测试适配 `ebfc5267c`→文档）；D2 新测试 39 passed；合并后回归 578 passed；回归修复 `8372ad7ac` | 会话 d2-trust-boundary；Linux/Windows 与真实浏览器未实机 |
 | D6a-01..06 | [x] | `claude/rpe-2-5-d6a-ci-gates-582c2c` → `rpe-2.5-integration`（合并 `30dbf6607`） | `7325b2d5c`；收集 3,516 项覆盖 100%；全量 3465 passed / 51 skipped（会话报告）；合并后回归 578 passed | 会话 d6a-ci-gates；GitHub Actions 实跑与 PyPI/TestPyPI OIDC 配置未验证 |
 | D3-01..07 | [x] | `claude/rpe-2-5-d3-first-success-ea2e4b` → `rpe-2.5-integration`（合并 `3716359f9`） | `b16e65d33`（8 个主题提交）；D3 新测试+README 契约 47 passed；合并后回归 959 passed | 会话 d3-first-success；Linux/Windows 实机、完整 build-smoke venv 与 PyPI 发布未验证；4 个 native/sandbox 失败为真实 HOME 环境既有问题（干净 HOME 下 skip） |
-| D4-00..05,07 | [x] | `claude/rpe-2-5-d4-reliability-762bd1` → `rpe-2.5-integration`（合并 `009ccf08a`） | `18ebec5b6`（5 个提交）；迁移/回退演练记录；D4 新测试 24+ passed；合并后修复 `3b7a783c6`（test_json_runtime 适配 OSError 可重试语义）；合并后回归 959 passed | 会话 d4-reliability；D4-06 Windows A 支按 Q4 默认推迟；Windows/Linux 实机未验证 |
-| D4-06 | [ ] | 待 Q4 决定 | | Windows A 支（2.6 可选） |
+| D4-00..05,07 | [x] | `claude/rpe-2-5-d4-reliability-762bd1` → `rpe-2.5-integration`（合并 `009ccf08a`） | `18ebec5b6`（5 个提交）；迁移/回退演练记录；D4 新测试 24+ passed；合并后修复 `3b7a783c6`（test_json_runtime 适配 OSError 可重试语义）；合并后回归 959 passed | 会话 d4-reliability；D4-06 原按 Q4 默认推迟，2026-12-16 已另按 Q4=A 实施（见下行） |
+| D4-06 | [x] | 主线工作区（基于本地 `main` @ `f404bfd2e`，未提交/未 push） | 真实 Windows 11 `sv1-win`（Python 3.12.10）CI 同口径集合 911 passed / 23 skipped / 3 subtests（首轮发现并在后续轮次修复 `sandbox-exec` 路径模拟问题）；WSL Ubuntu 24.04 全量结果见跟进报告；本地定向 575 passed / 1 skipped（含新边界用例）；`ruff` 全通过 | 会话主线；验收跟进报告 `reports/acceptance-2026-12-16/FOLLOWUP-2026-12-16.md`；含 C-16/C-21/C-22/C-04、Linux bwrap 读写/遮蔽对等加固、Windows 超时清理重试 |
 | D7a-01..03 | [x] | `claude/rpe-2-5-d7a-import-gate-f279b4` → `rpe-2.5-integration`（合并 `98dc7753d`） | `64f3efe94`；55 项新测试；导入方向基线 53 条 / 0 新增 / 0 过期 | 会话 d7a-import-gate |
 | D5-01..06 | [x] | `claude/rpe-2-6-d5-contract-sdk-7861a9` → `rpe-2.5-integration`（合并 `aac28c8c1`） | `b14d4f6b6`（4 个提交）；新测试 53 passed；跨分支测试适配 `3333defce` | 会话 d5-contract-sdk；npm/PyPI 发布、外部作者小样本未验证 |
 | D7b-01..03 | [x] | `claude/rpe-2-6-d7b-surface-compat-2cbddc` → `rpe-2.5-integration`（合并 `d21c1d25b`） | `5f650d714`；surface/CLI/docs 子集 52 passed；跨分支测试适配 `3333defce` | 会话 d7b-surface-compat；22 个子命令分组（6 稳定 / 16 实验）；历史被跟踪 wheel 15 个待 Q6 |
 | D6b-01..04 | [x] | `claude/rpe-2-6-d6b-evidence-docs-04f668` → `rpe-2.5-integration`（合并 `fbc874272`） | `6114e8de7`；证据/文档测试 46 passed；`shasum -c` 55 项 OK；`git archive` 受控 manifest 通过；全量由主线补跑（Wave 3 3709 passed） | 会话 d6b-evidence-docs；D6b-06 见下一行 |
 | D6b-05, D6b-06 | [x] | `claude/rpe-2-6-d6b-05-reports-slim` → `rpe-2.5-integration` → `main`（合并 `46adac5bb`；`main` ff 自 `08f3dce19`） | `27bbc0f94`（迁移）/`1552e8dba`（执行记录）；归档分支 `archive/reports-2026-12` @ `60874bee91dcd785b48349659c34080bd41dde0f`；受控 reports 2070→122；索引映射 1951 条逐字节/哈希校验通过；定向 54 passed；最终全量 **3715 passed, 51 skipped, 3 subtests**（557.55s，干净 HOME，`46adac5bb`）；`verify_controlled` 55 OK（工作区与干净 `git archive`）；ruff 全通过 | 报告 `reports/acceptance-2026-12-16/REPORT.md`；`reports/repo-slimming-2026-12-16/MIGRATION.md`；`reports/ARCHIVE_INDEX.md`；归档含历史本机路径仅本机保存；未 push/未发布；Linux/Windows/CI 实机、新机器 CONTRIBUTING 实跑未验证 |
 | D8-02..04 | [x] | 主线（未开独立会话） | `reports/preregistration-2026-12-16/PREREGISTRATION.md`；A/B1/B2/C 预登记草案（未运行任何实验） | 运行待 Q7c 批准预算/timebox；阈值与样本量沿用设计稿与 TODO |
-| D8-01, D8-05 | [ ] | 待 timebox / Q7c | | MCSI 纪律在 timebox 开始时实施；启动门未批准 |
+| D8-01 | [x] | 主线工作区（基于本地 `main` @ `f404bfd2e`，未提交/未 push） | `tests/test_d8_mcsi.py` 等 MCSI/D8 定向 77 passed / 3 subtests；本地全量与 WSL 全量结果见跟进报告；`PREREGISTRATION.md` §6 追加实施记录 | 2026-12-16 按用户「待决策项推进」提前实施；未运行任何 LLM 实验 |
+| D8-05 | [ ] | 待 Q7c | `reports/preregistration-2026-12-16/Q7C-DECISION.md` | 未批准启动 LLM 实验；待用户提供模型/Provider、货币预算、timebox 起止日期、B2 真实语料/许可与预登记冻结确认 |
 | G3-01..06 | [ ] | | | 3.0 条件性 |
+
+**2026-12-16 残留风险处置验证回填（详见 [FOLLOWUP-2026-12-16.md](../acceptance-2026-12-16/FOLLOWUP-2026-12-16.md)）**：
+- 本机 macOS（干净 HOME）最终全量：`3762 passed, 58 skipped, 3 subtests passed`（560.29s，退出码 0）；构建冒烟（wheel+sdist 干净 venv）退出码 0，DSH Node E2E（使用项目 Python 3.12）`2 passed`。
+- 真实 Windows 11 `sv1-win`（CI 同口径 31 文件）：`911 passed, 23 skipped, 3 subtests passed`（718.70s，退出码 0）；复验中发现并修复超时后临时目录清理被 Windows 瞬时文件占用掩盖原始异常的问题（15 次连续定向回归 0 失败），并清理副设备复制残留的 AppleDouble `._*` 元数据文件。
+- WSL Ubuntu 24.04（真实 Linux 内核，bubblewrap 0.9.0）：`3631 passed, 189 skipped, 3 subtests passed`（1285.00s，退出码 0，0 failed）；复验中首轮 37 个平台相关失败已修复：Linux `bwrap` 写入范围与 Harness 包遮蔽对等加固、CLI help 宽度在旧 Python `argparse` 的差异，以及跨平台测试依赖 macOS 专属能力时缺少平台标记/平台就绪模拟的问题。
 
 合并后集成验证（Wave 2，2026-12-16，干净 HOME，Python 3.14.7）：`pytest -q tests` → **3652 passed, 51 skipped, 3 subtests passed**（597.37s）。
 

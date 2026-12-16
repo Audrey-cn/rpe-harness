@@ -93,7 +93,9 @@ def test_cached_http_directory_stays_stale_until_explicit_reload(tmp_path):
         assert prepare_json(server, tmp_path, session='after-reload')[0] == 200
 
 
-def test_cached_http_directory_detects_trust_revocation_without_reload(tmp_path):
+def test_cached_http_directory_detects_trust_revocation_without_reload(tmp_path, monkeypatch):
+    from rpe_harness import capability_catalog
+    monkeypatch.setattr(capability_catalog, 'platform_unavailable_reason', lambda entry: None)
     with live_server(tmp_path, trusted=True) as (server, skills, _):
         address = server.server_address
         assert call(address, '/capabilities/resolve', {'capability': 'xlsx.inspect'})[1]['status'] == 'ready'

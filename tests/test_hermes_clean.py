@@ -566,6 +566,8 @@ def test_parent_controller_rechecks_catalog_authority(clean, monkeypatch):
     assert not (clean['workspace'] / 'out.csv').exists()
 
 
+@pytest.mark.skipif(sys.platform != 'darwin' or not Path('/usr/bin/sandbox-exec').is_file(),
+                    reason='native xlsx helper requires macOS sandbox-exec')
 def test_parent_controller_rechecks_revoked_xlsx_skill_after_understanding(clean, monkeypatch):
     import shutil
     from openpyxl import Workbook

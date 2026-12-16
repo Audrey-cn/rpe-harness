@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+import os
 import sqlite3
 
 import pytest
@@ -211,6 +212,11 @@ def test_worker_admission_failure_after_claim_is_terminal_and_cannot_republish(t
     kwargs = {}
     if failure == 'interpreter':
         kwargs['python'] = tmp_path / 'missing-python'
+    elif os.name == 'nt':
+        import rpe_harness.proposal as proposal_module
+        def unavailable(*args, **kwargs):
+            raise ValueError('bound directory changed after validation')
+        monkeypatch.setattr(proposal_module, '_worker_lock', unavailable)
     else:
         def unavailable(*args, **kwargs):
             raise ValueError('bound directory changed after validation')
@@ -263,12 +269,21 @@ def test_directory_swap_after_claim_is_rejected_before_worker_publication(tmp_pa
     store = ProposalStore(tmp_path / 'state.sqlite')
     confirmation = store.confirm(proposal['proposal_id'], session_id='s',
         expected_proposal_sha256=proposal['proposal_sha256'], actor='simulated_fixture_reviewer')
-    original = BoundExecution.capture
-    def raced(*args, **kwargs):
-        (tmp_path / 'out').rename(tmp_path / 'old-out')
-        (tmp_path / 'out').mkdir()
-        return original(*args, **kwargs)
-    monkeypatch.setattr(BoundExecution, 'capture', raced)
+    if os.name == 'nt':
+        import rpe_harness.proposal as proposal_module
+        original_worker = proposal_module._execute_worker
+        def raced_worker(*args, **kwargs):
+            (tmp_path / 'out').rename(tmp_path / 'old-out')
+            (tmp_path / 'out').mkdir()
+            return original_worker(*args, **kwargs)
+        monkeypatch.setattr(proposal_module, '_execute_worker', raced_worker)
+    else:
+        original = BoundExecution.capture
+        def raced(*args, **kwargs):
+            (tmp_path / 'out').rename(tmp_path / 'old-out')
+            (tmp_path / 'out').mkdir()
+            return original(*args, **kwargs)
+        monkeypatch.setattr(BoundExecution, 'capture', raced)
     result = store.execute(confirmation['confirmation_id'], session_id='s', workspace=tmp_path)
     assert result['status'] == 'failed'
     assert not (tmp_path / 'out/out.json').exists()
@@ -276,11 +291,16 @@ def test_directory_swap_after_claim_is_rejected_before_worker_publication(tmp_pa
 
 
 def test_shared_worker_lock_wait_is_bounded_and_consumed_as_terminal_failure(tmp_path):
-    import fcntl
+    from rpe_harness.file_lock import lock_exclusive, unlock
     store, _, confirmation = confirmed(tmp_path)
-    with (tmp_path / 'state.sqlite.review-worker.lock').open('wb') as locked:
-        fcntl.flock(locked, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        result = store.execute(confirmation['confirmation_id'], session_id='s', workspace=tmp_path, timeout=1)
+    lock_path = tmp_path / 'state.sqlite.review-worker.lock'
+    lock_path.touch()
+    with lock_path.open('a+b') as locked:
+        lock_exclusive(locked, blocking=False)
+        try:
+            result = store.execute(confirmation['confirmation_id'], session_id='s', workspace=tmp_path, timeout=1)
+        finally:
+            unlock(locked)
     assert result['status'] == 'failed' and result['error']['code'] == 'harness_timeout'
     assert result['worker_cleanup']['cleanup_complete']
     assert store.execute(confirmation['confirmation_id'], session_id='s', workspace=tmp_path) == result

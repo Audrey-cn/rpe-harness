@@ -5,6 +5,7 @@ import json
 import time
 from pathlib import Path
 
+from ..safe_fs import is_link_or_reparse
 from ..tasks import plan_from_dict, verify_plan
 from ..storage import RunStore, canonical_json
 from .store import EvolutionStore, digest
@@ -54,7 +55,8 @@ def _inspect_feedback(run_id, runs):
                 or verification.get('input_sha256') != plan.input_sha256):
             return None
         source, output = Path(plan.input_path), Path(plan.output_path)
-        if (source.is_symlink() or output.is_symlink() or not source.is_file() or not output.is_file()
+        if (is_link_or_reparse(source) or is_link_or_reparse(output)
+                or not source.is_file() or not output.is_file()
                 or artifact.get('sha256') != verification.get('output_sha256')):
             return None
         if plan.capability != 'json.normalize' and (

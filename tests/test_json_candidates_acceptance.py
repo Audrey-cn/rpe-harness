@@ -181,7 +181,7 @@ def test_json_and_csv_read_budgets_are_enforced_during_source_read(tmp_path, mon
 def test_missing_platform_is_a_real_failure_before_any_false_rejection(tmp_path, monkeypatch):
     acceptance = module()
     from rpe_harness.evolution import sandbox
-    monkeypatch.setattr(sandbox.sys, 'platform', 'linux')
+    monkeypatch.setattr(sandbox.sys, 'platform', 'unsupported-platform')
     checks = acceptance.replay_acceptance(scope(tmp_path), example(), 'json_executor')
     assert checks[0]['passed'] is False
     assert checks[0]['candidate_invoked'] is False

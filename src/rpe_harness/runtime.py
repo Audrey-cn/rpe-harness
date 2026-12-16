@@ -11,6 +11,7 @@ from .bridge import EventToStateConverter
 from .capability import CapabilityRouter, SkillEntry
 from .causal_graph import CausalGraph
 from .mcsi import CausalState, TaskType
+from .safe_fs import is_link_or_reparse
 from .storage import RunCancelled, RunStore, canonical_json, is_transient_error
 from .contracts import ExecutionPlan
 from .tasks import plan_from_request, prepare_plan, verify_plan, artifact_metrics
@@ -177,8 +178,8 @@ class HarnessRuntime:
                 raise ValueError(f'{name} must be an absolute path')
             params[name] = Path(value)
         source, target = params['input_path'], params['output_path']
-        if not source.is_file() or source.is_symlink():
-            raise ValueError('input must be an existing regular file, not a symlink')
+        if not source.is_file() or is_link_or_reparse(source):
+            raise ValueError('input must be an existing regular file, not a symlink or junction')
         fmt = source.suffix.lower().lstrip('.')
         if fmt not in BUILTIN_IDS or state.input_format != fmt or target.suffix.lower() != f'.{fmt}':
             raise ValueError('input/output extensions and state.input_format must match csv or xlsx')

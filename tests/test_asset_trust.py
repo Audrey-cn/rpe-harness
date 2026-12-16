@@ -6,13 +6,38 @@ import copy
 import hashlib
 import importlib
 import json
+import os
 import re
+import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 
 
 KEY_TYPE = "progenitor-rsa-pkcs1-sha256-v1"
+
+
+def _find_openssl():
+    found = shutil.which("openssl")
+    if found:
+        return found
+    git = shutil.which("git")
+    roots = []
+    if git:
+        roots.append(Path(git).resolve().parent.parent)
+    for env in ("ProgramFiles", "ProgramFiles(x86)"):
+        if os.environ.get(env):
+            roots.append(Path(os.environ[env]) / "Git")
+    for root in roots:
+        for relative in ("usr/bin/openssl.exe", "usr/bin/openssl"):
+            candidate = root / relative
+            if candidate.is_file():
+                return str(candidate)
+    return "openssl"
+
+
+OPENSSL = _find_openssl()
 
 
 def _canonical(value):
@@ -29,11 +54,11 @@ def generate_test_identity(directory):
     directory.mkdir(parents=True, exist_ok=True)
     private = directory / "private.pem"
     public = directory / "public.pem"
-    subprocess.run(["openssl", "genrsa", "-out", str(private), "2048"],
+    subprocess.run([OPENSSL, "genrsa", "-out", str(private), "2048"],
                    check=True, capture_output=True)
-    subprocess.run(["openssl", "rsa", "-in", str(private), "-pubout", "-out", str(public)],
+    subprocess.run([OPENSSL, "rsa", "-in", str(private), "-pubout", "-out", str(public)],
                    check=True, capture_output=True)
-    description = subprocess.run(["openssl", "rsa", "-in", str(private), "-text", "-noout"],
+    description = subprocess.run([OPENSSL, "rsa", "-in", str(private), "-text", "-noout"],
                                  check=True, capture_output=True, text=True).stdout
 
     def component(name):
@@ -107,10 +132,10 @@ def test_signatures_interoperate_with_openssl(api, signing_key, policy, tmp_path
     value = envelope["signature"]["value"]
     raw = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
     signature.write_bytes(raw.rjust(256, b"\0"))
-    checked = subprocess.run(["openssl", "dgst", "-sha256", "-verify", str(public),
+    checked = subprocess.run([OPENSSL, "dgst", "-sha256", "-verify", str(public),
                               "-signature", str(signature), str(message)], capture_output=True)
     assert checked.returncode == 0, checked.stderr
-    subprocess.run(["openssl", "dgst", "-sha256", "-sign", str(private),
+    subprocess.run([OPENSSL, "dgst", "-sha256", "-sign", str(private),
                     "-out", str(signature), str(message)], check=True, capture_output=True)
     envelope["signature"]["value"] = _integer(int.from_bytes(signature.read_bytes(), "big"))
     assert _verify(api, envelope, policy)["passed"]
@@ -249,7 +274,7 @@ def test_old_scope_less_signature_is_not_new_trust(api, signing_key, policy, tmp
     message = tmp_path / "legacy.json"
     signature_file = tmp_path / "legacy.sig"
     message.write_bytes(_canonical(payload))
-    subprocess.run(["openssl", "dgst", "-sha256", "-sign", str(signing_key[1]),
+    subprocess.run([OPENSSL, "dgst", "-sha256", "-sign", str(signing_key[1]),
                     "-out", str(signature_file), str(message)], check=True, capture_output=True)
     payload["signature"] = {"schema_version": "akashic.signature/v1", "key_type": KEY_TYPE,
                             "algorithm": "rsa-pkcs1-sha256",

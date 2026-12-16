@@ -69,6 +69,8 @@ def test_host_settings_rejects_unsafe_or_invalid_file_without_secret(tmp_path, f
     assert SECRET not in str(caught.value)
 
 
+@pytest.mark.skipif(sys.platform != 'darwin' or not Path('/usr/bin/sandbox-exec').is_file(),
+                    reason='macOS isolated host launcher required')
 @pytest.mark.parametrize('explicit', [False, True])
 def test_session_uses_explicit_settings_or_unchanged_default_reader(tmp_path, monkeypatch, explicit):
     from rpe_harness.integrations import hermes_session

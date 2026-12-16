@@ -13,6 +13,7 @@ from pathlib import Path
 
 from ..storage import canonical_json, _read_only_database_path
 from ..path_binding import read_regular_file
+from ..safe_fs import Directory, is_reparse_stat, path_has_reparse_or_symlink
 
 
 def digest(value) -> str:
@@ -24,12 +25,12 @@ class EvolutionStore:
     def __init__(self, db_path, owned_root=None):
         self._read_only = False
         submitted = Path(db_path).expanduser()
-        if submitted.is_symlink():
+        if path_has_reparse_or_symlink(submitted):
             raise ValueError('evolution database must not be a symlink')
         self.path = submitted.resolve()
         if owned_root is not None:
             supplied_root = Path(owned_root).expanduser()
-            if supplied_root.is_symlink() or not self.path.is_relative_to(supplied_root.resolve()):
+            if path_has_reparse_or_symlink(supplied_root) or not self.path.is_relative_to(supplied_root.resolve()):
                 raise ValueError('evolution database must be inside an owned_root without symlinks')
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as db:
@@ -76,7 +77,7 @@ class EvolutionStore:
             saved = db.execute("SELECT value FROM evolution_meta WHERE key='owned_root'").fetchone()
             root = Path(owned_root).expanduser() if owned_root else (
                 Path(saved['value']) if saved else self.path.parent)
-            if root.is_symlink():
+            if path_has_reparse_or_symlink(root):
                 raise ValueError('owned_root must not be a symlink')
             self.owned_root = root.resolve()
             if not self.path.is_relative_to(self.owned_root):
@@ -93,7 +94,6 @@ class EvolutionStore:
     @classmethod
     def read_only(cls, db_path):
         """Read an initialized store without migrations, recovery, leases or feedback writes."""
-        from ..path_binding import _directory
         view = cls.__new__(cls)
         view.path = _read_only_database_path(db_path)
         view._read_only = True
@@ -104,8 +104,11 @@ class EvolutionStore:
         view.owned_root = Path(saved['value'])
         if not view.owned_root.is_absolute() or not view.path.is_relative_to(view.owned_root):
             raise ValueError('evolution database must be inside its saved owned_root')
-        root_descriptor = _directory(view.owned_root)
-        os.close(root_descriptor)
+        try:
+            with Directory.open(view.owned_root):
+                pass
+        except OSError as error:
+            raise ValueError('owned_root must not be a symlink or reparse point') from error
         return view
 
     @contextmanager
@@ -143,8 +146,12 @@ class EvolutionStore:
         cursor = self.owned_root
         for part in path.relative_to(self.owned_root).parts:
             cursor /= part
-            if cursor.is_symlink():
-                raise ValueError('candidate paths must not contain symlinks')
+            try:
+                info = os.lstat(cursor)
+            except FileNotFoundError:
+                continue
+            if is_reparse_stat(info):
+                raise ValueError('candidate paths must not contain symlinks or reparse points')
         return path
 
     def write_artifact(self, content: bytes, suffix: str) -> tuple[str, str]:
@@ -152,28 +159,15 @@ class EvolutionStore:
             raise ValueError('read-only evolution inspection cannot write artifacts')
         content_hash = digest(content)
         directory = self.owned_path(self.owned_root / 'evolution-artifacts')
-        directory.mkdir(exist_ok=True)
         path = self.owned_path(directory / (content_hash + suffix))
-        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0)
-        try:
-            fd = os.open(path, flags, 0o400)
-        except FileExistsError:
-            if digest(read_regular_file(path, max_bytes=max(1, len(content)))) != content_hash:
-                raise ValueError('immutable candidate artifact is corrupt')
-        else:
+        with Directory.open(directory, create=True) as target_dir:
             try:
-                with os.fdopen(fd, 'wb') as handle:
-                    handle.write(content)
-                    handle.flush()
-                    os.fsync(handle.fileno())
-            except BaseException:
-                path.unlink(missing_ok=True)
-                raise
-            directory_fd = os.open(directory, os.O_RDONLY)
-            try:
-                os.fsync(directory_fd)
-            finally:
-                os.close(directory_fd)
+                target_dir.write_new(path.name, content, 0o400)
+            except FileExistsError:
+                if digest(read_regular_file(path, max_bytes=max(1, len(content)))) != content_hash:
+                    raise ValueError('immutable candidate artifact is corrupt')
+            else:
+                target_dir.fsync()
         return str(path), content_hash
 
     def read_artifact(self, record) -> bytes:

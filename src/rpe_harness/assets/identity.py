@@ -29,8 +29,8 @@ import hashlib
 import json
 import math
 import os
+from pathlib import Path
 import re
-import stat
 
 
 KEY_TYPE = "progenitor-rsa-pkcs1-sha256-v1"
@@ -118,15 +118,13 @@ def load_local_json(source: dict | str | os.PathLike) -> dict:
         return source
     if not isinstance(source, (str, os.PathLike)):
         raise ValueError("invalid_json_source")
-    descriptor = None
+    from ..safe_fs import read_regular_file_secure
     try:
-        descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        metadata = os.fstat(descriptor)
-        if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > MAX_JSON_BYTES:
-            raise ValueError("invalid_json_file")
-        with os.fdopen(descriptor, "rb") as stream:
-            descriptor = None
-            content = stream.read(MAX_JSON_BYTES + 1)
+        target = Path(os.path.abspath(Path(source).expanduser()))
+        try:
+            content = read_regular_file_secure(target, MAX_JSON_BYTES + 1)
+        except (OSError, ValueError) as error:
+            raise ValueError("invalid_json_file") from error
         if len(content) > MAX_JSON_BYTES:
             raise ValueError("document_too_large")
         result = json.loads(content, object_pairs_hook=_unique_object)
@@ -134,9 +132,6 @@ def load_local_json(source: dict | str | os.PathLike) -> dict:
         return result
     except (OSError, UnicodeError, TypeError, RecursionError) as error:
         raise ValueError("invalid_json_file") from error
-    finally:
-        if descriptor is not None:
-            os.close(descriptor)
 
 
 def int_to_b64u(value: int) -> str:

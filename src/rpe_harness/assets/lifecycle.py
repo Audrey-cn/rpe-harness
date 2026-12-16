@@ -147,19 +147,18 @@ def export_version(version_id, db_path, destination, *, identity=None):
     validate_manifest(manifest)
     signature = sign_envelope(manifest, identity, scope='capability-package') if identity else None
     target = Path(os.path.abspath(Path(destination).expanduser()))
-    # Create and write relative to the same descriptor; an existing directory is never reused.
-    with _directory(target.parent) as parent_fd:
-        os.mkdir(target.name, 0o700, dir_fd=parent_fd)
-        directory_fd = os.open(target.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
-                               dir_fd=parent_fd)
+    # Create and write relative to the same authority; an existing directory is never reused.
+    with _directory(target.parent) as parent_dir:
+        parent_dir.mkdir(target.name)
+        export_dir = parent_dir.open_dir(target.name)
         try:
-            _write_at(directory_fd, suffix, content)
-            _write_at(directory_fd, 'manifest.json', canonical_json(manifest).encode())
+            _write_at(export_dir, suffix, content)
+            _write_at(export_dir, 'manifest.json', canonical_json(manifest).encode())
             if signature is not None:
-                _write_at(directory_fd, 'signature.json', canonical_json(signature).encode())
-            os.fsync(directory_fd)
-            os.fsync(parent_fd)
+                _write_at(export_dir, 'signature.json', canonical_json(signature).encode())
+            export_dir.fsync()
+            parent_dir.fsync()
         finally:
-            os.close(directory_fd)
+            export_dir.close()
     return {'exported': True, 'package_path': str(target), 'content_sha256': digest(content),
             'signed': signature is not None, 'locally_validated': True}

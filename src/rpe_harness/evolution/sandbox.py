@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ctypes
+import contextlib
 import errno
 import hashlib
 import json
@@ -11,6 +12,7 @@ try:
     import resource
 except ImportError:  # Windows
     resource = None
+import shutil
 import signal
 import stat
 import subprocess
@@ -309,23 +311,33 @@ def sandbox_capabilities() -> dict[str, object]:
 
 
 def _bwrap_command(job: Path, driver: Path, code: Path,
-                   input_copy: Path | None = None) -> list[str]:
-    import shutil
+                   input_copy: Path | None = None,
+                   writable_dir: Path | None = None) -> list[str]:
     bwrap = shutil.which('bwrap')
     if not bwrap:
         raise RuntimeError('candidate filesystem/network sandbox is unavailable')
     cmd = [bwrap, '--unshare-net', '--die-with-parent', '--proc', '/proc', '--dev', '/dev']
     if _bwrap_pid_namespace_supported(bwrap):
         cmd.insert(1, '--unshare-pid')
+    mounted = []
     for ro in ('/usr', '/lib', '/lib64', '/bin', '/etc/alternatives', sys.base_prefix, sys.prefix):
         p = Path(ro)
         if p.exists():
             cmd.extend(['--ro-bind', str(p), str(p)])
-    cmd.extend(['--bind', str(job), str(job)])
+            mounted.append(p.resolve())
+    cmd.extend(['--ro-bind', str(job), str(job)])
+    if writable_dir is not None:
+        cmd.extend(['--bind', str(writable_dir), str(writable_dir)])
     if input_copy is not None:
-        # Overlay the writable job-directory bind with a read-only file mount.
+        # Overlay the job-directory bind with a read-only file mount.
         # chmod alone cannot freeze a file owned by the untrusted child user.
         cmd.extend(['--ro-bind', str(input_copy), str(input_copy)])
+    package_dir = Path(__file__).resolve().parents[1]
+    if any(root == package_dir or root in package_dir.parents for root in mounted):
+        # Match the macOS profile: the candidate never reads Harness internals.
+        mask = job / '.empty'
+        mask.mkdir(exist_ok=True)
+        cmd.extend(['--ro-bind', str(mask), str(package_dir)])
     cmd.extend(['--chdir', str(job), sys.executable, '-I', '-B', str(driver), str(code)])
     return cmd
 
@@ -370,6 +382,29 @@ def _linux_process_tree_resident_bytes(pid: int) -> int | None:
     return total if observed else None
 
 
+@contextlib.contextmanager
+def _owned_temporary_directory(directory, prefix):
+    name = tempfile.mkdtemp(prefix=prefix, dir=directory)
+    try:
+        yield name
+    finally:
+        # Windows may briefly keep a terminated child's redirected log open
+        # (for example while a scanner touches it); never mask the real result.
+        for attempt in range(40):
+            try:
+                shutil.rmtree(name)
+                break
+            except FileNotFoundError:
+                break
+            except PermissionError:
+                if os.name != 'nt':
+                    raise
+                if attempt == 39:
+                    shutil.rmtree(name, ignore_errors=True)
+                else:
+                    time.sleep(0.05)
+
+
 def run_candidate(content: bytes, plan: dict, owned_root, *, timeout=3.0,
                   memory_limit_bytes=MAX_RESIDENT_BYTES) -> bytes:
     """Accept only a bounded, regular staging file from an OS-contained child."""
@@ -403,10 +438,16 @@ def run_candidate(content: bytes, plan: dict, owned_root, *, timeout=3.0,
         raise ValueError('sandbox root must not be a symlink')
     directory.mkdir(parents=True, exist_ok=True)
     suffix = 'json' if is_json else 'csv'
-    with tempfile.TemporaryDirectory(prefix=suffix + '-', dir=directory) as name:
+    with _owned_temporary_directory(directory, suffix + '-') as name:
         job = Path(name).resolve()
         input_copy, code, driver = job / ('input.' + suffix), job / 'candidate.py', job / 'driver.py'
         staging, log = job / ('staging.' + suffix), job / 'child.log'
+        writable_dir = None
+        if backend == 'linux-bwrap':
+            # Keep job/code/input/driver read-only; only staging's directory is writable.
+            writable_dir = job / 'out'
+            writable_dir.mkdir()
+            staging = writable_dir / ('staging.' + suffix)
         input_copy.write_bytes(data)
         code.write_bytes(content)
         driver.write_text(_DRIVER, encoding='utf-8')
@@ -480,7 +521,7 @@ def run_candidate(content: bytes, plan: dict, owned_root, *, timeout=3.0,
                 child_argv = ['/usr/bin/sandbox-exec', '-p', profile,
                               str(Path(sys.executable).resolve()), '-I', '-B', str(driver), str(code)]
             else:
-                child_argv = _bwrap_command(job, driver, code, input_copy)
+                child_argv = _bwrap_command(job, driver, code, input_copy, writable_dir)
             with packet.open('rb') as incoming, log.open('wb') as outgoing:
                 proc = subprocess.Popen(child_argv,
                                         stdin=incoming, stdout=outgoing, stderr=subprocess.STDOUT,

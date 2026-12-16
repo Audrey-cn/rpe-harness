@@ -640,8 +640,6 @@ def run_hermes_session(prompt, workspace, db_path, *, tool_enabled, owner_root,
                        review_profile=None, host_settings=None):
     if type(max_turns) is not int or not 1 <= max_turns <= 12:
         raise ValueError('max_turns must be an integer between 1 and 12')
-    if sys.platform != 'darwin' or not Path('/usr/bin/sandbox-exec').exists():
-        raise ValueError('isolated host launcher requires macOS sandbox-exec')
     if not isinstance(prompt, str) or not prompt.strip() or len(prompt.encode()) > 1_048_576:
         raise ValueError('prompt must be nonempty and at most 1 MiB')
     if not 1 <= timeout <= 1800:
@@ -694,6 +692,8 @@ def run_hermes_session(prompt, workspace, db_path, *, tool_enabled, owner_root,
     owner_root, workspace = Path(owner_root).resolve(), Path(workspace).resolve()
     if not workspace.is_dir():
         raise ValueError('workspace must be an existing directory')
+    if sys.platform != 'darwin' or not Path('/usr/bin/sandbox-exec').exists():
+        raise ValueError('isolated host launcher requires macOS sandbox-exec')
     original_prompt_sha = hashlib.sha256(prompt.encode()).hexdigest()
     public_contract_sha = None
     if public_contract == 'clean' or entry_mode == 'clean':

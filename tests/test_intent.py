@@ -172,10 +172,12 @@ def test_source_constraints_cannot_be_omitted_or_malformed(tmp_path):
         session_id='s', source_ref='r', source_facts={'constraints': 42})['status'] == 'rejected'
 
 
-def test_xlsx_binding_is_parent_owned_and_current_revocation_invalidates_state(tmp_path):
+def test_xlsx_binding_is_parent_owned_and_current_revocation_invalidates_state(tmp_path, monkeypatch):
     from test_capability_catalog import trusted_catalog
     from openpyxl import Workbook
+    from rpe_harness import capability_catalog
     from rpe_harness.intent import MinimalStateStore, interpret_intent
+    monkeypatch.setattr(capability_catalog, 'platform_unavailable_reason', lambda entry: None)
     catalog, skills = trusted_catalog(tmp_path)
     workbook = Workbook()
     workbook.active.append(['id', 'value'])

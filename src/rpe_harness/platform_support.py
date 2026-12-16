@@ -1,8 +1,8 @@
-"""Platform support boundary (D4-05).
+"""Platform support boundary (D4-06).
 
-2.5 runs the evolution/assets upgrade loop only on POSIX hosts. On Windows
-those verbs fail closed with a structured declaration: they run nothing and
-promise nothing, while the fixed built-in contracts stay available.
+The 2.5 release declared evolution/assets unsupported on Windows (D4-05).
+The 2.6 A branch makes the same no-follow directory authority portable with
+Windows handle-level validation, so the verbs are supported where tested.
 """
 from __future__ import annotations
 
@@ -15,12 +15,8 @@ def is_windows():
 
 
 def unsupported_evolution_assets():
-    """Declare Windows unsupported for evolution/assets; None where supported."""
-    if not is_windows():
-        return None
-    return {'status': 'unsupported', 'error_code': 'unsupported_platform',
-            'reason': 'evolution and assets are POSIX-only in 2.5; '
-                      'built-in contracts remain available on Windows'}
+    """Declare evolution/assets unsupported; None where supported (all platforms in 2.6)."""
+    return None
 
 
 def evolution_assets_status():

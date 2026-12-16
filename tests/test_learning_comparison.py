@@ -627,6 +627,7 @@ def test_native_write_file_requires_actual_verified_bound_result(tmp_path,monkey
     assert result['workflow_verified'] is (proof=='verified')
 
 
+@pytest.mark.skipif(not Path('/usr/bin/sandbox-exec').exists(),reason='macOS sandbox boundary')
 def test_host_read_boundary_blocks_prior_sibling_experiment(tmp_path, monkeypatch):
     import subprocess
     import sys

@@ -346,6 +346,8 @@ def test_tampered_persisted_state_cannot_execute(configured):
     assert not (env['workspace'] / 'out.csv').exists()
 
 
+@pytest.mark.skipif(sys.platform != 'darwin' or not Path('/usr/bin/sandbox-exec').is_file(),
+                    reason='native xlsx helper requires macOS sandbox-exec')
 @pytest.mark.parametrize('configured', ['trusted'], indirect=True)
 def test_trusted_xlsx_helper_executes_and_gate_rechecks_binding(configured):
     env = configured
@@ -368,6 +370,8 @@ def test_trusted_xlsx_helper_executes_and_gate_rechecks_binding(configured):
     assert verdict['execution_kind'] == 'native_helper'
 
 
+@pytest.mark.skipif(sys.platform != 'darwin' or not Path('/usr/bin/sandbox-exec').is_file(),
+                    reason='native xlsx adapter requires macOS sandbox-exec')
 @pytest.mark.parametrize('configured', ['trusted'], indirect=True)
 def test_trusted_skill_source_change_revokes_prepared_address(configured):
     env = configured

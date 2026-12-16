@@ -18,14 +18,14 @@ def write_validation_report(report_path, report, bundle_path):
     bundle = Path(os.path.abspath(Path(bundle_path).expanduser()))
     if target.is_relative_to(bundle):
         raise ValueError('validation report must be outside the release bundle')
-    with _directory(target.parent) as fd:
+    with _directory(target.parent) as directory:
         try:
-            os.stat(target.name, dir_fd=fd, follow_symlinks=False)
+            directory.stat(target.name)
         except FileNotFoundError:
             pass
         else:
             raise ValueError('report destination already exists')
-        _write_at(fd, target.name, canonical_json(report))
+        _write_at(directory, target.name, canonical_json(report))
 
 
 def main(argv=None):

@@ -14,7 +14,20 @@ remain under `reports/` and are never rewritten in place (see
 - Progress, scope and acceptance evidence: [direction-review TODO ledger](reports/direction-review-2026-12-16/TODO.md).
 - Recent unreleased changes include Python `>=3.11` (CI matrix 3.11–3.14),
   hardened CI/release workflows with SHA256SUMS and OIDC trusted publishing
-  readiness, and fail-closed Windows evolution/assets.
+  readiness, D4-06 Windows A-branch support for evolution/assets (handle-level
+  no-follow/reparse-point validation, bounded jittered polling locks with
+  structured retryable `lock_timeout`, declared `host_acl_only` Windows limits),
+  and D8-01 MCSI research-preview discipline (deprecated self-reported
+  `context_tokens_saved`, 16 KiB protocol bound unified with the spec,
+  host-observed `serialized_bytes()`, constraint-preservation tests; no LLM
+  experiments were run).
+- Secondary-device verification hardened the Linux `bwrap` candidate boundary
+  to match the macOS contract (read-only job directory, writable staging
+  subdirectory only, Harness package masked when mounted under the interpreter
+  prefix), made sandbox temporary-directory cleanup tolerate transient Windows
+  handle release after timeout without masking the original result, normalized
+  top-level CLI help column widths across supported Python versions, and made
+  the full Linux/Windows test suites platform-aware.
 - Historical reports were archived out of the main tree to the local orphan
   branch `archive/reports-2026-12` (D6b-05); see
   [reports/ARCHIVE_INDEX.md](reports/ARCHIVE_INDEX.md). Active evidence links

@@ -255,10 +255,12 @@ def test_nonready_current_source_cannot_be_upgraded_by_a_complete_model_proposal
     assert 'request' not in result and not (tmp_path / 'out.json').exists()
 
 
-def test_source_xlsx_binding_is_inserted_by_catalog_and_current_revocation_blocks_resolve(tmp_path):
+def test_source_xlsx_binding_is_inserted_by_catalog_and_current_revocation_blocks_resolve(tmp_path, monkeypatch):
     from openpyxl import Workbook
     from test_capability_catalog import trusted_catalog
+    from rpe_harness import capability_catalog
     from rpe_harness.requirements import SourceStateStore, source_document, interpret_source_intent
+    monkeypatch.setattr(capability_catalog, 'platform_unavailable_reason', lambda entry: None)
     catalog, skills = trusted_catalog(tmp_path)
     book = Workbook()
     book.active.append(['id', 'value'])

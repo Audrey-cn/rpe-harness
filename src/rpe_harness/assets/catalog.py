@@ -11,6 +11,7 @@ import uuid
 
 from ..evolution.candidates import current_revisions
 from ..evolution.store import EvolutionStore, digest
+from ..safe_fs import is_reparse_stat
 from .identity import canonical_json, sign_envelope
 from .lifecycle import export_version
 from .manifest import (MAX_CONTENT, MAX_JSON, _directory, _json, _read_at, _read_file,
@@ -72,8 +73,8 @@ def _package_at(fd, prefix):
     return manifest, signature, content, manifest_raw, signature_raw, asset_id
 
 
-def _exact_tree(fd, expected_files):
-    """Inspect only bounded expected trees through directory descriptors, never symlinks."""
+def _exact_tree(directory, expected_files):
+    """Inspect only bounded expected trees through no-follow directory authority."""
     expected = {}
     for relative in expected_files:
         parts = relative.split('/')
@@ -87,25 +88,23 @@ def _exact_tree(fd, expected_files):
                 raise ValueError('bundle file/directory collision')
             expected.setdefault(head, set()).add('/'.join(parts[1:]))
     seen = set()
-    with os.scandir(fd) as children:
-        for child in children:
-            name = child.name
-            if name not in expected or name in seen:
-                raise ValueError('bundle contains extra files or directories')
-            seen.add(name)
-            metadata = os.stat(name, dir_fd=fd, follow_symlinks=False)
-            descendants = expected[name]
-            if descendants is None:
-                if not stat.S_ISREG(metadata.st_mode):
-                    raise ValueError('bundle file is special or a symlink')
-            else:
-                if not stat.S_ISDIR(metadata.st_mode):
-                    raise ValueError('bundle directory is special or a symlink')
-                nested = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
-                try:
-                    _exact_tree(nested, descendants)
-                finally:
-                    os.close(nested)
+    for name in directory.list_names():
+        if name not in expected or name in seen:
+            raise ValueError('bundle contains extra files or directories')
+        seen.add(name)
+        metadata = directory.stat_checked(name)
+        descendants = expected[name]
+        if descendants is None:
+            if not stat.S_ISREG(metadata.st_mode):
+                raise ValueError('bundle file is special or a symlink')
+        else:
+            if not stat.S_ISDIR(metadata.st_mode):
+                raise ValueError('bundle directory is special or a symlink')
+            nested = directory.open_dir(name)
+            try:
+                _exact_tree(nested, descendants)
+            finally:
+                nested.close()
     if seen != set(expected):
         raise ValueError('bundle files or directories are missing')
 
@@ -179,11 +178,10 @@ def _acceptance(packages, owned_root):
     parent = Path(os.path.abspath(Path(owned_root).expanduser()))
     with _directory(parent) as fd:
         stage = 'registry-acceptance-' + uuid.uuid4().hex
-        os.mkdir(stage, 0o700, dir_fd=fd)
+        fd.mkdir(stage)
         root = parent / stage
-        stage_fd = os.open(stage, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
-        stage_inode = os.fstat(stage_fd).st_ino
-        os.close(stage_fd)
+        with fd.open_dir(stage) as stage_dir:
+            stage_identity = stage_dir.identity
         try:
             result = []
             for manifest, content in packages:
@@ -198,7 +196,7 @@ def _acceptance(packages, owned_root):
                     raise ValueError('independent acceptance failed: ' + str(checks[-1].get('error')))
             return result
         finally:
-            _remove_owned_stage(fd, stage, stage_inode)
+            _remove_owned_stage(fd, stage, stage_identity)
 
 
 def validate_release_bundle(bundle, *, keyring, mode='integrity', owned_root=None):
@@ -257,43 +255,54 @@ def validate_release_bundle(bundle, *, keyring, mode='integrity', owned_root=Non
     return report
 
 
-def _remove_owned_stage(parent_fd, name, expected_inode):
+def _remove_owned_stage(parent, name, expected_identity):
     """Remove our unshared random stage, never a replacement at its former name."""
     try:
-        fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent_fd)
+        stage = parent.open_dir(name)
     except FileNotFoundError:
         return
     try:
-        if os.fstat(fd).st_ino != expected_inode:
+        if stage.identity != expected_identity:
             raise ValueError('owned stage was replaced; refusing cleanup')
-        with os.scandir(fd) as children:
-            for child in children:
-                metadata = os.stat(child.name, dir_fd=fd, follow_symlinks=False)
-                if stat.S_ISDIR(metadata.st_mode):
-                    _remove_owned_stage(fd, child.name, metadata.st_ino)
-                else:
-                    os.unlink(child.name, dir_fd=fd)
+        for child_name in stage.list_names():
+            metadata = stage.stat(child_name)
+            if is_reparse_stat(metadata):
+                stage.unlink(child_name)
+            elif stat.S_ISDIR(metadata.st_mode):
+                _remove_owned_stage(stage, child_name,
+                                    (metadata.st_dev, metadata.st_ino))
+            else:
+                stage.unlink(child_name)
     finally:
-        os.close(fd)
+        stage.close()
     # Check ownership again before removing the directory entry.
-    if os.stat(name, dir_fd=parent_fd, follow_symlinks=False).st_ino != expected_inode:
-        raise ValueError('owned stage was replaced; refusing cleanup')
-    os.rmdir(name, dir_fd=parent_fd)
+    parent.rmdir(name, expected_identity=expected_identity)
 
 
-def _bound_directory(fd, name, source_fd):
-    expected = os.fstat(source_fd)
-    current = os.stat(name, dir_fd=fd, follow_symlinks=False)
+def _bound_directory(directory, name, source_dir):
+    expected = source_dir.identity
+    current = directory.stat_checked(name)
     if (not stat.S_ISDIR(current.st_mode)
-            or (current.st_dev, current.st_ino) != (expected.st_dev, expected.st_ino)):
+            or (current.st_dev, current.st_ino) != expected):
         raise ValueError('stage directory identity changed; refusing unvalidated replacement')
 
 
-def _publish_exclusive(fd, source, destination, *, source_fd=None):
+def _publish_exclusive(directory, source, destination, *, source_dir=None):
     # Parent directories are trusted. These checks bind observed identities around rename;
     # they cannot make pathname rename immune to an arbitrary same-UID concurrent attacker.
-    if source_fd is not None:
-        _bound_directory(fd, source, source_fd)
+    if source_dir is not None:
+        _bound_directory(directory, source, source_dir)
+    if directory._windows:
+        try:
+            directory.stat(destination)
+        except FileNotFoundError:
+            pass
+        else:
+            raise FileExistsError('release destination already exists')
+        os.rename(directory.child_path(source), directory.child_path(destination))
+        if source_dir is not None:
+            _bound_directory(directory, destination, source_dir)
+        return
     library = ctypes.CDLL(None, use_errno=True)
     if sys.platform == 'darwin':
         rename = getattr(library, 'renameatx_np', None)
@@ -308,14 +317,14 @@ def _publish_exclusive(fd, source, destination, *, source_fd=None):
     rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p,
                        ctypes.c_uint]
     rename.restype = ctypes.c_int
-    if rename(fd, os.fsencode(source), fd, os.fsencode(destination), flag) != 0:
+    if rename(directory.fd, os.fsencode(source), directory.fd, os.fsencode(destination), flag) != 0:
         code = ctypes.get_errno()
         if code == errno.EEXIST:
             raise FileExistsError('release destination already exists')
         raise OSError(code, 'exclusive release directory publication failed')
-    if source_fd is not None:
-        _bound_directory(fd, destination, source_fd)
-    os.fsync(fd)
+    if source_dir is not None:
+        _bound_directory(directory, destination, source_dir)
+    directory.fsync()
 
 
 def build_release_bundle(version_ids, db_path, destination, *, creator_identity,
@@ -341,21 +350,20 @@ def build_release_bundle(version_ids, db_path, destination, *, creator_identity,
     target = Path(os.path.abspath(Path(destination).expanduser()))
     with _directory(target.parent) as parent_fd:
         try:
-            os.stat(target.name, dir_fd=parent_fd, follow_symlinks=False)
+            parent_fd.stat(target.name)
         except FileNotFoundError:
             pass
         else:
             raise FileExistsError('release destination already exists')
         stage = '.rpe-registry-stage-' + uuid.uuid4().hex
-        os.mkdir(stage, 0o700, dir_fd=parent_fd)
+        parent_fd.mkdir(stage)
         stage_path = target.parent / stage
-        stage_fd = os.open(stage, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent_fd)
-        stage_inode = os.fstat(stage_fd).st_ino
+        stage_dir = parent_fd.open_dir(stage)
+        stage_identity = stage_dir.identity
         published = False
         try:
-            os.mkdir('packages', 0o700, dir_fd=stage_fd)
-            packages_fd = os.open('packages', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
-                                  dir_fd=stage_fd)
+            stage_dir.mkdir('packages')
+            packages_dir = stage_dir.open_dir('packages')
             try:
                 entries = []
                 for number, version in enumerate(versions):
@@ -363,9 +371,9 @@ def build_release_bundle(version_ids, db_path, destination, *, creator_identity,
                     export_version(version['version_id'], store.path, stage_path / 'packages' / temporary,
                                    identity=creator_identity)
                     manifest, signature, _, manifest_raw, signature_raw, asset_id = _package_at(
-                        stage_fd, 'packages/' + temporary)
+                        stage_dir, 'packages/' + temporary)
                     verdict = _origin(signature, policy, 'capability-package', 'creator')
-                    _publish_exclusive(packages_fd, temporary, asset_id)
+                    _publish_exclusive(packages_dir, temporary, asset_id)
                     entries.append({'name': manifest['name'], 'asset_id': asset_id,
                         'package_path': 'packages/' + asset_id,
                         'manifest_sha256': digest(manifest_raw),
@@ -374,7 +382,7 @@ def build_release_bundle(version_ids, db_path, destination, *, creator_identity,
                         'creator_key_id': verdict['key_id'], 'source_version_id': version['version_id'],
                         'certificate_sha256': version['validation_hash']})
             finally:
-                os.close(packages_fd)
+                packages_dir.close()
             entries.sort(key=lambda item: item['name'])
             audit = {'schema_version': 'rpe.registry-export-audit/v1',
                      'producer_version': __version__, 'revisions': revisions,
@@ -385,23 +393,23 @@ def build_release_bundle(version_ids, db_path, destination, *, creator_identity,
                           'package_integrity': 'passed', 'creator_signature': 'passed'}
                          for entry in entries]}
             audit_raw = canonical_json(audit)
-            _write_at(stage_fd, 'audit.json', audit_raw)
+            _write_at(stage_dir, 'audit.json', audit_raw)
             document = {'schema_version': 'rpe.registry-catalog/v1',
                         'producer': {'name': 'rpe-harness', 'version': __version__,
                                      'revisions': revisions},
                         'audit_file': 'audit.json', 'audit_sha256': digest(audit_raw), 'entries': entries}
             _catalog_schema(document)
             envelope = sign_envelope(document, registry_identity, scope='registry-index')
-            _write_at(stage_fd, 'catalog.json', canonical_json(envelope))
+            _write_at(stage_dir, 'catalog.json', canonical_json(envelope))
             result = validate_release_bundle(stage_path, keyring=keyring)
             if result['passed'] is not True:
                 raise ValueError('built release failed integrity: ' + result.get('error', 'unknown'))
-            os.fsync(stage_fd)
-            _publish_exclusive(parent_fd, stage, target.name, source_fd=stage_fd)
+            stage_dir.fsync()
+            _publish_exclusive(parent_fd, stage, target.name, source_dir=stage_dir)
             published = True
             return {'built': True, 'bundle_path': str(target), 'entries': entries,
                     'published': False, 'activated': False, 'integrity': result}
         finally:
-            os.close(stage_fd)
+            stage_dir.close()
             if not published:
-                _remove_owned_stage(parent_fd, stage, stage_inode)
+                _remove_owned_stage(parent_fd, stage, stage_identity)

@@ -4,7 +4,6 @@ from __future__ import annotations
 import os
 import ast
 import math
-import pwd
 import shutil
 import tempfile
 import time
@@ -12,7 +11,8 @@ import uuid
 from pathlib import Path
 
 from ..integrations.hermes_session import run_hermes_session, SessionObservationError
-from ..path_binding import _directory, read_regular_file
+from ..path_binding import read_regular_file
+from ..safe_fs import Directory, path_has_reparse_or_symlink
 from ..storage import RunStore, canonical_json
 from .candidates import propose_candidate
 from .cycle import inspect_verified_feedback
@@ -57,7 +57,11 @@ def _deny_read_roots():
     import_root = Path(__file__).resolve().parents[2]
     current = import_root.parent if import_root.name == 'src' else import_root / 'rpe_harness'
     # The OS account home remains stable when test/host HOME is isolated.
-    account_home = Path(pwd.getpwuid(os.getuid()).pw_dir)
+    if os.name == 'nt':
+        account_home = Path(os.environ.get('USERPROFILE') or Path.home())
+    else:
+        import pwd
+        account_home = Path(pwd.getpwuid(os.getuid()).pw_dir)
     primary = account_home / '项目' / 'rpe-harness'
     return list(dict.fromkeys([current, primary, account_home / '.codex' / 'worktrees']))
 
@@ -155,44 +159,28 @@ def _host_error(result):
 def _evidence_directory(root):
     directory = root / 'evidence' / 'worker'
     for path in (root / 'evidence', directory):
-        if path.is_symlink():
-            raise ValueError('worker report directory must not be a symlink')
+        if path_has_reparse_or_symlink(path):
+            raise ValueError('worker report directory must not be a symlink or junction')
         path.mkdir(exist_ok=True)
     return directory
 
 
 def _write_report(root, report):
     directory = _evidence_directory(root)
-    fd = _directory(directory)
     name = report['worker_id'] + '.json'
     report['report_path'] = str(directory / name)
-    try:
-        destination = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
-                              0o600, dir_fd=fd)
-        with os.fdopen(destination, 'wb') as stream:
-            stream.write(canonical_json(report).encode('utf-8'))
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.fsync(fd)
-    finally:
-        os.close(fd)
+    with Directory.open(directory) as target_dir:
+        target_dir.write_new(name, canonical_json(report).encode('utf-8'), 0o600)
+        target_dir.fsync()
 
 
 def _retain_code(root, report, raw):
     """Persist original bytes with exclusive creation before private cleanup."""
     directory = _evidence_directory(root)
-    fd = _directory(directory)
     name = report['worker_id'] + '.py'
-    try:
-        destination = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
-                              0o400, dir_fd=fd)
-        with os.fdopen(destination, 'wb') as stream:
-            stream.write(raw)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.fsync(fd)
-    finally:
-        os.close(fd)
+    with Directory.open(directory) as target_dir:
+        target_dir.write_new(name, raw, 0o400)
+        target_dir.fsync()
     report.update(code_artifact_path=str(directory / name), code_artifact_sha256=digest(raw),
                   candidate_sha256=digest(raw))
     try:
@@ -364,16 +352,19 @@ def run_proposal_worker(db_path, owned_root, *, kind='json_executor', timeout=12
     denied = list(dict.fromkeys([*_deny_read_roots(), *(Path(path).resolve() for path in deny_read_roots)]))
     root = Path(os.path.abspath(Path(owned_root).expanduser()))
     database = Path(os.path.abspath(Path(db_path).expanduser()))
-    if root.is_symlink() or database.is_symlink() or not database.is_relative_to(root):
-        raise ValueError('worker database must be inside its owned_root without symlinks')
+    if (path_has_reparse_or_symlink(root) or path_has_reparse_or_symlink(database)
+            or not database.is_relative_to(root)):
+        raise ValueError('worker database must be inside its owned_root without symlinks or junctions')
     # Reject forged exports and changed evidence before any owned directory write.
     training_packet = validate_training_packet(database, training_packet) if training_packet is not None else None
     if not root.exists():
-        parent = _directory(root.parent)
-        os.close(parent)
-        root.mkdir(mode=0o700)
-    descriptor = _directory(root)
-    os.close(descriptor)
+        with Directory.open(root.parent) as parent:
+            try:
+                parent.mkdir(root.name, mode=0o700)
+            except FileExistsError:
+                pass
+    with Directory.open(root):
+        pass
     if database.exists():
         with RunStore.read_only(database).connect() as db:
             if db.execute("SELECT 1 FROM sqlite_master WHERE name='evolution_meta'").fetchone():
