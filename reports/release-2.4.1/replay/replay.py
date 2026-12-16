@@ -1,5 +1,6 @@
 """Replay the December engineering corpus against an installed 2.4.1 wheel, offline."""
 import argparse
+import importlib.util
 import io
 import json
 from pathlib import Path
@@ -10,9 +11,18 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
-ORIGINAL = HERE.parents[1] / 'engineering-stress-2026-12-12'
+_BUNDLED = HERE / 'inputs'
+_LEGACY = HERE.parents[1] / 'engineering-stress-2026-12-12'
+ORIGINAL = _BUNDLED if (_BUNDLED / 'stress.py').is_file() else _LEGACY
+ROOT = HERE.parents[2]
 sys.path.insert(0, str(ORIGINAL))
-from stress import (MATRIX, ROOT, VERSIONS, batch, ci_paths, digest, identity,  # noqa: E402
+_draft_path = ORIGINAL / 'compare_delivery_stage.py'
+if _draft_path.is_file():
+    _spec = importlib.util.spec_from_file_location('compare_delivery_stage', _draft_path)
+    _draft = importlib.util.module_from_spec(_spec)
+    sys.modules.setdefault('compare_delivery_stage', _draft)
+    _spec.loader.exec_module(_draft)
+from stress import (MATRIX, VERSIONS, batch, ci_paths, digest, identity,  # noqa: E402
                     inventory, json_case, require, results)
 from faults import check as fault  # noqa: E402
 
@@ -126,7 +136,7 @@ def main():
         fault.HERE = Path(temp).resolve()
         inputs, corpus = freeze(fault.HERE, args.uaek)
         report = dict(script_sha256=digest(Path(__file__).read_bytes()), protocol=hashes,
-                      draft_helper_sha256=digest((ROOT / 'scripts/compare_delivery_stage.py').read_bytes()),
+                      draft_helper_sha256=digest((ORIGINAL / 'compare_delivery_stage.py').read_bytes()),
                       trees=VERSIONS, material_commit=MATERIAL, installations=dict(base=base))
         if args.preflight:
             print('Baseline and all 12 material fingerprints checked. No workload executed.')

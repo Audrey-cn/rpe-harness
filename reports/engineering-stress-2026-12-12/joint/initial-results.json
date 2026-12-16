@@ -1,0 +1,291 @@
+{
+  "rpe_version": "2.4.0",
+  "sources": [
+    {
+      "tag": "v2.3.2",
+      "tag_commit": "863f57b2388a74fec8dd398f6412e17d7708bddc",
+      "base": "e8dd019fb16c43fe750ee9ac23054a6cf5650bdc",
+      "source_sha256": "47686a48f9949d7945312b35a9b951bb6463e0a154eb3ace01875c1f61d6e0fd",
+      "overlap": [
+        "src/rpe_harness/cli.py",
+        "src/rpe_harness/host_cli.py",
+        "src/rpe_harness/operations.py",
+        "src/rpe_harness/proposal.py"
+      ]
+    },
+    {
+      "tag": "v0.3.0.dev1",
+      "tag_commit": "95d0ab9538a3c04c84c71adeb2b1b8ec869a62c9",
+      "base": "b127819a3ea314f3f3d478fa5ae51138aceeda5b",
+      "source_sha256": "07c6bcc819ee4cb5717f4d23cf5174ef98ddb5ff99f5fca042d92c4ef1684857",
+      "overlap": [
+        "src/cli.py",
+        "src/evidence/rpe_csv.py",
+        "src/evidence/task_cost.py",
+        "src/workflow/csv_binding_cache.py",
+        "src/workflow/csv_intent.py",
+        "src/workflow/handoff_batch.py",
+        "src/workflow/portable_handoff.py",
+        "src/workflow/release_inventory_sources.py"
+      ]
+    }
+  ],
+  "script_sha256": "75d22389a21cbf28ba0be4b66ba4ff2436176bd2986913974e314a7e4894ed92",
+  "helper_sha256": "18336ab2f4a7d11587405280e4e3a5050dd215f95c12d0f41a0e0e014a737cfe",
+  "recipe_sha256": "71d27076e92f6bda7b061507372a992ff2eb3aeee1d4380a5fa7db6a6b57249a",
+  "simulated_approvals": true,
+  "product_model_calls": 0,
+  "reused": 5,
+  "rejected_migrations": 10,
+  "cases": [
+    {
+      "case": "rpe-prior_only",
+      "counts": [
+        66,
+        33,
+        23
+      ],
+      "modules": [
+        "src/rpe_harness/experiments/review_comparison.py",
+        "src/rpe_harness/mcp_server.py",
+        "src/rpe_harness/host_api.py",
+        "src/rpe_harness/review_selection.py",
+        "src/rpe_harness/runtime.py",
+        "src/rpe_harness/storage.py",
+        "src/rpe_harness/semantic_skills.py",
+        "src/rpe_harness/skill_cli.py",
+        "src/rpe_harness/local_claude.py",
+        "src/rpe_harness/experiments/review_v111_comparison.py",
+        "src/rpe_harness/integrations/hermes_session.py",
+        "src/rpe_harness/json_limits.py",
+        "src/rpe_harness/skill_catalog.py",
+        "src/rpe_harness/csv_preview.py",
+        "src/rpe_harness/integrations/hermes_skills.py",
+        "src/rpe_harness/integrations/hermes_review.py",
+        "src/rpe_harness/integrations/review_skills.py",
+        "src/rpe_harness/address_cli.py",
+        "src/rpe_harness/context.py",
+        "src/rpe_harness/contract_sdk.py",
+        "src/rpe_harness/intent.py",
+        "src/rpe_harness/review_context.py",
+        "src/rpe_harness/skill_inspection.py"
+      ],
+      "digests": {
+        "source": "b73b9d12ad872ea3af26009075b77b21c46541151dc42325e208f0beb0ff2846",
+        "intermediate": "bc1d0442fab8681f7aabac45f4c7e3dab53d37d00533188b55e76e0d7191a9b7",
+        "artifact": "3663f33d690389d4e165a6dca7a5b1d01d5363f9c68601272e870278ed6ad1a9"
+      },
+      "seconds": 1.06535,
+      "runs": [
+        "325443cea7b148b68395606b4a005658",
+        "616a9309473c4221b7d2f1af7ca41de5"
+      ],
+      "confirmations": [
+        "ef11d73b1058c9a2dc9c1179535067d158f5492f3ed65bc7aadd675d14363bc4",
+        "10eb0b0accbcc5e0573ff1933c863db17fac1ebb6b5f81f94bc541cfb4f2085c"
+      ]
+    },
+    {
+      "case": "rpe-prior",
+      "counts": [
+        66,
+        56,
+        27
+      ],
+      "modules": [
+        "src/rpe_harness/experiments/review_comparison.py",
+        "src/rpe_harness/mcp_server.py",
+        "src/rpe_harness/proposal.py",
+        "src/rpe_harness/host_api.py",
+        "src/rpe_harness/host_cli.py",
+        "src/rpe_harness/review_selection.py",
+        "src/rpe_harness/runtime.py",
+        "src/rpe_harness/storage.py",
+        "src/rpe_harness/semantic_skills.py",
+        "src/rpe_harness/skill_cli.py",
+        "src/rpe_harness/local_claude.py",
+        "src/rpe_harness/experiments/review_v111_comparison.py",
+        "src/rpe_harness/integrations/hermes_session.py",
+        "src/rpe_harness/json_limits.py",
+        "src/rpe_harness/skill_catalog.py",
+        "src/rpe_harness/cli.py",
+        "src/rpe_harness/csv_preview.py",
+        "src/rpe_harness/integrations/hermes_skills.py",
+        "src/rpe_harness/integrations/hermes_review.py",
+        "src/rpe_harness/integrations/review_skills.py",
+        "src/rpe_harness/address_cli.py",
+        "src/rpe_harness/context.py",
+        "src/rpe_harness/contract_sdk.py",
+        "src/rpe_harness/intent.py",
+        "src/rpe_harness/operations.py",
+        "src/rpe_harness/review_context.py",
+        "src/rpe_harness/skill_inspection.py"
+      ],
+      "digests": {
+        "source": "b73b9d12ad872ea3af26009075b77b21c46541151dc42325e208f0beb0ff2846",
+        "intermediate": "ed61ae3a9b3f2cd97bec7c340e5d7c4619ad94f4653cb38364fa1c7a426b3632",
+        "artifact": "61e891b8351e1014846cb99acfb7e9e207670fad1c7aa705bbe992aa705c7d59"
+      },
+      "seconds": 1.41905,
+      "runs": [
+        "4a360a79dbe6401e9feb5bd344312f3b",
+        "7125f7517bc84ddf9eecac6db4b8007f"
+      ],
+      "confirmations": [
+        "66dd7254ee07adc7cfb5f06c04965a1cc297ab3f3c781e55336a59cec103e1d3",
+        "85758952e601e6bc8dd15eebc214551437f46a848798b1d90c2bc6abe6fb1ff7"
+      ]
+    },
+    {
+      "case": "rpe-current",
+      "counts": [
+        66,
+        33,
+        10
+      ],
+      "modules": [
+        "src/rpe_harness/__init__.py",
+        "src/rpe_harness/cli.py",
+        "src/rpe_harness/delivery.py",
+        "src/rpe_harness/host_cli.py",
+        "src/rpe_harness/integrations/hermes.py",
+        "src/rpe_harness/integrations/hermes_broker.py",
+        "src/rpe_harness/integrations/hermes_delivery.py",
+        "src/rpe_harness/operations.py",
+        "src/rpe_harness/proposal.py",
+        "src/rpe_harness/review_values.py"
+      ],
+      "digests": {
+        "source": "b73b9d12ad872ea3af26009075b77b21c46541151dc42325e208f0beb0ff2846",
+        "intermediate": "bc1d0442fab8681f7aabac45f4c7e3dab53d37d00533188b55e76e0d7191a9b7",
+        "artifact": "2b875f5518b5bce4ddcb05ad3da2ce4fe034021393988c9f22b9185b6592d224"
+      },
+      "seconds": 1.42551,
+      "runs": [
+        "a383388e757142d4b86d3b15a106432f",
+        "41cdc37f520e4afa95880db1e5488f6b"
+      ],
+      "confirmations": [
+        "8c628db8d898081389b8c62f6f472442ad4d7a5b148cf7cb3657feb9bacbbc8d",
+        "23d28cad189fbea026c7060994dc2ab54e748da0960f3eb23aa343b26b97cfb6"
+      ]
+    },
+    {
+      "case": "uaek-prior_only",
+      "counts": [
+        53,
+        23,
+        14
+      ],
+      "modules": [
+        "src/workflow/inventory_resume.py",
+        "src/workflow/release_inventory.py",
+        "src/workflow/csv_intent_flow.py",
+        "src/workflow/handoff.py",
+        "src/workflow/planner_response.py",
+        "src/workflow/sqlite_archive.py",
+        "src/evidence/recipe_cost.py",
+        "src/workflow/__init__.py",
+        "src/workflow/csv_template.py",
+        "src/evidence/__init__.py",
+        "src/evidence/cli.py",
+        "src/evidence/csv_order.py",
+        "src/evidence/rpe_json.py",
+        "src/evidence/handoff.py"
+      ],
+      "digests": {
+        "source": "309b8d8c79a29bf233486c0479112b5da6619646f35d446d3175df539fc61695",
+        "intermediate": "79d40669c55fde5559927f27ac7369ca5061103082b94ce064d0c077972f9c76",
+        "artifact": "de4190c1f5732c24945dfee9288e527c04495fbbff3618e742404cbec0d242be"
+      },
+      "seconds": 1.43506,
+      "runs": [
+        "5b5049552eab48378e7fa6e27ed872d2",
+        "c18df2fb68f94a008962a3b8ac187a0d"
+      ],
+      "confirmations": [
+        "3dbf28fe873ac48448c0cedabf1f78172de6b4026bf9f667c1da1cec84c8dc91",
+        "2cb32abd3739269d24a9fc034ae4b054cce00ebe4a1ca1b6198389504331fc74"
+      ]
+    },
+    {
+      "case": "uaek-prior",
+      "counts": [
+        53,
+        44,
+        22
+      ],
+      "modules": [
+        "src/cli.py",
+        "src/workflow/inventory_resume.py",
+        "src/workflow/release_inventory.py",
+        "src/workflow/release_inventory_sources.py",
+        "src/workflow/handoff_batch.py",
+        "src/workflow/portable_handoff.py",
+        "src/workflow/csv_binding_cache.py",
+        "src/workflow/csv_intent_flow.py",
+        "src/workflow/csv_intent.py",
+        "src/evidence/task_cost.py",
+        "src/workflow/handoff.py",
+        "src/workflow/planner_response.py",
+        "src/workflow/sqlite_archive.py",
+        "src/evidence/recipe_cost.py",
+        "src/workflow/__init__.py",
+        "src/workflow/csv_template.py",
+        "src/evidence/__init__.py",
+        "src/evidence/cli.py",
+        "src/evidence/csv_order.py",
+        "src/evidence/rpe_csv.py",
+        "src/evidence/rpe_json.py",
+        "src/evidence/handoff.py"
+      ],
+      "digests": {
+        "source": "309b8d8c79a29bf233486c0479112b5da6619646f35d446d3175df539fc61695",
+        "intermediate": "a350b2730cb45547f6b9c4cb88618a22fbb22335f94d8ff02b3c5653e95e00e9",
+        "artifact": "3eb16b6decdeef2a57f3b3d4322526b84b645142a7895f6dd3865168c3347a67"
+      },
+      "seconds": 1.40278,
+      "runs": [
+        "982cff7703344af086b20c780ece6f3d",
+        "33b093082f2d4c73adacb08fe214d541"
+      ],
+      "confirmations": [
+        "454a4374a758ce743b571e7356d96c7e3f1d1a35b914a3f76f1e1119cd6350ba",
+        "5afaf19440763f9692b64b869bf72c159bd0dec3785f8e2174f3d45863a5b7de"
+      ]
+    },
+    {
+      "case": "uaek-current",
+      "counts": [
+        53,
+        23,
+        9
+      ],
+      "modules": [
+        "src/cli.py",
+        "src/evidence/rpe_csv.py",
+        "src/evidence/task_cost.py",
+        "src/workflow/csv_binding_cache.py",
+        "src/workflow/csv_intent.py",
+        "src/workflow/csv_reuse.py",
+        "src/workflow/handoff_batch.py",
+        "src/workflow/portable_handoff.py",
+        "src/workflow/release_inventory_sources.py"
+      ],
+      "digests": {
+        "source": "309b8d8c79a29bf233486c0479112b5da6619646f35d446d3175df539fc61695",
+        "intermediate": "79d40669c55fde5559927f27ac7369ca5061103082b94ce064d0c077972f9c76",
+        "artifact": "67e85dd36015518a0839d2d82c404bc8235cfeb76d6469bb008f6d82b714f553"
+      },
+      "seconds": 1.45602,
+      "runs": [
+        "6a04bee20716458db1da3ae301ef03b9",
+        "607fd1b544714c3395bd99cf9a58d498"
+      ],
+      "confirmations": [
+        "17c77a8e7250e00346a45b8601af72a03e5d4713695a4bce2e28adc98d612cc2",
+        "c040e22df5130acc882582c320afe3d2018311ef774daef42310e81d817dd824"
+      ]
+    }
+  ]
+}

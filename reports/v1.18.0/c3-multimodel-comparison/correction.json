@@ -1,0 +1,210 @@
+{
+  "correction": {
+    "date": "2026-12-16",
+    "policy": "append-only",
+    "target": "reports/v1.18.0/c3-multimodel-comparison/results.json",
+    "target_sha256": "1ecf613ffec3bc762355555cfa44949ca7956978e7c5266c8262146af83bd746",
+    "reason": "The published headline reduction percentages combined 2 positive tasks with 2 zero-token RPE negative probes; the combined values overstate the positive-task effect. The raw results.json bytes are unchanged and no models were rerun.",
+    "default_metric": "positive_tasks_only",
+    "task_split": {
+      "positive_tasks": [
+        "dispatch-tabs",
+        "json-lexical-minify"
+      ],
+      "negative_probes": [
+        "pending-account-key",
+        "conflicting-sources"
+      ]
+    },
+    "caveats": [
+      "Each model ran 4 controlled tasks: 2 positive deterministic execution tasks and 2 negative boundary probes.",
+      "On both negative probes the RPE C2 source resolver rejected locally (needs_user / conflict) with 0 model calls and 0 tokens; the native path called the model and also passed. The published 20/20 pass count therefore has no discrimination on the probes.",
+      "Codex CLI token counts include the CLI system/tool prompt startup overhead; they are comparable only within the same interface and not against raw Chat API absolute totals.",
+      "Gemini via the Antigravity subagent did not expose provider token usage; only output characters and call counts are recorded. On the 2 positive tasks RPE output characters were slightly higher (+1.3%).",
+      "These are historical v1.18.0-v1.19.0 records (2026-11-27) without archived prompts, raw responses, response model identity or scoring_version; do not extrapolate to session costs, billing or larger unattended workloads.",
+      "The historical combined percentages remain in results.json and the historical report; the default reporting above uses positive tasks only."
+    ]
+  },
+  "source": "results.json",
+  "source_sha256": "1ecf613ffec3bc762355555cfa44949ca7956978e7c5266c8262146af83bd746",
+  "models": [
+    {
+      "model": "mimo-v2.6-pro",
+      "provider": "xiaomi",
+      "interface": "raw_chat_api",
+      "positive_tasks": {
+        "task_ids": [
+          "dispatch-tabs",
+          "json-lexical-minify"
+        ],
+        "rpe_passed_count": 2,
+        "native_passed_count": 2,
+        "task_count": 2,
+        "rpe_total_tokens": 309,
+        "native_total_tokens": 589,
+        "token_reduction_pct": 47.5
+      },
+      "negative_probes": {
+        "task_ids": [
+          "pending-account-key",
+          "conflicting-sources"
+        ],
+        "rpe_passed_count": 2,
+        "native_passed_count": 2,
+        "task_count": 2,
+        "rpe_total_tokens": 0,
+        "native_total_tokens": 280,
+        "rpe_model_calls": 0,
+        "note": "RPE handled both negative probes locally (status needs_user / conflict, 0 tokens, 1-2 ms) with 0 model calls; the native path called the model and also passed."
+      },
+      "historical_combined": {
+        "rpe_passed": "4/4",
+        "native_passed": "4/4",
+        "token_reduction_pct": 64.4
+      }
+    },
+    {
+      "model": "deepseek-chat",
+      "provider": "deepseek",
+      "interface": "raw_chat_api",
+      "positive_tasks": {
+        "task_ids": [
+          "dispatch-tabs",
+          "json-lexical-minify"
+        ],
+        "rpe_passed_count": 2,
+        "native_passed_count": 2,
+        "task_count": 2,
+        "rpe_total_tokens": 219,
+        "native_total_tokens": 364,
+        "token_reduction_pct": 39.8
+      },
+      "negative_probes": {
+        "task_ids": [
+          "pending-account-key",
+          "conflicting-sources"
+        ],
+        "rpe_passed_count": 2,
+        "native_passed_count": 2,
+        "task_count": 2,
+        "rpe_total_tokens": 0,
+        "native_total_tokens": 177,
+        "rpe_model_calls": 0,
+        "note": "RPE handled both negative probes locally (status needs_user / conflict, 0 tokens, 1-2 ms) with 0 model calls; the native path called the model and also passed."
+      },
+      "historical_combined": {
+        "rpe_passed": "4/4",
+        "native_passed": "4/4",
+        "token_reduction_pct": 59.5
+      }
+    },
+    {
+      "model": "qwen4-max",
+      "provider": "alibaba-bailian",
+      "interface": "raw_chat_api",
+      "positive_tasks": {
+        "task_ids": [
+          "dispatch-tabs",
+          "json-lexical-minify"
+        ],
+        "rpe_passed_count": 2,
+        "native_passed_count": 2,
+        "task_count": 2,
+        "rpe_total_tokens": 362,
+        "native_total_tokens": 575,
+        "token_reduction_pct": 37.0
+      },
+      "negative_probes": {
+        "task_ids": [
+          "pending-account-key",
+          "conflicting-sources"
+        ],
+        "rpe_passed_count": 2,
+        "native_passed_count": 2,
+        "task_count": 2,
+        "rpe_total_tokens": 0,
+        "native_total_tokens": 310,
+        "rpe_model_calls": 0,
+        "note": "RPE handled both negative probes locally (status needs_user / conflict, 0 tokens, 1-2 ms) with 0 model calls; the native path called the model and also passed."
+      },
+      "historical_combined": {
+        "rpe_passed": "4/4",
+        "native_passed": "4/4",
+        "token_reduction_pct": 59.1
+      }
+    },
+    {
+      "model": "gpt-6.1-sol (via codex-cli)",
+      "provider": "openai-codex-cli",
+      "interface": "codex_cli_agent_shell",
+      "positive_tasks": {
+        "task_ids": [
+          "dispatch-tabs",
+          "json-lexical-minify"
+        ],
+        "rpe_passed_count": 2,
+        "native_passed_count": 2,
+        "task_count": 2,
+        "rpe_total_tokens": 28156,
+        "native_total_tokens": 51001,
+        "token_reduction_pct": 44.8
+      },
+      "negative_probes": {
+        "task_ids": [
+          "pending-account-key",
+          "conflicting-sources"
+        ],
+        "rpe_passed_count": 2,
+        "native_passed_count": 2,
+        "task_count": 2,
+        "rpe_total_tokens": 0,
+        "native_total_tokens": 37085,
+        "rpe_model_calls": 0,
+        "note": "RPE handled both negative probes locally (status needs_user / conflict, 0 tokens, 1-2 ms) with 0 model calls; the native path called the model and also passed."
+      },
+      "historical_combined": {
+        "rpe_passed": "4/4",
+        "native_passed": "4/4",
+        "token_reduction_pct": 68.0
+      }
+    },
+    {
+      "model": "Gemini (via Antigravity subagent)",
+      "provider": "google-antigravity",
+      "interface": "antigravity_subagent",
+      "positive_tasks": {
+        "task_ids": [
+          "dispatch-tabs",
+          "json-lexical-minify"
+        ],
+        "rpe_passed_count": 2,
+        "native_passed_count": 2,
+        "task_count": 2,
+        "rpe_output_chars": 159,
+        "native_output_chars": 157,
+        "output_char_change_pct": 1.3,
+        "output_char_reduction_pct": -1.3,
+        "note": "Positive tasks used 2 more output characters with RPE (+1.3%); provider tokens were not exposed."
+      },
+      "negative_probes": {
+        "task_ids": [
+          "pending-account-key",
+          "conflicting-sources"
+        ],
+        "rpe_passed_count": 2,
+        "native_passed_count": 2,
+        "task_count": 2,
+        "rpe_output_chars": 0,
+        "native_output_chars": 46,
+        "rpe_model_calls": 0,
+        "provider_tokens": "unavailable (subagent harness)",
+        "note": "RPE handled both negative probes locally (status needs_user / conflict, 0 output chars) with 0 model calls; the native path called the model and also passed."
+      },
+      "historical_combined": {
+        "rpe_passed": "4/4",
+        "native_passed": "4/4",
+        "output_char_reduction_pct": 21.7
+      }
+    }
+  ]
+}

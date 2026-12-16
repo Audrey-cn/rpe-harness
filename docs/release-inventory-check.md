@@ -1,5 +1,7 @@
 # 可选发布清单检查
 
+> **[ZH] 中文文档。** 本文暂未提供英文版；完整英文入口见 [README](../README.md)。
+
 `scripts/release_inventory_check.py` 是标准库调用方，复用 UAEK 的
 `release-inventory prepare/verify`，保存准备身份、每次核验结果和失败关闭的门禁状态。
 默认关闭；不会自动建立Host、确认、执行或发布。

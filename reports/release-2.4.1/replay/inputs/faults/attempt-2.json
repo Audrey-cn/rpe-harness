@@ -1,0 +1,870 @@
+{
+  "version": "2.4.0",
+  "script_sha256": "771e0e6394c52fe20db1917d4be27f9addb20251f317e4e022ac805008b8bf44",
+  "package_py_sha256": "9970b2bd72754e2332de936a52a6b8a8b8883e92afd683432b014b56074e29a6",
+  "task": "Minify input.json into out.json.",
+  "inputs": [
+    {
+      "owner": "lane-0",
+      "project": "rpe",
+      "file": "integrations/dsh/package.json",
+      "size": 289,
+      "sha256": "143c45caab8ed780c22007dadc5792484555b182d411bb763c42022b9e876591"
+    },
+    {
+      "owner": "lane-1",
+      "project": "rpe",
+      "file": "data/skill_index.json",
+      "size": 49034,
+      "sha256": "1f0ea24e2a5f62b8011886c49f211dbf781b920583f9d48fdd25a53442fc7806"
+    },
+    {
+      "owner": "lane-2",
+      "project": "uaek",
+      "file": "benchmarks/results/audit.json",
+      "size": 66617,
+      "sha256": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3"
+    },
+    {
+      "owner": "lane-3",
+      "project": "rpe",
+      "file": "reports/v1.15.0/validation/preservation-baseline.json",
+      "size": 388115,
+      "sha256": "ef002da69c3506169fa872ba5e4377af934f26eb56f0f3c4ccfa22f7e98e6fc2"
+    },
+    {
+      "owner": "lane-4",
+      "project": "uaek",
+      "file": "benchmarks/evidence/external/local-campaign-001/summary.json",
+      "size": 2048,
+      "sha256": "e44c0129aff36f7922e5f1b4c018f017dc242b23107004dfc18a04e46494525e"
+    },
+    {
+      "owner": "lane-5",
+      "project": "rpe",
+      "file": "reports/v1.2.0/evidence/hermes-repeated-comparison.json",
+      "size": 783595,
+      "sha256": "739ddab6bbc2efeb40cc63becf7bfaaf0df200cf8e78de193393c0260df01dd5"
+    }
+  ],
+  "batches": [
+    {
+      "scenario": "wrong_digest",
+      "wall_s": 14.63844,
+      "rows": [
+        {
+          "owner": "lane-0",
+          "fault": "wrong_digest",
+          "commands": [
+            {
+              "op": "start",
+              "s": 1.085321,
+              "exit": 2,
+              "status": "conflict",
+              "reason": "attachment_changed"
+            }
+          ],
+          "queue_s": 0.031562,
+          "input_sha256": "143c45caab8ed780c22007dadc5792484555b182d411bb763c42022b9e876591",
+          "selected_sha256": "1f0ea24e2a5f62b8011886c49f211dbf781b920583f9d48fdd25a53442fc7806",
+          "published": false,
+          "passed": true,
+          "processing_s": 1.095293
+        },
+        {
+          "owner": "lane-1",
+          "fault": null,
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.944843,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 1.263533,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 5.060502,
+              "exit": 0,
+              "status": "succeeded"
+            },
+            {
+              "op": "show",
+              "s": 1.213576,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue_s": 0.032204,
+          "input_sha256": "1f0ea24e2a5f62b8011886c49f211dbf781b920583f9d48fdd25a53442fc7806",
+          "selected_sha256": "1f0ea24e2a5f62b8011886c49f211dbf781b920583f9d48fdd25a53442fc7806",
+          "operation": "b9a31a8f0e8044aba4b3de0ffbe3a5a5",
+          "proposal": "e16a1d0d9883f75e5ba8cae9c756c104dd64cae8243853345b4a1ac92755576e",
+          "confirmation": "f22f3ad92bd8da8e9ccac8cf5ebafb4a56bc13ad80435a9e3fc4f5ef4d55bc67",
+          "run": "db63bd96b422401fa3a19721eeba895c",
+          "output_sha256": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "published": true,
+          "live_audit_passed": true,
+          "historical_status": "succeeded",
+          "passed": true,
+          "processing_s": 8.510785
+        },
+        {
+          "owner": "lane-2",
+          "fault": null,
+          "commands": [
+            {
+              "op": "start",
+              "s": 1.122376,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 1.456391,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 11.442162,
+              "exit": 0,
+              "status": "succeeded"
+            },
+            {
+              "op": "show",
+              "s": 0.575434,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue_s": 0.031739,
+          "input_sha256": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "selected_sha256": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "operation": "4dfc881833d648b79291e9ff968a68ea",
+          "proposal": "f7c59fd5244391c438cf182821d1d94fbabf20b596a86960117ccc71ba77e688",
+          "confirmation": "a26b40159bc4fc6007c38f598865253ee6d662a85476d27d0341ff70a35305f2",
+          "run": "4496fe93ef5f4d94819dcb8adf6dd05a",
+          "output_sha256": "8b3775b1408a9c9f73808cda6eec6fffbfd935409916c8f11c91a6c5892e4202",
+          "published": true,
+          "live_audit_passed": true,
+          "historical_status": "succeeded",
+          "passed": true,
+          "processing_s": 14.606307
+        },
+        {
+          "owner": "lane-3",
+          "fault": null,
+          "commands": [
+            {
+              "op": "start",
+              "s": 1.539271,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 2.284695,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 5.53252,
+              "exit": 0,
+              "status": "succeeded"
+            },
+            {
+              "op": "show",
+              "s": 1.296794,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue_s": 0.031834,
+          "input_sha256": "ef002da69c3506169fa872ba5e4377af934f26eb56f0f3c4ccfa22f7e98e6fc2",
+          "selected_sha256": "ef002da69c3506169fa872ba5e4377af934f26eb56f0f3c4ccfa22f7e98e6fc2",
+          "operation": "acf31da0ff1e46c984d7dd2517bdb380",
+          "proposal": "536c0b11c16f24c0cdf19f7094ceaae0696da8ecf7e1c81e1a8dc9d78c387eb5",
+          "confirmation": "12d5bf82578edebf24cbd64b22f40f5c7dac2c5bdaec08c8bfa967469e71c316",
+          "run": "14bfe6c1ec194db69e5aab58bef03a63",
+          "output_sha256": "63dbca2f80de008c3ea2337f11f091ab010b9ba0757d9091ba4fce37d9bd33fd",
+          "published": true,
+          "live_audit_passed": true,
+          "historical_status": "succeeded",
+          "passed": true,
+          "processing_s": 10.673078
+        },
+        {
+          "owner": "lane-4",
+          "fault": null,
+          "commands": [
+            {
+              "op": "start",
+              "s": 1.046205,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 1.359148,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 7.882603,
+              "exit": 0,
+              "status": "succeeded"
+            },
+            {
+              "op": "show",
+              "s": 1.292716,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue_s": 0.050342,
+          "input_sha256": "e44c0129aff36f7922e5f1b4c018f017dc242b23107004dfc18a04e46494525e",
+          "selected_sha256": "e44c0129aff36f7922e5f1b4c018f017dc242b23107004dfc18a04e46494525e",
+          "operation": "9cf255263cc34e9693ef72883b993ccc",
+          "proposal": "ae68d0291b0f91443556e41183b15a5e85bf4cb37943d1c62e6eb26bc1d9c1be",
+          "confirmation": "167b2f55aa2cc4967cdfa8a1b8d22567b90fa9a011181cd60167ab7dd4788908",
+          "run": "7491d2a749134267b51f85a91f2e32a5",
+          "output_sha256": "4ceea349e6baf08129161431515596f42fbddcc5e55f285015fc727be7f14ca2",
+          "published": true,
+          "live_audit_passed": true,
+          "historical_status": "succeeded",
+          "passed": true,
+          "processing_s": 11.605533
+        },
+        {
+          "owner": "lane-5",
+          "fault": null,
+          "commands": [
+            {
+              "op": "start",
+              "s": 2.450777,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 3.10135,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 7.595928,
+              "exit": 0,
+              "status": "succeeded"
+            },
+            {
+              "op": "show",
+              "s": 1.086073,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue_s": 0.02859,
+          "input_sha256": "739ddab6bbc2efeb40cc63becf7bfaaf0df200cf8e78de193393c0260df01dd5",
+          "selected_sha256": "739ddab6bbc2efeb40cc63becf7bfaaf0df200cf8e78de193393c0260df01dd5",
+          "operation": "90af6fed0dd54321811d467a08d56048",
+          "proposal": "f26bf51f62fd43ef0f2d7760b55d0f63d9f6848ffd50780a65d06635ce988ad1",
+          "confirmation": "16ec6b0715f0463c619a058cf1a7da448b6eddb80d8c380c464ef0dfe602f845",
+          "run": "8fbed3fd5ac34deb8c6748fb6347bd6c",
+          "output_sha256": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "published": true,
+          "live_audit_passed": true,
+          "historical_status": "succeeded",
+          "passed": true,
+          "processing_s": 14.268719
+        }
+      ],
+      "database": {
+        "integrity_check": [
+          [
+            "ok"
+          ]
+        ],
+        "rpe_proposals": 5,
+        "rpe_operations": 5,
+        "rpe_confirmations": 5,
+        "rpe_proposal_executions": 5,
+        "runs": 5
+      },
+      "audit_s": 0.010475,
+      "passed": true
+    },
+    {
+      "scenario": "replaced_after_confirmation",
+      "wall_s": 11.204562,
+      "rows": [
+        {
+          "owner": "lane-0",
+          "fault": "replaced_after_confirmation",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.869833,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 1.211741,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.259822,
+              "exit": 2,
+              "status": "error",
+              "error_code": "invalid_request"
+            },
+            {
+              "op": "show",
+              "s": 0.798746,
+              "exit": 0,
+              "status": "confirmed"
+            }
+          ],
+          "queue_s": 0.020706,
+          "input_sha256": "143c45caab8ed780c22007dadc5792484555b182d411bb763c42022b9e876591",
+          "selected_sha256": "143c45caab8ed780c22007dadc5792484555b182d411bb763c42022b9e876591",
+          "operation": "a5503e052cd2479fa04683ad3ce9911d",
+          "proposal": "c67aed8795722b22c6d97374e25fd3c4383a17d3c4a4247f4701733f43741fe3",
+          "confirmation": "fa7fcdb856576b6b18f5574dce9f26d399173a3c4641cdd361b2622c8b0d0e6c",
+          "replaced_input_sha256": "1f0ea24e2a5f62b8011886c49f211dbf781b920583f9d48fdd25a53442fc7806",
+          "reason": "minimal state source input changed",
+          "published": false,
+          "passed": true,
+          "processing_s": 4.156467
+        },
+        {
+          "owner": "lane-1",
+          "fault": null,
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.988824,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 1.557587,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 5.653252,
+              "exit": 0,
+              "status": "succeeded"
+            },
+            {
+              "op": "show",
+              "s": 0.718632,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue_s": 0.000619,
+          "input_sha256": "1f0ea24e2a5f62b8011886c49f211dbf781b920583f9d48fdd25a53442fc7806",
+          "selected_sha256": "1f0ea24e2a5f62b8011886c49f211dbf781b920583f9d48fdd25a53442fc7806",
+          "operation": "a65dca6d3b604ff6a5ddc0a491fbbb7d",
+          "proposal": "e8dd724cb5642833b7f25b63114989f2cec19c7b097ec1f2d42ed2b7f5a388bf",
+          "confirmation": "777be9f2ea4353e2ecc0125655909830526f541992c3cd297567af11d108df45",
+          "run": "74f76cf259114bf7992d45fd4a40371e",
+          "output_sha256": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "published": true,
+          "live_audit_passed": true,
+          "historical_status": "succeeded",
+          "passed": true,
+          "processing_s": 8.93724
+        },
+        {
+          "owner": "lane-2",
+          "fault": null,
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.998839,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 1.153169,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 4.909755,
+              "exit": 0,
+              "status": "succeeded"
+            },
+            {
+              "op": "show",
+              "s": 0.828446,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue_s": 0.000735,
+          "input_sha256": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "selected_sha256": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "operation": "6e99c3f3b9f1410fba4bed44428f9084",
+          "proposal": "182c63987225c47a79ee015e790f759b2422b7544c931fe866c5e748d0ce0ade",
+          "confirmation": "cb331457cc9c0f0b5528790aa5cdf46d5cfe5424c4be08e60934e62343286110",
+          "run": "142c98c48bbc4145ba395b0029d35976",
+          "output_sha256": "8b3775b1408a9c9f73808cda6eec6fffbfd935409916c8f11c91a6c5892e4202",
+          "published": true,
+          "live_audit_passed": true,
+          "historical_status": "succeeded",
+          "passed": true,
+          "processing_s": 7.897366
+        },
+        {
+          "owner": "lane-3",
+          "fault": null,
+          "commands": [
+            {
+              "op": "start",
+              "s": 1.306943,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 1.570023,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 3.052832,
+              "exit": 0,
+              "status": "succeeded"
+            },
+            {
+              "op": "show",
+              "s": 1.239108,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue_s": 0.005879,
+          "input_sha256": "ef002da69c3506169fa872ba5e4377af934f26eb56f0f3c4ccfa22f7e98e6fc2",
+          "selected_sha256": "ef002da69c3506169fa872ba5e4377af934f26eb56f0f3c4ccfa22f7e98e6fc2",
+          "operation": "ef976e24d10540e2a8fd3da0f0f19e5f",
+          "proposal": "98ac354560f77b57aca0173ab2bdce17dcb4dc064c032eb720e234dfa4d8226a",
+          "confirmation": "65dd6d33c1d1014476f3c0420de347296fe2716250a5cc60321e2493043f48a1",
+          "run": "c131c2eebf7d4807811ad976af6545ad",
+          "output_sha256": "63dbca2f80de008c3ea2337f11f091ab010b9ba0757d9091ba4fce37d9bd33fd",
+          "published": true,
+          "live_audit_passed": true,
+          "historical_status": "succeeded",
+          "passed": true,
+          "processing_s": 7.195953
+        },
+        {
+          "owner": "lane-4",
+          "fault": null,
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.897199,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.762657,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 2.887025,
+              "exit": 0,
+              "status": "succeeded"
+            },
+            {
+              "op": "show",
+              "s": 0.576986,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue_s": 0.022666,
+          "input_sha256": "e44c0129aff36f7922e5f1b4c018f017dc242b23107004dfc18a04e46494525e",
+          "selected_sha256": "e44c0129aff36f7922e5f1b4c018f017dc242b23107004dfc18a04e46494525e",
+          "operation": "c599debc855f48389c367cdb314e9114",
+          "proposal": "b55f1e9c6fb15d1663bd7e0448ee1f257420db257a1961dc3f24d9def7520522",
+          "confirmation": "4d48f85fa88a5e1236543471042d6e90f558b3b811ff444c107528e2820a0251",
+          "run": "d3434bee077540fcb8ead301b019455d",
+          "output_sha256": "4ceea349e6baf08129161431515596f42fbddcc5e55f285015fc727be7f14ca2",
+          "published": true,
+          "live_audit_passed": true,
+          "historical_status": "succeeded",
+          "passed": true,
+          "processing_s": 5.127639
+        },
+        {
+          "owner": "lane-5",
+          "fault": null,
+          "commands": [
+            {
+              "op": "start",
+              "s": 2.489899,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 1.57808,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 6.03836,
+              "exit": 0,
+              "status": "succeeded"
+            },
+            {
+              "op": "show",
+              "s": 1.043778,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue_s": 0.000554,
+          "input_sha256": "739ddab6bbc2efeb40cc63becf7bfaaf0df200cf8e78de193393c0260df01dd5",
+          "selected_sha256": "739ddab6bbc2efeb40cc63becf7bfaaf0df200cf8e78de193393c0260df01dd5",
+          "operation": "eff6409d8ccf483b84aa081761431620",
+          "proposal": "501337bc39b7f39a11ee8d4f41988d36c9c203b48e319da326930c77d23b6156",
+          "confirmation": "164919d756b9de9baf3b9c9dbae98823418e764c3491386eb48ada053efd7c17",
+          "run": "52cb64c3cd394a1caf258919d267cb69",
+          "output_sha256": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "published": true,
+          "live_audit_passed": true,
+          "historical_status": "succeeded",
+          "passed": true,
+          "processing_s": 11.193661
+        }
+      ],
+      "database": {
+        "integrity_check": [
+          [
+            "ok"
+          ]
+        ],
+        "rpe_proposals": 6,
+        "rpe_operations": 6,
+        "rpe_confirmations": 6,
+        "rpe_proposal_executions": 5,
+        "runs": 5
+      },
+      "audit_s": 0.001277,
+      "passed": true
+    },
+    {
+      "scenario": "edited_after_delivery",
+      "wall_s": 11.015237,
+      "rows": [
+        {
+          "owner": "lane-0",
+          "fault": "edited_after_delivery",
+          "commands": [
+            {
+              "op": "start",
+              "s": 1.284514,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.857241,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 3.138644,
+              "exit": 0,
+              "status": "succeeded"
+            },
+            {
+              "op": "show",
+              "s": 0.729592,
+              "exit": 1,
+              "status": "failed"
+            }
+          ],
+          "queue_s": 0.038691,
+          "input_sha256": "143c45caab8ed780c22007dadc5792484555b182d411bb763c42022b9e876591",
+          "selected_sha256": "143c45caab8ed780c22007dadc5792484555b182d411bb763c42022b9e876591",
+          "operation": "504d3be3fec741bb8353c946e0372601",
+          "proposal": "9edc47028b28727be9a3842536ae28b4c7b68724a36d04d6587dc6484e665905",
+          "confirmation": "64097a93294fa8848c2838cd7dfedc731b8db4fbad86550d249baa2beef13012",
+          "run": "e2a30a10da6046da8004d4e1cce96960",
+          "output_sha256": "1a1acf60f653c76c0b6358a3a14f79c2e88e10945959d799b6cac3e2718e3b3f",
+          "published": true,
+          "edited_output_sha256": "1f0ea24e2a5f62b8011886c49f211dbf781b920583f9d48fdd25a53442fc7806",
+          "live_audit_passed": false,
+          "historical_status": "succeeded",
+          "reason": "artifact_mismatch",
+          "passed": true,
+          "processing_s": 6.047014
+        },
+        {
+          "owner": "lane-1",
+          "fault": null,
+          "commands": [
+            {
+              "op": "start",
+              "s": 1.333779,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.931662,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 7.152926,
+              "exit": 0,
+              "status": "succeeded"
+            },
+            {
+              "op": "show",
+              "s": 0.552735,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue_s": 0.048265,
+          "input_sha256": "1f0ea24e2a5f62b8011886c49f211dbf781b920583f9d48fdd25a53442fc7806",
+          "selected_sha256": "1f0ea24e2a5f62b8011886c49f211dbf781b920583f9d48fdd25a53442fc7806",
+          "operation": "db131a451df344ff81e2f6e2cdd29d48",
+          "proposal": "e1498795aa6b0fbc56b4d95fae920d703d3741d350c858d8372fbec487ae4c58",
+          "confirmation": "594d2b3a84774c1932909916ec53d17c0734fef55fc2608aa066d56371b0786a",
+          "run": "590b6bd3c8524876a856af2650958e88",
+          "output_sha256": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "published": true,
+          "live_audit_passed": true,
+          "historical_status": "succeeded",
+          "passed": true,
+          "processing_s": 9.98272
+        },
+        {
+          "owner": "lane-2",
+          "fault": null,
+          "commands": [
+            {
+              "op": "start",
+              "s": 1.318641,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 1.048689,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 5.954137,
+              "exit": 0,
+              "status": "succeeded"
+            },
+            {
+              "op": "show",
+              "s": 0.804179,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue_s": 0.062769,
+          "input_sha256": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "selected_sha256": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "operation": "0bc66858dfc1458fa11ad2f43b3f0695",
+          "proposal": "550a861579a0b4da8d98c54a987192f561b1313f2879a9e1e98e4c82a2a0ee44",
+          "confirmation": "b2c945e410427510d875e49fb79e63ca680f66786f8708c3930aaf6f01ebda1f",
+          "run": "adf387971dff4b918f039def4f7733fb",
+          "output_sha256": "8b3775b1408a9c9f73808cda6eec6fffbfd935409916c8f11c91a6c5892e4202",
+          "published": true,
+          "live_audit_passed": true,
+          "historical_status": "succeeded",
+          "passed": true,
+          "processing_s": 9.13137
+        },
+        {
+          "owner": "lane-3",
+          "fault": null,
+          "commands": [
+            {
+              "op": "start",
+              "s": 1.519851,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 1.223201,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 7.644828,
+              "exit": 0,
+              "status": "succeeded"
+            },
+            {
+              "op": "show",
+              "s": 0.527562,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue_s": 0.070703,
+          "input_sha256": "ef002da69c3506169fa872ba5e4377af934f26eb56f0f3c4ccfa22f7e98e6fc2",
+          "selected_sha256": "ef002da69c3506169fa872ba5e4377af934f26eb56f0f3c4ccfa22f7e98e6fc2",
+          "operation": "eb3394e0c46b47e08de5a5035ed97208",
+          "proposal": "7f66722aebbcbf0c1f331c4307ff218ade9557a01e54048c8528330d0ebf4755",
+          "confirmation": "de25685bd6cea2eb45fdd1270aef173e2b0a0d0f3542c4cf89426390fd7e522c",
+          "run": "8efb1ab420d6405b842ebb65df9b6cdd",
+          "output_sha256": "63dbca2f80de008c3ea2337f11f091ab010b9ba0757d9091ba4fce37d9bd33fd",
+          "published": true,
+          "live_audit_passed": true,
+          "historical_status": "succeeded",
+          "passed": true,
+          "processing_s": 10.938647
+        },
+        {
+          "owner": "lane-4",
+          "fault": null,
+          "commands": [
+            {
+              "op": "start",
+              "s": 1.156496,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.971245,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 2.302218,
+              "exit": 0,
+              "status": "succeeded"
+            },
+            {
+              "op": "show",
+              "s": 0.958834,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue_s": 0.038795,
+          "input_sha256": "e44c0129aff36f7922e5f1b4c018f017dc242b23107004dfc18a04e46494525e",
+          "selected_sha256": "e44c0129aff36f7922e5f1b4c018f017dc242b23107004dfc18a04e46494525e",
+          "operation": "0bf14e540df544ffbb0ef61157c07940",
+          "proposal": "f9fec302d04bda94515032b7a690e10051062bc70bd589c16cf76b6a6d16914e",
+          "confirmation": "6cc0fd9cfee0e9610e4c1ce50b131b9a81cfc3af349febfb521e51f0917ed3bd",
+          "run": "423ef23139834fc5b9cf90dc9c47b802",
+          "output_sha256": "4ceea349e6baf08129161431515596f42fbddcc5e55f285015fc727be7f14ca2",
+          "published": true,
+          "live_audit_passed": true,
+          "historical_status": "succeeded",
+          "passed": true,
+          "processing_s": 5.390943
+        },
+        {
+          "owner": "lane-5",
+          "fault": null,
+          "commands": [
+            {
+              "op": "start",
+              "s": 2.374645,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 1.484358,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 3.728568,
+              "exit": 0,
+              "status": "succeeded"
+            },
+            {
+              "op": "show",
+              "s": 1.284147,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue_s": 0.03679,
+          "input_sha256": "739ddab6bbc2efeb40cc63becf7bfaaf0df200cf8e78de193393c0260df01dd5",
+          "selected_sha256": "739ddab6bbc2efeb40cc63becf7bfaaf0df200cf8e78de193393c0260df01dd5",
+          "operation": "1139d3aa16d74a80a723a5a22750bf7f",
+          "proposal": "398205614371c302c6a90253c536c9febd03f6021a591412d120d8bcab52251c",
+          "confirmation": "9b997987c989e2c53c744f44a3410d7bfa1859cccecbfc0faf0da55a09249d3a",
+          "run": "6840c88455304f4cb9a3cf3cd49fb02e",
+          "output_sha256": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "published": true,
+          "live_audit_passed": true,
+          "historical_status": "succeeded",
+          "passed": true,
+          "processing_s": 8.962608
+        }
+      ],
+      "database": {
+        "integrity_check": [
+          [
+            "ok"
+          ]
+        ],
+        "rpe_proposals": 6,
+        "rpe_operations": 6,
+        "rpe_confirmations": 6,
+        "rpe_proposal_executions": 6,
+        "runs": 6
+      },
+      "audit_s": 0.00131,
+      "passed": true
+    }
+  ],
+  "unique": {
+    "operation": 17,
+    "confirmation": 17,
+    "run": 16
+  },
+  "source_files_unchanged": true,
+  "passed": true
+}

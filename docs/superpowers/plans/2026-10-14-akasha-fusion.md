@@ -1,5 +1,7 @@
 # 阿卡夏与 RPE 轻量融合 Todo / Implementation Plan
 
+> **历史计划（Historical plan，[ZH]）**：本文为历史归档记录，仅供追溯，不代表当前实现或路线图。当前文档见 [README](../../../README.md)。
+
 > For agentic workers: use superpowers:subagent-driven-development or superpowers:executing-plans; retain progress here and verify each task.
 
 **Goal:** 在一个 RPE 产品中完成本地能力资产的导入、来源验证、独立验收、激活、实际使用、回滚闭环。

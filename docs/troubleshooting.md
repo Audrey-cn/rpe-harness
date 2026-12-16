@@ -1,5 +1,7 @@
 # 故障排查：状态码、退出码与恢复
 
+> **[ZH] 中文文档。** 本文暂未提供英文版；完整英文入口见 [README](../README.md)。
+
 本页对应当前 `rpe-harness`（2.5 开发线）的错误契约。所有状态码都可由 `rpe-harness host show <operation_id> --owner <owner> --db <path>` 或 MCP `rpe_show_task` 的 `structuredContent.status` 观察到；`proposal.missing` / `proposal.errors` 给出具体缺失字段与原因。
 
 ## 正常状态（无需处理）

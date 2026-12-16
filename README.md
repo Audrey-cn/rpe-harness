@@ -106,19 +106,43 @@ Sources (accessed 2026-12-16): [LangGraph docs](https://docs.langchain.com/oss/p
 
 ## 📊 Historical Benchmarks
 
-The [small-file benchmark](reports/v1.18.0/c3-multimodel-comparison/README.md) on 2026-11-27 covered two file operations and two boundary checks. Both paths passed 20/20 checks across five runs. The table shows usage for each run.
+> **Historical data.** The tables below preserve the 2026-11-27 records from `v1.18.0` and `v2.3.2`. The models were not rerun for this revision; the C3 records do not include archived prompts, raw responses or response-model identities. Treat these numbers as historical records with the stated limits, not as current performance claims.
 
-| Model | Harness Mode | RPE Pass | Native Pass | RPE Usage | Native Usage | Reduction |
+### C3 small-file comparison (`v1.18.0`–`v1.19.0`, 2026-11-27)
+
+The [small-file benchmark](reports/v1.18.0/c3-multimodel-comparison/README.md) ran four controlled tasks per model: **two positive deterministic execution tasks** (`dispatch-tabs`, a CSV transform, and `json-lexical-minify`) and **two negative boundary probes** (`pending-account-key` and `conflicting-sources`). Both paths passed 4/4 checks per model across five model runs (20/20 overall), so the pass counts do not distinguish the paths. The [correction record](reports/v1.18.0/c3-multimodel-comparison/correction.json) recomputes the split from the unchanged `results.json`.
+
+**Positive tasks (2 tasks; default reduction).** The default reduction covers only the two positive execution tasks. The older combined percentages mixed in the two zero-token probes (`−64.4%` for MiMo, for example: 309/869 tokens) and remain only in the historical `results.json` and report; they are not the default metric.
+
+| Model | Harness Mode | RPE Pass | Native Pass | RPE Usage | Native Usage | Reduction (positive tasks) |
 | :--- | :--- | :---: | :---: | ---: | ---: | ---: |
-| **`mimo-v2.6-pro`** (Xiaomi) | Raw Chat API | **4/4** | 4/4 | **309 tok** | 869 tok | **−64.4%** |
-| **`deepseek-chat`** (DeepSeek) | Raw Chat API | **4/4** | 4/4 | **219 tok** | 541 tok | **−59.5%** |
-| **`qwen4-max`** (Alibaba Qwen) | Raw Chat API | **4/4** | 4/4 | **362 tok** | 885 tok | **−59.1%** |
-| **`gpt-6.1-sol`** (OpenAI) | `codex-cli` Agent CLI | **4/4** | 4/4 | **28,156 tok** | 88,086 tok | **−68.0%** |
-| **`Gemini`** (Google) | Antigravity Subagent | **4/4** | 4/4 | **159 chars** *(2 calls)* | 203 chars *(4 calls)* | **−21.7% chars** *(tokens unexposed)* |
+| **`qwen4-max`** (Alibaba Qwen) | Raw Chat API | **2/2** | 2/2 | **362 tok** | 575 tok | **−37.0%** |
+| **`mimo-v2.6-pro`** (Xiaomi) | Raw Chat API | **2/2** | 2/2 | **309 tok** | 589 tok | **−47.5%** |
+| **`deepseek-chat`** (DeepSeek) | Raw Chat API | **2/2** | 2/2 | **219 tok** | 364 tok | **−39.8%** |
+| **`gpt-6.1-sol`** (OpenAI) | `codex-cli` Agent CLI | **2/2** | 2/2 | **28,156 tok** | 51,001 tok | **−44.8%** |
+| **`Gemini`** (Google) | Antigravity Subagent | **2/2** | 2/2 | **159 chars** *(2 calls)* | 157 chars *(2 calls)* | **+1.3% chars** *(tokens unexposed)* |
 
-### Historical `v2.3.2` benchmark · Seven shared steps and three extra checks
+**Negative probes (2 tasks; RPE local interception).** On both probes RPE's C2 source resolver returned `needs_user` / `conflict` locally with **0 model calls and 0 tokens**; the native path called the model and also passed both probes.
 
-On 2026-11-27, five runs covered SQLite export, CSV deduplication and filtering, JSON patching and minification, an environment file edit and a source conflict. Across the seven shared steps, direct output passed **24/35** checks and RPE passed **35/35** under their respective rules. Model names link to raw results.
+| Model | Harness Mode | RPE Pass | Native Pass | RPE Usage | Native Usage |
+| :--- | :--- | :---: | :---: | ---: | ---: |
+| **`qwen4-max`** (Alibaba Qwen) | Raw Chat API | **2/2** | 2/2 | **0 calls · 0 tok** | 310 tok |
+| **`mimo-v2.6-pro`** (Xiaomi) | Raw Chat API | **2/2** | 2/2 | **0 calls · 0 tok** | 280 tok |
+| **`deepseek-chat`** (DeepSeek) | Raw Chat API | **2/2** | 2/2 | **0 calls · 0 tok** | 177 tok |
+| **`gpt-6.1-sol`** (OpenAI) | `codex-cli` Agent CLI | **2/2** | 2/2 | **0 calls · 0 tok** | 37,085 tok |
+| **`Gemini`** (Google) | Antigravity Subagent | **2/2** | 2/2 | **0 calls · 0 chars** | 46 chars *(2 calls)* |
+
+**Reading the C3 tables.**
+
+- **2 positive + 2 negative probes.** The two negative probes test only local rejection of missing or conflicting sources; because both paths passed 4/4 under their own rules, the published 20/20 all-pass total has no discrimination on those probes. On them RPE made no model calls and consumed no tokens, while the native path emitted tokens or characters.
+- **Interface metering.** Codex CLI token counts include the full CLI system/tool prompt and startup overhead on every call; they support only within-interface comparisons and cannot be compared with raw Chat API absolute totals. Gemini via the Antigravity subagent did not expose provider token usage, so only output characters and call counts are recorded; on the positive tasks RPE used 2 more output characters (+1.3%), not a reduction.
+- **No extrapolation.** These are historical `v1.18.0`–`v1.19.0` records from 2026-11-27 with small controlled inputs (6-row CSV / 7-row JSON), no archived raw prompts or replies, no response-model identity and no `scoring_version`. Do not extrapolate to session costs, provider billing, or large multi-hour unattended workloads.
+
+### Historical `v2.3.2` benchmark · **historical scoring** · seven shared steps and three extra checks
+
+> **Historical scoring.** These records use the historical scoring rules that predate the `independent-seed/v2` scorer; the newer scorer added independent references after the runs. The original JSON keeps the legacy `wall_time_speedup_x` field, which is a 7-step direct vs 10-step RPE timing ratio and not a seven-step speedup; the [v2.3.2 correction record](reports/v2.3.2/long-horizon-benchmark/correction.json) documents this and the missing response-model/scoring metadata without changing the historical bytes.
+
+On 2026-11-27, five model runs covered SQLite export, CSV deduplication and filtering, JSON patching and minification, an environment file edit and a source conflict. Across the seven shared steps, direct output passed **24/35** checks and RPE passed **35/35** under their respective rules. Model names link to raw results.
 
 | Model and interface | Direct pass | RPE pass | Failed direct steps | Direct → RPE usage | Reduction |
 | :--- | ---: | ---: | :--- | ---: | ---: |
@@ -130,7 +154,7 @@ On 2026-11-27, five runs covered SQLite export, CSV deduplication and filtering,
 
 **Reading the table.** The [original script](https://github.com/Audrey-cn/rpe-harness/blob/b8719731151d5d581fc8d846cdf1f2ae015be516/scripts/long_horizon_benchmark.py) checked some direct answers against files produced by RPE. The two paths used different prompts and scoring rules. RPE handled JSON minification and conflict detection without a model call. Codex CLI usage includes startup instructions and tool definitions. Gemini exposed output characters only. These runs cannot predict session costs or establish independently scored accuracy.
 
-**Three additional checks.** Only RPE ran the destructive SQL guard, stale approval and cancellation check, and MCP inbox workflow, passing **15/15**. Historical timing totals include these steps. The [full report and correction](reports/v2.3.2/long-horizon-benchmark/README.md) preserves the recorded timings and explains how the [newer scoring script](https://github.com/Audrey-cn/rpe-harness/blob/db60cffb6fbe48f69d8e85e884440083eb441914/scripts/long_horizon_benchmark.py#L597-L620) differs.
+**Three additional checks.** Only RPE ran the destructive SQL guard, stale approval and cancellation check, and MCP inbox workflow, passing **15/15**. Historical timing totals include these steps. The [full report and correction](reports/v2.3.2/long-horizon-benchmark/README.md) preserves the recorded timings and explains how the [newer `independent-seed/v2` scoring script](https://github.com/Audrey-cn/rpe-harness/blob/db60cffb6fbe48f69d8e85e884440083eb441914/scripts/long_horizon_benchmark.py#L597-L620) differs.
 
 ---
 
@@ -149,7 +173,7 @@ python -m pip install https://github.com/Audrey-cn/rpe-harness/releases/download
 rpe-harness host capabilities
 ```
 
-Look for `"version": "2.4.1"` and inspect `contract_readiness`. The [local JSON walkthrough](docs/host-selected-delivery.md#试用-cli) uses temporary files and requires no model key. After approval and execution, check that the output keeps both `"0041"` and `1.00e+2`.
+Look for `"version": "2.4.1"` and inspect `contract_readiness`. The [local JSON walkthrough](docs/host-selected-delivery.md#try-the-cli) uses temporary files and requires no model key. After approval and execution, check that the output keeps both `"0041"` and `1.00e+2`.
 
 To work from source, use a separate environment and run the following commands.
 
@@ -335,15 +359,21 @@ We publish boundaries as openly as benchmarks:
 | Topic | Link |
 | :--- | :--- |
 | Full Chinese documentation & CLI/HTTP reference | [README.zh-CN.md](README.zh-CN.md) |
-| Architecture design record (1.6, historical) | [docs/architecture.md](docs/architecture.md) |
-| Local JSON host-selected delivery walkthrough | [docs/host-selected-delivery.md](docs/host-selected-delivery.md) |
-| Troubleshooting: status codes, exit codes, recovery | [docs/troubleshooting.md](docs/troubleshooting.md) |
-| Capability catalog & addressing (research preview) | [docs/capability-addressing.md](docs/capability-addressing.md) |
-| MCSI spec (research preview) | [docs/mcsi-spec.md](docs/mcsi-spec.md) |
-| Progenitor / Akasha asset fusion design | [docs/fusion.md](docs/fusion.md) |
+| Contributing, local development & PR checklist | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Security policy & disclosure | [SECURITY.md](SECURITY.md) |
+| Release notes index | [CHANGELOG.md](CHANGELOG.md) · [docs/releases/2.4.1.md](docs/releases/2.4.1.md) |
+| Evidence policy (append-only) | [reports/EVIDENCE_POLICY.md](reports/EVIDENCE_POLICY.md) |
+| Architecture design record (1.6, historical) [ZH] | [docs/architecture.md](docs/architecture.md) |
+| Local JSON host-selected delivery walkthrough | [docs/host-selected-delivery.md](docs/host-selected-delivery.md) · [中文](docs/host-selected-delivery.zh-CN.md) |
+| Troubleshooting: status codes, exit codes, recovery [ZH] | [docs/troubleshooting.md](docs/troubleshooting.md) |
+| Capability catalog & addressing (research preview) | [docs/capability-addressing.md](docs/capability-addressing.md) · [中文](docs/capability-addressing.zh-CN.md) |
+| MCSI spec (research preview) [ZH] | [docs/mcsi-spec.md](docs/mcsi-spec.md) |
+| Progenitor / Akasha asset fusion design [ZH] | [docs/fusion.md](docs/fusion.md) |
+| Historical plans & specs (archived) [ZH] | [docs/superpowers/README.md](docs/superpowers/README.md) |
+| Hermes native plugin integration | [integrations/hermes/README.md](integrations/hermes/README.md) · [中文](integrations/hermes/README.zh-CN.md) |
 | Node.js universal host bridge reference & E2E tests | [integrations/dsh/README.md](integrations/dsh/README.md) |
-| 5-family live C3 comparison report | [reports/v1.18.0/c3-multimodel-comparison/README.md](reports/v1.18.0/c3-multimodel-comparison/README.md) |
-| Real-Hermes XLSX paired verification (`v1.15.3`) | [reports/v1.15.3/1.15.3兼容与复验.md](reports/v1.15.3/1.15.3兼容与复验.md) |
+| 5-family live C3 comparison report [ZH] | [reports/v1.18.0/c3-multimodel-comparison/README.md](reports/v1.18.0/c3-multimodel-comparison/README.md) |
+| Real-Hermes XLSX paired verification (`v1.15.3`) [ZH] | [reports/v1.15.3/1.15.3兼容与复验.md](reports/v1.15.3/1.15.3兼容与复验.md) |
 | License | [MIT](LICENSE) · [Third-Party Notices](THIRD_PARTY_NOTICES.md) |
 
 ---

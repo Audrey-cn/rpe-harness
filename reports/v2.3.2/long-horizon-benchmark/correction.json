@@ -1,0 +1,92 @@
+{
+  "correction": {
+    "date": "2026-12-16",
+    "policy": "append-only",
+    "targets": [
+      "results.json",
+      "results-deepseek-chat.json",
+      "results-gpt-6.1-sol.json",
+      "results-mimo-v2.6-pro.json",
+      "results-gemini.json"
+    ],
+    "reason": "Historical v2.3.2 records contain a misleading wall_time_speedup_x field that divides the direct 7-step total by the RPE 10-step total. The original JSON bytes are unchanged; corrected labels and restrictions are recorded here.",
+    "field_corrections": {
+      "wall_time_speedup_x": {
+        "status": "misleading_legacy_field_name_kept_in_original_records",
+        "meaning": "native_total_seconds (direct path, 7 steps) divided by rpe_total_seconds (RPE path, 10 steps, including 3 RPE-only checks).",
+        "corrected_name": "recorded_ratio_7_step_direct_to_10_step_rpe",
+        "seven_step_speedup": null,
+        "note": "The two arms did different amounts of work (7 shared steps vs 10 RPE steps), so this ratio cannot establish a 7-step speedup."
+      },
+      "scoring_version": {
+        "original_present": false,
+        "historical_value": "historical (pre independent-seed/v2)",
+        "note": "The independent-seed/v2 scorer added independent references after these runs (commit db60cffb6fbe48f69d8e85e884440083eb441914, scripts/long_horizon_benchmark.py lines 597-620). These records use the historical rules throughout."
+      },
+      "response_model_identity": {
+        "original_present": false,
+        "note": "Raw responses, prompts and response model identity were not archived with these historical records."
+      },
+      "usage_metering": {
+        "note": "The historical script read provider usage directly rather than PhaseLedger; Codex CLI includes system/tool prompt overhead and Gemini reported output characters only. Compare each row only within its own interface; do not extrapolate to session costs or billed amounts."
+      }
+    }
+  },
+  "runs": [
+    {
+      "model": "qwen4-max",
+      "record": "results.json",
+      "record_sha256": "20b6a5d35bebe51f87ccffacf454e7d0f74a56f3747b60ccf77447eb0b9218fd",
+      "scoring_version": "historical (pre independent-seed/v2)",
+      "response_model_identity": null,
+      "direct_7_steps_seconds": 102.932,
+      "rpe_10_steps_seconds": 8.952,
+      "recorded_wall_time_speedup_x": 11.5,
+      "seven_step_speedup_x": null
+    },
+    {
+      "model": "mimo-v2.6-pro",
+      "record": "results-mimo-v2.6-pro.json",
+      "record_sha256": "8959c1b624533f3c2234fcac788fe9cc59a6b5acdfdb5abb55d5e0f0a1b9a132",
+      "scoring_version": "historical (pre independent-seed/v2)",
+      "response_model_identity": null,
+      "direct_7_steps_seconds": 162.288,
+      "rpe_10_steps_seconds": 12.514,
+      "recorded_wall_time_speedup_x": 12.97,
+      "seven_step_speedup_x": null
+    },
+    {
+      "model": "deepseek-chat",
+      "record": "results-deepseek-chat.json",
+      "record_sha256": "468dc64f54b46a1623841a2eba34a8bf6bb43dd303a097a898b7d8f628421672",
+      "scoring_version": "historical (pre independent-seed/v2)",
+      "response_model_identity": null,
+      "direct_7_steps_seconds": 25.054,
+      "rpe_10_steps_seconds": 3.682,
+      "recorded_wall_time_speedup_x": 6.81,
+      "seven_step_speedup_x": null
+    },
+    {
+      "model": "gpt-6.1-sol (codex-cli)",
+      "record": "results-gpt-6.1-sol.json",
+      "record_sha256": "0654d130a99efa17d1c8c697e41b82638fc9fa6c72ab5924bad051f5b7dc4549",
+      "scoring_version": "historical (pre independent-seed/v2)",
+      "response_model_identity": null,
+      "direct_7_steps_seconds": 343.091,
+      "rpe_10_steps_seconds": 134.364,
+      "recorded_wall_time_speedup_x": 2.55,
+      "seven_step_speedup_x": null
+    },
+    {
+      "model": "Gemini (Antigravity subagent)",
+      "record": "results-gemini.json",
+      "record_sha256": "f309ab48dfccc2582efbee02c4d17d62b1145e305921ba4104c3bb1a12520b08",
+      "scoring_version": "historical (pre independent-seed/v2)",
+      "response_model_identity": null,
+      "direct_7_steps_seconds": null,
+      "rpe_10_steps_seconds": null,
+      "recorded_wall_time_speedup_x": null,
+      "seven_step_speedup_x": null
+    }
+  ]
+}

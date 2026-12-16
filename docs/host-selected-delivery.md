@@ -1,20 +1,22 @@
-# 用原文与已选文件创建提案
+# Create proposals from the original request and selected files
 
-> **定位**：RPE-Harness 是本地可验证执行与审批内核，能力面是固定契约的确定性数据清洗/变换（CSV/JSON/env/SQLite），不是泛编程或任意文件操作平台。本页覆盖其中的 JSON 排版与 CSV 去重指令。
+<p><strong>English</strong> | <a href="host-selected-delivery.zh-CN.md"><strong>简体中文</strong></a></p>
 
-本分支的 Host CLI 和 Python 接口均可直接使用下列三种完整指令。宿主在用户选择文件时记录路径和 SHA-256。RPE 读取原文生成提案，向审批人展示预览。确认和执行仍然分开。整条路径可在本地 CLI 运行，无需 Hermes、Docker 或模型密钥。
+> **Scope:** RPE-Harness is a local verifiable execution and approval kernel. Its capability surface is deterministic data cleaning and transformation (CSV/JSON/env/SQLite) over fixed contracts, not a general-purpose programming or arbitrary file-operation platform. This page covers the JSON formatting and CSV deduplication instructions.
 
-| 原文示例 | 文件要求 | 交付验收 |
+This branch's Host CLI and Python interface both accept the following three complete instructions directly. The host records the path and SHA-256 when the user selects a file. RPE reads the original request to create a proposal and shows a preview to the approver. Confirmation and execution remain separate. The whole path runs in the local CLI without Hermes, Docker or a model key.
+
+| Original request example | File requirements | Delivery verification |
 | --- | --- | --- |
-| `按「客户编号」「地区」去重，保留首条，另存为 out.csv` | 工作区内已选 CSV，单键时写一列 | 独立复算保留行，逐字段检查行序、前导零与原件 |
-| `Minify input.json into out.json.` | 选中的工作区根目录文件必须是 input.json | 只改空白，保留数值字面量、字符串转义及字段顺序 |
-| `Pretty-print input.json into out.json.` | 同上 | 同样保留原始词元，检查两空格缩进和结尾换行 |
+| `按「客户编号」「地区」去重，保留首条，另存为 out.csv` (deduplicate by "customer ID" and "region", keep the first row, save as out.csv) | Selected CSV inside the workspace; single key writes one column | Independently recompute retained rows; check row order, leading zeros and the original file field by field |
+| `Minify input.json into out.json.` | The selected workspace-root file must be input.json | Change whitespace only; preserve numeric literals, string escapes and field order |
+| `Pretty-print input.json into out.json.` | Same as above | Preserve the original tokens the same way; check two-space indentation and trailing newline |
 
-文件名主体使用 1 至 100 个文字、数字、下划线或连字符，目标必须是工作区内的新文件。JSON 输入须为严格 UTF-8 JSON，最大 1 MiB，重复字段被拒绝。CSV 要求详见[文件限制](hermes-delivery.md)。附加动作、模糊指令、文件或摘要不符时停止，不能凭失败结果接着执行。
+The file stem uses 1 to 100 letters, digits, underscores or hyphens; the target must be a new file inside the workspace. JSON input must be strict UTF-8 JSON of at most 1 MiB; duplicate fields are rejected. CSV requirements are in [file limits](hermes-delivery.md) [ZH]. Stop on extra actions, ambiguous instructions, or a file/digest mismatch; never continue execution from a failed result.
 
-## 试用 CLI
+## Try the CLI
 
-先将候选版本安装到独立 Python 环境，从该环境启动终端。下面只使用临时文件。首条命令中的 `mktemp` 会创建新目录，后续命令在同一终端中运行。
+First install the candidate version into a separate Python environment and open a terminal from it. The example below uses only temporary files. The `mktemp` in the first command creates a new directory; run the remaining commands in the same terminal.
 
 ```sh
 work="$(mktemp -d)"
@@ -27,7 +29,7 @@ rpe-harness host start --db "$work/host.sqlite" --workspace "$work" \
 python -m json.tool "$work/proposal.json"
 ```
 
-请核对 `status=awaiting_confirmation`、`source.raw`、`proposal.input_sha256`、`draft.execution` 和 `delivery_preview`。此时没有输出文件。将提案留在模型不可写的位置，直接用已展示的操作 ID、版本和摘要发起确认。下列示例模拟本地可信审批端，仅在使用者同意后单独运行。
+Check `status=awaiting_confirmation`, `source.raw`, `proposal.input_sha256`, `draft.execution` and `delivery_preview`. There is no output file yet. Keep the proposal where the model cannot write, and confirm directly using the displayed operation ID, generation and digest. The following example simulates a local trusted approver; run it separately only after the user agrees.
 
 ```sh
 operation="$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["operation_id"])' "$work/proposal.json")"
@@ -38,7 +40,7 @@ rpe-harness host confirm "$operation" --owner local --db "$work/host.sqlite" \
 python -m json.tool "$work/approval.json"
 ```
 
-确认收到 `confirmed` 后再执行。若原件已变或确认过期，重新选择文件并复核新提案。
+Execute only after confirmation returns `confirmed`. If the source changed or the confirmation expired, reselect the file and review the new proposal.
 
 ```sh
 confirmation="$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["confirmation_id"])' "$work/approval.json")"
@@ -47,9 +49,9 @@ rpe-harness host execute "$operation" --owner local --db "$work/host.sqlite" \
 rpe-harness host show "$operation" --owner local --db "$work/host.sqlite"
 ```
 
-交付须同时满足 `status=succeeded` 和 `delivery_verdict.passed=true`。本例文件内容应为 `{"code":"0041","price":1.00e+2}` 并带末尾换行。以后再运行 `host show` 会复核当前文件。若内容发生变化，业务验收会失败，历史运行记录仍会保留。
+Delivery requires both `status=succeeded` and `delivery_verdict.passed=true`. In this example the file content must be `{"code":"0041","price":1.00e+2}` with a trailing newline. Later `host show` calls re-check the current file. If the content changed, business verification fails while the historical run record is kept.
 
-## 嵌入已有宿主
+## Embed in an existing host
 
 ```python
 op = api.start_task(
@@ -59,6 +61,6 @@ op = api.start_task(
 )
 ```
 
-`selected_input` 只由宿主提供，不能混用模型草案、`--request` 或 `--from-operation`。不传选择信息的既有接口继续走普通起草流程，原文与草案冲突时仍会阻断。用户提供的文本不能充当批准。接入模型时，必须将可信审批端与模型可执行的终端隔离。
+`selected_input` is supplied only by the host and cannot be mixed with a model draft, `--request` or `--from-operation`. Existing APIs without selection information keep the normal drafting flow; conflicts between the original request and the draft are still blocked. User-provided text cannot serve as approval. When connecting a model, isolate the trusted approval endpoint from the terminal the model can run.
 
-旧版可以读出普通运行状态，但不提供新版本的实时业务复核。版本回退前结清待确认任务，交付时使用支持 `delivery_verdict` 的版本。
+Older versions can read normal run status but do not provide the newer live business verification. Settle pending confirmations before rolling back, and use a version supporting `delivery_verdict` when delivering.
