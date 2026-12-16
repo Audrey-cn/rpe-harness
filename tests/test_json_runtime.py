@@ -74,7 +74,7 @@ def test_json_recovery_requires_same_plan_and_no_publication(tmp_path, monkeypat
     runtime = HarnessRuntime(db_path=tmp_path / 'runs.sqlite')
     real_prepare = module.prepare_plan
     def unavailable(plan):
-        raise OSError('temporary producer unavailable')
+        raise RuntimeError('temporary producer unavailable')
     monkeypatch.setattr(module, 'prepare_plan', unavailable)
     failed = runtime.run(request(tmp_path))
     assert failed['status'] == 'failed' and not (tmp_path / 'out.json').exists()
@@ -160,7 +160,7 @@ def test_json_recovery_rejects_grown_source_before_allocating_it(tmp_path, monke
     from rpe_harness.recovery import recover_run
     runtime = HarnessRuntime(db_path=tmp_path / 'runs.sqlite')
     def unavailable(plan):
-        raise OSError('temporary producer unavailable')
+        raise RuntimeError('temporary producer unavailable')
     monkeypatch.setattr(module, 'prepare_plan', unavailable)
     failed = runtime.run(request(tmp_path))
     source = tmp_path / 'input.json'
