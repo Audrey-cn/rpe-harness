@@ -140,6 +140,8 @@ On 2026-11-27, five runs covered SQLite export, CSV deduplication and filtering,
 
 Install the published [`v2.4.1` wheel](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1) in a virtual environment with Python 3.11 or newer. Review the [upgrade notes](docs/releases/2.4.1.md) before upgrading. Rolling back to the original `v2.3.2` requires a pre-upgrade snapshot.
 
+**PyPI status:** `rpe-harness` is **not yet published to PyPI** — do not rely on `pip install rpe-harness` until the first confirmed release. The release workflow is prepared for TestPyPI → PyPI OIDC Trusted Publishing with attestations and no long-lived tokens, but publishing requires repository environments/Trusted Publisher setup and explicit confirmation. Until then use the GitHub Release wheel below. After the 2.5 release, the preferred command will be `python -m pip install rpe-harness==2.5.0` (the exact version is fixed at release time).
+
 The `v2.4.0` tag remains for traceability after its [Linux release check failed](https://github.com/Audrey-cn/rpe-harness/actions/runs/48959090451). Version `2.4.1` [fixed a read-only check that could release SQLite locks](https://github.com/Audrey-cn/rpe-harness/pull/4) and added a [two-process regression test](tests/test_review_execution_selection.py#L20-L53).
 
 ```bash
@@ -175,11 +177,56 @@ Runtime needs only the two declared dependencies (`openpyxl`, `cloudpickle`); th
 }
 ```
 
-> Only model-safe read/proposal tools (`rpe_capabilities`, `rpe_start_task`, `rpe_show_task`, `rpe_reconcile_task`) are exposed over MCP. Approve & execute pending tasks out-of-band in one click via:
-> ```bash
-> rpe-harness inbox          # interactive terminal approval queue
-> rpe-harness inbox --web    # loopback-only Web Approval UI (http://127.0.0.1:18401/)
-> ```
+**First end-to-end MCP run.** Create `/path/to/workspace/input.json` containing `{ "name" : [1, 2] }`. Then send this complete `tools/call` from the MCP client (the draft includes requirements, literal quotes and mapped fields):
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "rpe_start_task",
+    "arguments": {
+      "task": "Normalize input.json to out.json, minify and preserve all values.",
+      "draft": {
+        "capability": "json.normalize",
+        "constraints": [],
+        "execution": {"input_path": "input.json", "output_path": "out.json", "style": "minify"},
+        "requirements": [
+          {"text": "Normalize JSON", "quote": "Normalize", "fields": ["/capability"]},
+          {"text": "Read input.json", "quote": "input.json", "fields": ["/execution/input_path"]},
+          {"text": "Write out.json", "quote": "out.json", "fields": ["/execution/output_path"]},
+          {"text": "Minify", "quote": "minify", "fields": ["/execution/style"]},
+          {"text": "No extra constraints", "quote": null, "fields": ["/constraints"]}
+        ],
+        "unresolved": []
+      }
+    }
+  }
+}
+```
+
+Expect `result.structuredContent.status == "awaiting_confirmation"` with `operation_id`, `digest` and `generation: 1`; `out.json` does not exist yet. Call `rpe_capabilities` first for `contract_readiness` and the per-capability `contract_metadata` / `contract_schemas` (draft `oneOf` branches) — options, enums and defaults are discovered from capabilities, not guessed.
+
+Approve and execute out-of-band from a trusted terminal:
+
+```bash
+rpe-harness inbox --db ~/.local/share/rpe-harness/runs.sqlite --owner alice
+# or the loopback Web UI:
+rpe-harness inbox --web --db ~/.local/share/rpe-harness/runs.sqlite --owner alice
+```
+
+The interactive CLI needs a TTY; after approve & execute it prints `status`, `artifact`, `verification` and `error`, and exits nonzero on failure. Add `--locale en` for the English review summary (presentation only; the canonical summary and digest are unchanged). `inbox --web` prints a one-time pairing code in the trusted terminal: open `http://127.0.0.1:18401/`, enter the code to pair this browser, then approve. Web approval requires that pairing exchange (HttpOnly session cookie + per-session CSRF token); loopback alone is not authentication. Without a TTY use `--allow-headless --pairing-file <0600 file with a preset one-time code>` (or the experimental `--experimental-token-file`, which is never counted as trusted human confirmation). After success, inspect the artifact path:
+
+```bash
+rpe-harness host show <operation_id> --owner alice --db ~/.local/share/rpe-harness/runs.sqlite
+```
+
+Expect `status: "succeeded"`, `artifact.path` = `/path/to/workspace/out.json`, and `verification.passed: true`; the file contains `{"name":[1,2]}`. If a step stops, [docs/troubleshooting.md](docs/troubleshooting.md) lists causes and next steps for `needs_context`, `unsupported`, `stale`, `forbidden`, `too_late`, `rejected` and `interrupted`, plus the exit-code matrix.
+
+Only model-safe read/proposal tools (`rpe_capabilities`, `rpe_start_task`, `rpe_show_task`, `rpe_reconcile_task`) are exposed over MCP; `confirm/execute/cancel/handoff` stay host-side.
+
+**MCP `isError` convention.** Tool input/precheck failures, forbidden owners and database/runtime errors return `result.isError: true` with structured `structuredContent` (`status: "error"` or `"needs_context"`, `error_code`, `error`, `missing`, `errors`). An accepted `rpe_start_task` call returns `isError: false` even when `structuredContent.status` is `needs_context`, `unsupported` or `awaiting_confirmation` — read the business status there. JSON-RPC protocol errors (unknown method or privileged tool, invalid `tools/call` parameters, server initialization failure) use the JSON-RPC `error` object instead. Plugin entry-point import failures are reported in `plugin_load_errors`.
 
 ### 3. Register Your Own Verifiable Contract (`ContractPlugin` SDK)
 
@@ -203,18 +250,35 @@ Or publish via `[project.entry-points."rpe_harness.contracts"]` in `pyproject.to
 
 ### 4. Embed from Python (`HostAPI`)
 
-RPE can prepare a CSV deduplication or JSON formatting proposal from an exact request and a host-selected file. See the [CLI and Python examples](docs/host-selected-delivery.md). Approval and execution remain separate.
+RPE can prepare a CSV deduplication or JSON formatting proposal from an exact request and host-selected file. See the [CLI and Python examples](docs/host-selected-delivery.md). Approval and execution remain separate.
 
 ```python
 from rpe_harness.host_api import HostAPI, TrustedHostAction
 
 api = HostAPI("/path/to/runs.sqlite")
+request_payload = {
+    "raw": "Normalize input.json to out.json, minify and preserve all values.",
+    "draft": {
+        "capability": "json.normalize",
+        "constraints": [],
+        "execution": {"input_path": "input.json", "output_path": "out.json", "style": "minify"},
+        "requirements": [
+            {"text": "Normalize JSON", "quote": "Normalize", "fields": ["/capability"]},
+            {"text": "Read input.json", "quote": "input.json", "fields": ["/execution/input_path"]},
+            {"text": "Write out.json", "quote": "out.json", "fields": ["/execution/output_path"]},
+            {"text": "Minify", "quote": "minify", "fields": ["/execution/style"]},
+            {"text": "No extra constraints", "quote": None, "fields": ["/constraints"]},
+        ],
+        "unresolved": [],
+    },
+}
 
 # 1. Model drafts an unprivileged operation (never auto-confirms)
 op = api.start_task(request_payload, {
     "host_id": "my-app", "owner": "alice",
     "session_id": "sess-1", "workspace": "/path/to/workspace",
 })
+assert op["status"] == "awaiting_confirmation", op
 
 # 2. Only your trusted host UI callback constructs TrustedHostAction
 receipt = api.confirm_task(
@@ -225,9 +289,13 @@ receipt = api.confirm_task(
 
 # 3. Deterministic execution + independent oracle verification
 result = api.execute_task(op["operation_id"], "alice", confirmation_id=receipt["confirmation_id"])
+assert result["status"] == "succeeded", result.get("execution_result")
+assert result["artifact"]["path"].endswith("out.json")
 ```
 
 ### 5. Embed from Node.js / Any JS Host (Claude Code · Codex CLI · Custom Agents)
+
+Requires **Node.js >= 20** and a Python 3.11+ environment where `rpe-harness` is installed (activate the venv or pass `pythonPath` / set `RPE_HARNESS_PYTHON`; the default is `python` on Windows and `python3` on POSIX). `modelTools` exposes the same four model-safe tools as MCP (`rpe_capabilities`, `rpe_start_task`, `rpe_show_task`, `rpe_reconcile_task`); `trustedActions` stays host-only. The bridge's outer timeout follows `--timeout + 15s` (so `executeTask({..., timeout: 60})` is allowed 75 seconds).
 
 ```js
 import { createDshRpePlugin } from './integrations/dsh/index.mjs'; // zero-dep Node.js reference bridge
@@ -256,7 +324,7 @@ const res = await trustedActions.executeTask({
 
 We publish boundaries as openly as benchmarks:
 
-1. **Available operations.** Check [`contract_readiness`](src/rpe_harness/host_api.py#L24-L56) before proposing a task. The catalog lists seven contracts: six are `ready` by default, and `xlsx.inspect` is adapter-gated (`unsupported` / `no_adapter` on a default install). Check again after configuring an adapter and use only operations marked `ready`.
+1. **Available operations.** Check [`contract_readiness`](src/rpe_harness/host_api.py#L24-L56) before proposing a task. The catalog lists seven contracts: six are `ready` by default, and `xlsx.inspect` is adapter-gated (`unsupported` / `no_adapter` on a default install). Readiness also requires the platform and sandbox prerequisites in `platform_requirements` and an exported execution JSON Schema: non-darwin hosts report `xlsx.inspect` as `unavailable` / `platform_unsupported`, and a capability without an exportable schema is `schema_pending`, never `ready`. Check again after configuring an adapter and use only operations marked `ready`.
 2. **OS containment scope across platforms.** `sandbox_capabilities()` reports the exact guarantees per OS. macOS `sandbox-exec` denies forks and restricts filesystem/network access. Linux `bwrap` isolates filesystem/network access and mounts the copied input read-only; `pid_namespace_mode` explicitly reports `unshare_pid` when PID-namespace teardown contains descendants, or `fallback_no_pid_namespace` when the host denies that namespace. Linux candidate execution requires kernel/AppArmor support for `bwrap --unshare-pid` and fails closed when unavailable (`candidate_execution_available=false`, with a reason). The fallback command remains available for diagnostics with filesystem/network limits, but its process-group cleanup cannot contain descendants that change process groups and is never used to run untrusted candidates. `postflight` input/output reads reject symlinks and non-regular files and enforce byte limits. Windows `windows-job-object` enforces hard process memory, `ActiveProcessLimit=1`, and process-tree `KILL_ON_JOB_CLOSE` containment; filesystem and network remain host ACL (`host_acl_only`), not an OS sandbox. Unsupported platforms report `sandbox_backend()` as `unavailable` and candidate execution fails closed there.
 3. **Soak vs multi-day chaos**: `v2.1.0` ships a reproducible **120-iteration fault-injection soak harness** ([`scripts/soak_test.py`](scripts/soak_test.py), [`receipt`](reports/v2.1.0/soak/README.md): **120/120 pass**, 0 leaked staging files, SQLite `PRAGMA integrity_check == ok`); multi-day distributed chaos benchmarks remain out of scope for a single-node local kernel.
 
@@ -269,6 +337,7 @@ We publish boundaries as openly as benchmarks:
 | Full Chinese documentation & CLI/HTTP reference | [README.zh-CN.md](README.zh-CN.md) |
 | Architecture design record (1.6, historical) | [docs/architecture.md](docs/architecture.md) |
 | Local JSON host-selected delivery walkthrough | [docs/host-selected-delivery.md](docs/host-selected-delivery.md) |
+| Troubleshooting: status codes, exit codes, recovery | [docs/troubleshooting.md](docs/troubleshooting.md) |
 | Capability catalog & addressing (research preview) | [docs/capability-addressing.md](docs/capability-addressing.md) |
 | MCSI spec (research preview) | [docs/mcsi-spec.md](docs/mcsi-spec.md) |
 | Progenitor / Akasha asset fusion design | [docs/fusion.md](docs/fusion.md) |
