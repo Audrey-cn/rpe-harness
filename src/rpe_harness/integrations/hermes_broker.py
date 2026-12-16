@@ -6,6 +6,8 @@ the fixed Harness CLI, which can apply the candidate's separate OS sandbox.
 from __future__ import annotations
 
 from contextlib import contextmanager
+
+from ..storage import connect_read_only
 import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -57,7 +59,7 @@ def _validated_request(body, database, workspace):
         raise PermissionError('fresh execution contract differs from receipt')
     from .hermes_address import validate_address_execution
     validate_address_execution(database, workspace, payload, native)
-    with sqlite3.connect(database.as_uri() + '?mode=ro', uri=True) as db:
+    with connect_read_only(database) as db:
         receipt = db.execute('SELECT kind,metadata_json FROM hermes_host_events WHERE ingest_event_id=?',
                              (body['receipt_id'],)).fetchone()
         if receipt is None or receipt[0] != 'rpe_task_received' or json.loads(receipt[1]) != native:
@@ -106,7 +108,7 @@ def _validated_skill_request(body, database, *, review_auto=False):
             or native.get('tool_name') != operations[body['operation']]
             or native.get('arguments_sha256') != digest_json(body['arguments'])):
         raise PermissionError('native argument binding required')
-    with sqlite3.connect(database.as_uri()+'?mode=ro',uri=True) as db:
+    with connect_read_only(database) as db:
         receipt = db.execute('SELECT kind,metadata_json FROM hermes_host_events WHERE ingest_event_id=?',
                              (body['receipt_id'],)).fetchone()
         if (receipt is None or receipt[0] != 'rpe_skill_rpc_received'

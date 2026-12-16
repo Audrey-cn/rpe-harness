@@ -1,6 +1,7 @@
 """Bounded local skill snapshots. Search is advisory; adapters are explicitly trusted."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -977,6 +978,7 @@ def validate_skill_binding(binding):
 
 class SkillCatalog:
     def __init__(self, db_path, owned_root):
+        from .storage import stamp_state_schema
         self.db_path = _absolute(db_path)
         self.owned_root = _absolute(owned_root)
         self.owned_root.mkdir(parents=True, exist_ok=True)
@@ -995,10 +997,23 @@ class SkillCatalog:
                 CREATE TABLE IF NOT EXISTS rpe_skill_trust (
                     snapshot_id TEXT NOT NULL, skill_id TEXT NOT NULL,
                     PRIMARY KEY(snapshot_id,skill_id));''')
+            stamp_state_schema(db)
 
+    @contextmanager
     def _connect(self):
+        from .storage import _check_state_schema
         _absolute(self.db_path)
-        return sqlite3.connect(self.db_path, timeout=10)
+        db = sqlite3.connect(self.db_path, timeout=10)
+        try:
+            _check_state_schema(db)
+        except BaseException:
+            db.close()
+            raise
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
 
     def _document(self, snapshot_id=None):
         with self._connect() as db:

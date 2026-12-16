@@ -13,6 +13,7 @@ from pathlib import Path
 import sqlite3
 import threading
 
+from ..storage import connect_read_only
 from .hermes_gate import digest_json, _same_call
 from .hermes_skills import (IDS, WorkflowStore, _identity, _actual_policy, _raw_policy,
                             _observer_policy, _skill_exchange)
@@ -154,7 +155,7 @@ def address_extension(db_path, workspace, *, catalog_root=None, snapshot_id=None
 
 def validate_address_execution(db_path, workspace, payload, native):
     """Independently bind a /task payload to the parent's state, if address mode."""
-    with sqlite3.connect(Path(db_path).as_uri() + '?mode=ro', uri=True) as db:
+    with connect_read_only(db_path) as db:
         exists = db.execute("SELECT 1 FROM sqlite_master WHERE name='rpe_skill_workflows'").fetchone()
         if not exists:
             return

@@ -85,6 +85,8 @@ class EvolutionStore:
                 raise ValueError('database already belongs to another owned_root')
             db.execute('INSERT OR IGNORE INTO evolution_meta VALUES(?,?)',
                        ('owned_root', str(self.owned_root)))
+            from ..storage import stamp_state_schema
+            stamp_state_schema(db)
         self.owned_root.mkdir(parents=True, exist_ok=True)
         self.recover_activations()
 
@@ -109,11 +111,22 @@ class EvolutionStore:
     @contextmanager
     def connect(self):
         if self._read_only:
-            _read_only_database_path(self.path)
-            db = sqlite3.connect(self.path.as_uri() + '?mode=ro', uri=True, timeout=10)
-            db.execute('PRAGMA query_only=ON')
+            from ..storage import connect_read_only
+            with connect_read_only(self.path) as db:
+                db.row_factory = sqlite3.Row
+                db.execute('PRAGMA busy_timeout=10000')
+                db.execute('PRAGMA foreign_keys=ON')
+                with db:
+                    yield db
+            return
         else:
             db = sqlite3.connect(self.path, timeout=10)
+            try:
+                from ..storage import _check_state_schema
+                _check_state_schema(db)
+            except BaseException:
+                db.close()
+                raise
         db.row_factory = sqlite3.Row
         db.execute('PRAGMA busy_timeout=10000')
         db.execute('PRAGMA foreign_keys=ON')

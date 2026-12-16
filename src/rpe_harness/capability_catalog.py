@@ -193,7 +193,8 @@ class CapabilityCatalog:
 def _authority_state(source):
     """Read only the current directory pointer and its one registered trust bit."""
     path = _absolute(source['db_path'])
-    with sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, timeout=10) as db:
+    from .storage import connect_read_only
+    with connect_read_only(path) as db:
         row = db.execute('SELECT snapshot_id FROM rpe_skill_current WHERE singleton=1').fetchone()
         current = row[0] if row else None
         selected = source.get('skill_snapshot_id') or current

@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from ..storage import connect_read_only
 import sqlite3
 from collections import Counter
 from pathlib import Path
@@ -41,7 +42,7 @@ def read_run(path, run_id):
     path = Path(path)
     if not path.is_file() or path.is_symlink():
         raise ValueError('durable database missing')
-    with sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True) as db:
+    with connect_read_only(path) as db:
         db.row_factory = sqlite3.Row
         row = db.execute('SELECT r.*,e.payload_json FROM runs r JOIN events e ON e.id=r.event_fk '
                          'WHERE run_id=?', (run_id,)).fetchone()
@@ -61,7 +62,7 @@ def _persisted_events(path, session_id):
     path = Path(path)
     if not path.is_file() or path.is_symlink():
         return []
-    with sqlite3.connect(path.resolve().as_uri()+'?mode=ro', uri=True) as db:
+    with connect_read_only(path) as db:
         rows = db.execute('SELECT ingest_event_id,source_event_id,kind,received_at,metadata_json '
                           'FROM hermes_host_events WHERE session_id=? ORDER BY id', (session_id,)).fetchall()
     return [{'ingest_event_id': row[0], 'source_event_id': row[1], 'kind': row[2],
