@@ -1,4 +1,7 @@
 """Public source admission occurs before native dependencies or credentials."""
+from pathlib import Path
+import sys
+
 import pytest
 from rpe_harness.integrations import hermes_session
 
@@ -12,6 +15,8 @@ def test_review_invalid_attachments_block_before_host_setup(tmp_path, monkeypatc
             context_sources=sources)
 
 
+@pytest.mark.skipif(sys.platform != 'darwin' or not Path('/usr/bin/sandbox-exec').is_file(),
+                    reason='macOS isolated host launcher required')
 def test_review_explicit_valid_sources_reach_host_setup_without_hidden_contract(tmp_path, monkeypatch):
     class ReachedHost(Exception):
         pass

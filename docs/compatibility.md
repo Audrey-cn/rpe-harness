@@ -56,12 +56,14 @@ The following are frozen for 2.5–2.6; only defect and security fixes land:
   `rpe_harness.contracts`) or an explicitly trusted local skill adapter
   (`skills trust`). They are not hard-coded into core, evolution, assets, or
   xlsx regexes.
-- **evolution / assets are in maintenance mode.** `evolution` and `assets`
-  verbs stay POSIX-only and fail closed with `unsupported` on Windows (D4
-  branch B). They receive defect and security fixes only: no new evolution
-  kinds, asset formats, or signed-registry features. The capability surface is
-  frozen to the deterministic data cleaning/transformation contracts; the
-  capability-addressing and MCSI layers remain a research preview.
+- **evolution / assets are in maintenance mode.** As of 2.6 (D4 branch A),
+  `evolution` and `assets` verbs also run on Windows using handle-level
+  no-follow/reparse-point path validation; Windows filesystem and network
+  isolation remains `host_acl_only` and same-UID processes are not isolated.
+  They receive defect and security fixes only: no new evolution kinds, asset
+  formats, or signed-registry features. The capability surface is frozen to the
+  deterministic data cleaning/transformation contracts; the capability-
+  addressing and MCSI layers remain a research preview.
 
 ## 3. Versioned interfaces
 

@@ -9,11 +9,11 @@ import hashlib
 import json
 import os
 import re
-import stat
 from contextlib import contextmanager
 from pathlib import Path
 
 from ..contracts import CAPABILITY, CONTRACT_VERSION
+from ..safe_fs import Directory
 
 SCHEMA_VERSION = 'rpe.capability-package/v1'
 MAX_CONTENT = 65536
@@ -45,73 +45,26 @@ def _relative(value: str) -> tuple[str, ...]:
 @contextmanager
 def _directory(path, *, create=False):
     """Open each absolute directory component without following symlinks."""
-    path = Path(os.path.abspath(path))
-    fd = os.open('/', os.O_RDONLY | os.O_DIRECTORY)
+    resolved = Path(os.path.abspath(path))
     try:
-        for part in path.parts[1:]:
-            if create:
-                try:
-                    os.mkdir(part, 0o700, dir_fd=fd)
-                except FileExistsError:
-                    pass
-            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
-            os.close(fd)
-            fd = child
-        yield fd
+        directory = Directory.open(resolved, create=create)
     except OSError as error:
         raise ValueError('asset directory is missing, special, or contains a symlink') from error
+    try:
+        yield directory
     finally:
-        os.close(fd)
+        directory.close()
 
 
 @contextmanager
-def _parent(directory_fd, relative, *, create=False):
-    parts = _relative(relative)
-    fd = os.dup(directory_fd)
-    try:
-        for part in parts[:-1]:
-            if create:
-                try:
-                    os.mkdir(part, 0o700, dir_fd=fd)
-                except FileExistsError:
-                    pass
-            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
-            os.close(fd)
-            fd = child
-        yield fd, parts[-1]
-    finally:
-        os.close(fd)
+def _parent(directory, relative, *, create=False):
+    _relative(relative)
+    with directory.parent(relative, create=create) as (parent, name):
+        yield parent, name
 
 
-def _read_at(directory_fd, relative, limit, *, optional=False):
-    try:
-        with _parent(directory_fd, relative) as (parent_fd, name):
-            try:
-                fd = os.open(name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=parent_fd)
-            except FileNotFoundError:
-                if optional:
-                    return None
-                raise
-            try:
-                metadata = os.fstat(fd)
-                if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > limit:
-                    raise ValueError('asset file must be regular and within its size limit')
-                chunks = []
-                remaining = limit + 1
-                while remaining:
-                    chunk = os.read(fd, min(remaining, 65536))
-                    if not chunk:
-                        break
-                    chunks.append(chunk)
-                    remaining -= len(chunk)
-                raw = b''.join(chunks)
-                if len(raw) > limit:
-                    raise ValueError('asset file exceeds its size limit')
-                return raw
-            finally:
-                os.close(fd)
-    except OSError as error:
-        raise ValueError('asset file is missing, special, or contains a symlink') from error
+def _read_at(directory, relative, limit, *, optional=False):
+    return directory.read(relative, limit, optional=optional)
 
 
 def _read_file(path, limit):

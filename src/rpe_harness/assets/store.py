@@ -13,24 +13,15 @@ from .manifest import (MAX_CONTENT, _directory, _parent, _read_at, _read_file,
                        _read_package, content_digest, valid_hash)
 
 
-def _write_at(directory_fd, relative, raw):
-    with _parent(directory_fd, relative, create=True) as (fd, name):
+def _write_at(directory, relative, raw):
+    with _parent(directory, relative, create=True) as (parent, name):
         try:
-            target = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
-                             0o400, dir_fd=fd)
+            parent.write_new(name, raw, 0o400)
         except FileExistsError:
-            if _read_at(fd, name, len(raw)) != raw:
+            if _read_at(parent, name, len(raw)) != raw:
                 raise ValueError('immutable asset file is corrupt')
             return
-        try:
-            with os.fdopen(target, 'wb') as handle:
-                handle.write(raw)
-                handle.flush()
-                os.fsync(handle.fileno())
-        except BaseException:
-            os.unlink(name, dir_fd=fd)
-            raise
-        os.fsync(fd)
+        parent.fsync()
 
 
 def _trusted_system_path(path):
@@ -99,9 +90,8 @@ class AssetStore:
             with _parent(fd, item['manifest']['content_file'], create=True) as (dest_fd, name):
                 with _directory(content_path.parent) as source_fd:
                     try:
-                        os.link(content_path.name, name, src_dir_fd=source_fd,
-                                dst_dir_fd=dest_fd, follow_symlinks=False)
-                        os.fsync(dest_fd)
+                        source_fd.hardlink(content_path.name, dest_fd, name)
+                        dest_fd.fsync()
                     except FileExistsError:
                         if _read_at(dest_fd, name, MAX_CONTENT) != raw:
                             raise ValueError('immutable package content is corrupt')

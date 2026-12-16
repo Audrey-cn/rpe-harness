@@ -240,7 +240,7 @@ def test_v232_windows_skill_fixture_is_written_as_lf(tmp_path, monkeypatch):
 
     monkeypatch.setattr(shutil, "copytree", crlf_checkout)
     monkeypatch.setattr(SkillCatalog, "trust_adapter", check_lf)
-    test_v231_mcp_trusted_catalog_activates_xlsx_inspect(tmp_path)
+    test_v231_mcp_trusted_catalog_activates_xlsx_inspect(tmp_path, monkeypatch)
 
 
 def test_v232_versions_and_three_os_ci_gates():
@@ -428,12 +428,18 @@ def test_v232_bwrap_declares_pid_namespace_mode_and_ro_input(tmp_path, monkeypat
     monkeypatch.setattr(sandbox, '_bwrap_pid_namespace_supported', lambda _: pid_namespace)
     copied = tmp_path / 'input.json'
     copied.write_bytes(b'{}')
-    command = sandbox._bwrap_command(tmp_path, tmp_path / 'driver.py', tmp_path / 'candidate.py', copied)
+    writable = tmp_path / 'out'
+    writable.mkdir()
+    command = sandbox._bwrap_command(tmp_path, tmp_path / 'driver.py', tmp_path / 'candidate.py',
+                                     copied, writable)
     assert ('--unshare-pid' in command) is pid_namespace
-    job_mount = command.index('--bind')
+    job_mount = next(i for i, arg in enumerate(command[:-2])
+                     if arg == '--ro-bind' and command[i + 1:i + 3] == [str(tmp_path)] * 2)
+    output_mount = command.index('--bind')
     input_mount = next(i for i, arg in enumerate(command[:-2])
                        if arg == '--ro-bind' and command[i + 1:i + 3] == [str(copied)] * 2)
-    assert input_mount > job_mount
+    assert output_mount > job_mount
+    assert input_mount > output_mount
     capabilities = sandbox.sandbox_capabilities()
     assert capabilities['pid_namespace'] is pid_namespace
     assert capabilities['candidate_execution_available'] is pid_namespace

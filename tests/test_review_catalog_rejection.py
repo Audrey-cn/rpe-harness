@@ -13,7 +13,10 @@ from test_capability_catalog import trusted_catalog
 
 
 @pytest.fixture
-def workbook_review(tmp_path):
+def workbook_review(tmp_path, monkeypatch):
+    from rpe_harness import capability_catalog
+    # Catalog revocation logic is host-independent; neutralize only the sandbox readiness gate.
+    monkeypatch.setattr(capability_catalog, 'platform_unavailable_reason', lambda entry: None)
     catalog, skills = trusted_catalog(tmp_path)
     book = Workbook()
     book.active.append(['id', 'name'])

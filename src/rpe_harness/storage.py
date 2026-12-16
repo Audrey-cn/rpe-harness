@@ -215,9 +215,9 @@ def _read_only_database_path(path):
     """Require an existing regular database without resolving submitted symlink aliases."""
     path = Path(os.path.abspath(Path(path).expanduser()))
     if os.name == 'nt':
-        if path.is_symlink() or not stat.S_ISREG(os.lstat(path).st_mode):
-            raise ValueError('read-only database must be an existing regular file')
-        return path
+        from .safe_fs import require_regular_file_no_links
+        return require_regular_file_no_links(
+            path, 'read-only database must be an existing regular file')
     from .path_binding import _directory
     parent = _directory(path.parent)
     try:

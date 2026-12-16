@@ -16,8 +16,11 @@ def trusted_catalog(tmp_path):
     return build_catalog(db_path=skills.db_path, catalog_root=skills.owned_root), skills
 
 
-def test_explicit_capability_cannot_be_changed_by_same_format():
+def test_explicit_capability_cannot_be_changed_by_same_format(monkeypatch):
+    from rpe_harness import capability_catalog
     from rpe_harness.capability_catalog import CapabilityCatalog
+    # Exercise the format-ambiguity catalog logic independently of the host sandbox gate.
+    monkeypatch.setattr(capability_catalog, 'platform_unavailable_reason', lambda entry: None)
     catalog = CapabilityCatalog()
     assert catalog.resolve('tabular.deduplicate', 'xlsx')['status'] == 'ready'
     inspect = catalog.resolve('xlsx.inspect', 'xlsx')
@@ -54,7 +57,9 @@ def test_discovery_rows_do_not_grant_execution_and_snapshots_are_immutable():
     assert catalog.resolve('xlsx.inspect')['status'] == 'unsupported'
 
 
-def test_trusted_binding_and_revocation_change_current_catalog(tmp_path):
+def test_trusted_binding_and_revocation_change_current_catalog(tmp_path, monkeypatch):
+    from rpe_harness import capability_catalog
+    monkeypatch.setattr(capability_catalog, 'platform_unavailable_reason', lambda entry: None)
     catalog, skills = trusted_catalog(tmp_path)
     resolved = catalog.resolve('xlsx.inspect', 'xlsx')
     assert resolved['status'] == 'ready'
@@ -65,7 +70,9 @@ def test_trusted_binding_and_revocation_change_current_catalog(tmp_path):
     assert catalog.snapshot_id != resolved['catalog_sha256']
 
 
-def test_real_binding_bytes_are_checked_even_when_metadata_says_trusted(tmp_path):
+def test_real_binding_bytes_are_checked_even_when_metadata_says_trusted(tmp_path, monkeypatch):
+    from rpe_harness import capability_catalog
+    monkeypatch.setattr(capability_catalog, 'platform_unavailable_reason', lambda entry: None)
     catalog, skills = trusted_catalog(tmp_path)
     row = skills.lookup('productivity/xlsx')
     Path(row['skill_binding']['script_path']).chmod(0o600)

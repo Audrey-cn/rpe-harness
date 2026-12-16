@@ -14,7 +14,7 @@ def test_causal_state_creation():
     )
     assert state.task_type == TaskType.FILE_OPERATION
     assert state.goal == "读取 Excel 文件"
-    assert state.is_minimal()
+    assert state.within_protocol_limit()
 
 
 def test_routing_key():
@@ -74,13 +74,15 @@ def test_oversized_state_is_rejected_without_truncating_constraints():
 
 
 def test_standard_state_roundtrip_preserves_reference_facts_and_constraints():
-    state = CausalState.from_event({
-        "task_type": "file.operation", "goal": "清理订单",
-        "source_ref": "event:original", "event_id": "event:ignored",
-        "session_id": "session-A", "constraints": ["preserve_formulas"],
-        "facts": ["file_exists"], "created_at": 100.0, "context_tokens_saved": 12,
-    })
-    again = CausalState.from_event(state.to_dict())
+    with pytest.warns(DeprecationWarning, match="context_tokens_saved"):
+        state = CausalState.from_event({
+            "task_type": "file.operation", "goal": "清理订单",
+            "source_ref": "event:original", "event_id": "event:ignored",
+            "session_id": "session-A", "constraints": ["preserve_formulas"],
+            "facts": ["file_exists"], "created_at": 100.0, "context_tokens_saved": 12,
+        })
+    with pytest.warns(DeprecationWarning, match="context_tokens_saved"):
+        again = CausalState.from_event(state.to_dict())
     assert again.source_ref == "event:original"
     assert again.session_id == "session-A"
     assert again.constraints == ["preserve_formulas"]

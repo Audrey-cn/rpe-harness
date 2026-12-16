@@ -334,9 +334,12 @@ def test_oversized_metadata_and_special_content_fail_closed(bundle, keys):
     entry = catalog(bundle)['document']['entries'][0]
     content = bundle / entry['package_path'] / 'recipe.json'
     content.unlink()
-    os.mkfifo(content)
+    if os.name == 'nt':
+        content.mkdir()
+    else:
+        os.mkfifo(content)
     assert api().validate_release_bundle(bundle, keyring=policy(keys))['passed'] is False
-    content.unlink()
+    content.rmdir() if os.name == 'nt' else content.unlink()
     content.write_bytes(b'x' * 65537)
     assert api().validate_release_bundle(bundle, keyring=policy(keys))['passed'] is False
     path = bundle / 'catalog.json'

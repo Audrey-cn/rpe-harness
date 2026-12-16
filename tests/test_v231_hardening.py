@@ -122,10 +122,24 @@ def test_v231_mcp_catalog_startup_flags(tmp_path, monkeypatch):
     assert captured["snapshot"] == "a" * 64
 
 
-def test_v231_mcp_trusted_catalog_activates_xlsx_inspect(tmp_path):
+def test_v231_mcp_trusted_catalog_activates_xlsx_inspect(tmp_path, monkeypatch):
     from openpyxl import Workbook
 
+    from rpe_harness import capability_catalog
     from rpe_harness.skill_catalog import SkillCatalog
+
+    # xlsx.inspect readiness is gated to darwin + sandbox-exec (C-04); this test
+    # exercises catalog activation, so simulate the supported platform.
+    monkeypatch.setattr(capability_catalog, "host_platform", lambda: "darwin")
+
+    class WithSandboxExec(type(Path())):
+        def is_file(self):
+            # WindowsPath str() uses backslashes; as_posix keeps the POSIX probe path.
+            if self.as_posix() == "/usr/bin/sandbox-exec":
+                return True
+            return super().is_file()
+
+    monkeypatch.setattr(capability_catalog, "Path", WithSandboxExec)
 
     source = tmp_path / "skills"
     shutil.copytree(

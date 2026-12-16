@@ -19,6 +19,7 @@ from zipfile import BadZipFile
 
 from .mcsi import CausalState, TaskType
 from .path_binding import current_binding, read_source
+from .safe_fs import is_link_or_reparse
 
 CAPABILITY = 'tabular.deduplicate'
 CONTRACT_VERSION = 1
@@ -243,8 +244,8 @@ class ExecutionPlan:
         if binding is not None:
             binding.require_paths(source_path, target_path)
         else:
-            if not source_path.is_file() or source_path.is_symlink():
-                raise ValueError('input must be an existing regular file, not a symlink')
+            if not source_path.is_file() or is_link_or_reparse(source_path):
+                raise ValueError('input must be an existing regular file, not a symlink or junction')
             if not target_path.parent.is_dir() or os.path.lexists(target_path):
                 raise ValueError('output must be a new path in an existing directory')
             source_path = source_path.resolve(strict=True)

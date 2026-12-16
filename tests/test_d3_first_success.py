@@ -205,6 +205,8 @@ def test_xlsx_inspect_is_unavailable_off_darwin(monkeypatch, tmp_path):
 
 
 def test_xlsx_inspect_unavailable_when_sandbox_exec_missing(monkeypatch, tmp_path):
+    monkeypatch.setattr(capability_catalog, 'host_platform', lambda: 'darwin')
+
     class WithoutSandboxExec(type(Path())):
         def is_file(self):
             if str(self) == '/usr/bin/sandbox-exec':

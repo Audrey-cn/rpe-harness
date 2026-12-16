@@ -8,12 +8,12 @@ from __future__ import annotations
 import codecs
 import csv
 import io
-import os
 import re
 import tempfile
 from pathlib import Path
 
-from ..path_binding import _directory, read_regular_file
+from ..path_binding import read_regular_file
+from ..safe_fs import Directory
 from ..storage import RunStore, canonical_json
 from ..tasks import plan_from_dict
 from .cycle import inspect_verified_feedback
@@ -204,16 +204,13 @@ def probe_training_candidate(content, packet, owned_root):
         raise ValueError('training probe root must be absolute without traversal')
     # Validate the existing parent before any writes, then create/open only the
     # final component through its retained nofollow directory authority.
-    parent = _directory(root.parent)
-    try:
+    with Directory.open(root.parent) as parent:
         try:
-            os.mkdir(root.name, mode=0o700, dir_fd=parent)
+            parent.mkdir(root.name, mode=0o700)
         except FileExistsError:
             pass
-        descriptor = os.open(root.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
-        os.close(descriptor)
-    finally:
-        os.close(parent)
+        with parent.open_dir(root.name):
+            pass
     outcomes = []
     with tempfile.TemporaryDirectory(prefix='training-probe-', dir=root) as name:
         directory = Path(name)

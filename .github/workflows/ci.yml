@@ -136,7 +136,7 @@ jobs:
         run: >-
           python -m pip install --upgrade pip==26.3.1 &&
           python -m pip install -e ".[dev]"
-      - name: Run portable C2/C4/A2 core suite on Windows
+      - name: Run Windows A-branch and portable core suite on Windows
         env:
           PYTHONPATH: src
           PYTHONDONTWRITEBYTECODE: "1"
@@ -154,6 +154,26 @@ jobs:
           tests/test_sandbox_backends.py
           tests/test_v231_hardening.py
           tests/test_v232_hardening.py
+          tests/test_assets.py
+          tests/test_asset_cli.py
+          tests/test_asset_lifecycle.py
+          tests/test_asset_trust.py
+          tests/test_catalog.py
+          tests/test_evolution.py
+          tests/test_maintenance.py
+          tests/test_host_facade.py
+          tests/test_proposal.py
+          tests/test_proposal_confirmation_boundaries.py
+          tests/test_review_execution_selection.py
+          tests/test_recovery.py
+          tests/test_training_feedback.py
+          tests/test_d3_first_success.py
+          tests/test_d4_windows_boundary.py
+          tests/test_d4_windows_a.py
+          tests/test_d4_locks.py
+          tests/test_mcsi.py
+          tests/test_bridge.py
+          tests/test_d8_mcsi.py
       - name: Verify host CLI capabilities on Windows
         env:
           PYTHONPATH: src

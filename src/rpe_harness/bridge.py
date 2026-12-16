@@ -32,6 +32,7 @@ _FIELD_ALIASES: dict[str, tuple[str, ...]] = {
     "source_ref": ("source_ref", "sourceRef", "event_id", "eventId", "event_uid", "message_uid", "messageId", "uid", "id"),
     "session_id": ("session_id", "sessionId", "session", "conversation_id", "conversationId"),
     "created_at": ("created_at",),
+    # Deprecated research-preview input kept for read compatibility only.
     "context_tokens_saved": ("context_tokens_saved",),
 }
 

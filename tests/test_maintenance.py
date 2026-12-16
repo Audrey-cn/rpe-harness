@@ -1,5 +1,4 @@
 """Maintenance batches retain evidence and resume durable work."""
-import fcntl
 import importlib
 import os
 import subprocess
@@ -104,9 +103,13 @@ def test_concurrent_maintenance_owner_returns_busy_without_mutating_database(tmp
     database, _ = json_run(tmp_path)
     cycle(database, tmp_path)
     before = snapshot(database)
+    from rpe_harness.file_lock import lock_exclusive, unlock
     with (tmp_path / '.evolution-maintenance.lease').open('a+b') as lease:
-        fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        report = cycle(database, tmp_path)
+        lock_exclusive(lease, blocking=False)
+        try:
+            report = cycle(database, tmp_path)
+        finally:
+            unlock(lease)
     assert report['maintenance']['busy'] is True
     assert snapshot(database) == before
 
@@ -196,6 +199,7 @@ def test_host_discovery_budget_and_restart_keep_every_receipt(tmp_path):
     assert len(EvolutionStore(database).list_proposals()) == 7
 
 
+@pytest.mark.skipif(os.name == 'nt', reason='SIGKILL semantics require POSIX')
 def test_sigkill_after_discovery_commit_releases_lease_and_replays_queue(tmp_path):
     database, seed = json_run(tmp_path)
     program = '''import os,signal,sys
@@ -214,6 +218,7 @@ cycle(sys.argv[1], sys.argv[2])
     assert [item['run_id'] for item in EvolutionStore(database).list_feedback()] == [seed['run_id']]
 
 
+@pytest.mark.skipif(os.name == 'nt', reason='SIGKILL semantics require POSIX')
 @pytest.mark.parametrize('checkpoint', ['proposal', 'activation'])
 def test_sigkill_after_candidate_mutation_does_not_duplicate_or_reactivate(tmp_path, checkpoint):
     database, _ = json_run(tmp_path)
@@ -263,7 +268,11 @@ def test_stale_active_revision_is_quarantined_with_its_old_evidence_retained(tmp
 def test_nonregular_maintenance_lease_is_rejected_without_db_mutation(tmp_path):
     database, _ = json_run(tmp_path)
     before = snapshot(database)
-    os.mkfifo(tmp_path / '.evolution-maintenance.lease')
+    lease = tmp_path / '.evolution-maintenance.lease'
+    if os.name == 'nt':
+        lease.mkdir()
+    else:
+        os.mkfifo(lease)
     with pytest.raises(ValueError, match='regular'):
         cycle(database, tmp_path)
     assert snapshot(database) == before

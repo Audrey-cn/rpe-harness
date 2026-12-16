@@ -173,7 +173,7 @@ class TestEventToStateConverter(unittest.TestCase):
              "required_capability", "priority", "source_ref", "session_id"},
         )
         for state in self.converter.convert_all(make_events()):
-            self.assertTrue(state.is_minimal(), "CausalState 应保持最小化")
+            self.assertTrue(state.within_protocol_limit(), "CausalState 应保持最小化")
 
     def test_batch_file_json_array(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

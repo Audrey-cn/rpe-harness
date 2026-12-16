@@ -2,8 +2,10 @@ import hashlib
 import json
 import shutil
 from pathlib import Path
+import sys
 
 from openpyxl import Workbook
+import pytest
 
 from rpe_harness.runtime import HarnessRuntime
 from rpe_harness.skill_catalog import SkillCatalog
@@ -32,6 +34,8 @@ def inspection_request(tmp_path):
                          'mode':'rows','sheet':'Data','skill_binding':binding}}
 
 
+@pytest.mark.skipif(sys.platform != 'darwin' or not Path('/usr/bin/sandbox-exec').is_file(),
+                    reason='native xlsx helper requires macOS sandbox-exec')
 def test_runtime_dispatch_publishes_independently_verified_original_skill_output(tmp_path):
     request = inspection_request(tmp_path)
     source = Path(request['execution']['input_path'])

@@ -37,10 +37,14 @@ def test_sandbox_backend_and_honest_capabilities():
 def test_bwrap_command_construction_when_available(tmp_path: Path):
     if not sys.platform.startswith('linux') or not shutil.which('bwrap'):
         pytest.skip('Linux bwrap only')
-    cmd = _bwrap_command(tmp_path, tmp_path / 'driver.py', tmp_path / 'candidate.py')
+    writable = tmp_path / 'out'
+    writable.mkdir()
+    cmd = _bwrap_command(tmp_path, tmp_path / 'driver.py', tmp_path / 'candidate.py',
+                         writable_dir=writable)
     assert '--unshare-net' in cmd
     assert '--die-with-parent' in cmd
-    assert '--bind' in cmd
+    assert '--ro-bind' in cmd
+    assert ['--bind', str(writable), str(writable)] == cmd[cmd.index('--bind'):cmd.index('--bind') + 3]
 
 
 def test_sandbox_runs_valid_candidate_and_enforces_timeout(tmp_path: Path):

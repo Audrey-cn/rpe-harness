@@ -1,14 +1,13 @@
 """Bounded durable scheduling. Queue records never authorize activation."""
 from __future__ import annotations
 
-import os
-import stat
 
 from ..file_lock import lock_exclusive
 import time
 from contextlib import contextmanager
 from pathlib import Path
 
+from ..safe_fs import path_has_reparse_or_symlink
 from ..storage import canonical_json
 from .store import digest
 
@@ -17,23 +16,20 @@ from .store import digest
 def maintenance_lease(db_path, owned_root):
     root = Path(owned_root).expanduser()
     submitted = Path(db_path).expanduser()
-    if root.is_symlink() or submitted.is_symlink():
-        raise ValueError('maintenance ownership paths must not be symlinks')
+    if path_has_reparse_or_symlink(root) or path_has_reparse_or_symlink(submitted):
+        raise ValueError('maintenance ownership paths must not be symlinks or junctions')
     root = root.resolve()
     if not submitted.resolve().is_relative_to(root):
         raise ValueError('maintenance database must be inside owned_root')
     root.mkdir(parents=True, exist_ok=True)
-    from ..path_binding import _directory
-    directory = _directory(root)
+    from ..safe_fs import Directory
     try:
-        fd = os.open('.evolution-maintenance.lease', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK,
-                     0o600, dir_fd=directory)
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
-            os.close(fd)
-            raise ValueError('maintenance lease must be a regular file')
-    finally:
-        os.close(directory)
-    with os.fdopen(fd, 'a+b') as lease:
+        with Directory.open(root) as directory:
+            lease = directory.open_stream('.evolution-maintenance.lease',
+                                          create=True, mode=0o600)
+    except (OSError, ValueError) as error:
+        raise ValueError('maintenance lease must be a regular file') from error
+    with lease:
         try:
             lock_exclusive(lease, blocking=False)
         except BlockingIOError:

@@ -7,13 +7,27 @@
 
 from __future__ import annotations
 
-import json
 import hashlib
+import json
 import math
 import time
+import warnings
 from dataclasses import dataclass, field, asdict
 from enum import Enum
 from typing import Any
+
+# The protocol bound shared with docs/mcsi-spec.md and ContextStore's fact limit.
+MAX_SERIALIZED_BYTES = 16 * 1024
+_CONTEXT_TOKENS_DEPRECATION = (
+    "CausalState.context_tokens_saved is deprecated (research preview): it is "
+    "self-reported, not evidence of token savings; measure host-observed bytes "
+    "with serialized_bytes() or the caller's model-visible request bytes. It "
+    "will be removed after at least one minor release."
+)
+_IS_MINIMAL_DEPRECATION = (
+    "CausalState.is_minimal() is deprecated: its 500-character heuristic was "
+    "not a minimality measure; use within_protocol_limit() / serialized_bytes()."
+)
 
 
 class TaskType(str, Enum):
@@ -72,10 +86,16 @@ class CausalState:
     source_ref: str | None = None
     session_id: str | None = None
     created_at: float = field(default_factory=time.time)
-    context_tokens_saved: int = 0
+    # Deprecated research-preview field kept for read compatibility only.
+    context_tokens_saved: int = field(
+        default=0,
+        metadata={"deprecated": "self-reported; use host-observed serialized_bytes()"},
+    )
     facts: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
+        if self.context_tokens_saved != 0:
+            warnings.warn(_CONTEXT_TOKENS_DEPRECATION, DeprecationWarning, stacklevel=2)
         self.validate()
 
     def validate(self) -> None:
@@ -111,12 +131,15 @@ class CausalState:
                 raise ValueError("input_format 不能为空")
         if self.required_capability:
             self.required_capability = self.required_capability.strip()
-        if len(json.dumps(self.to_dict(), ensure_ascii=False).encode("utf-8")) > 16384:
+        if self.serialized_bytes() > MAX_SERIALIZED_BYTES:
             raise ValueError("状态超过 16 KiB；请保存正文并使用来源引用")
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
         data["task_type"] = self.task_type.value
+        if self.context_tokens_saved == 0:
+            # New states do not emit the deprecated self-reported field.
+            data.pop("context_tokens_saved", None)
         return data
 
     def to_routing_key(self) -> str:
@@ -127,8 +150,16 @@ class CausalState:
             parts.append(self.required_capability)
         return ":".join(parts)
 
+    def serialized_bytes(self) -> int:
+        """Host-observable size of this state's UTF-8 JSON representation."""
+        return len(json.dumps(self.to_dict(), ensure_ascii=False).encode("utf-8"))
+
+    def within_protocol_limit(self) -> bool:
+        return self.serialized_bytes() <= MAX_SERIALIZED_BYTES
+
     def is_minimal(self) -> bool:
-        return len(json.dumps(asdict(self), default=str)) < 500
+        warnings.warn(_IS_MINIMAL_DEPRECATION, DeprecationWarning, stacklevel=2)
+        return self.within_protocol_limit()
 
     @classmethod
     def from_event(cls, event: dict[str, Any]) -> "CausalState":

@@ -12,6 +12,7 @@ import time
 import uuid
 from pathlib import Path
 
+from ..safe_fs import is_link_or_reparse
 from ..storage import canonical_json
 from .sandbox import resource_limits, run_candidate
 from .store import EvolutionStore, digest
@@ -158,7 +159,7 @@ def _preflight(plan):
     else:
         if os.path.lexists(plan.output_path):
             raise ValueError('output already exists; overwriting is forbidden')
-        if source.is_symlink() or not source.is_file():
+        if is_link_or_reparse(source) or not source.is_file():
             raise ValueError('source changed after the execution plan')
     budget = resource_limits(plan.capability)['input_bytes']
     if digest(read_source(source, max_bytes=budget)) != plan.input_sha256:

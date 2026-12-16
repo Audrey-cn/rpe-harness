@@ -20,6 +20,7 @@ from typing import Any
 from xml.etree import ElementTree
 from zipfile import BadZipFile, ZipFile
 from .path_binding import current_binding, read_source
+from .safe_fs import is_link_or_reparse
 
 
 @dataclass(frozen=True)
@@ -348,7 +349,7 @@ def prepare_deduplication(
             workbook.save(staging)
         prepared["removed_rows"] = prepared["input_rows"] - prepared["output_rows"]
         tabular_budget.check_output(Path(prepared["staging_path"]).stat().st_size)
-        with Path(prepared["staging_path"]).open("rb") as handle:
+        with Path(prepared["staging_path"]).open("rb+") as handle:
             os.fsync(handle.fileno())
         return prepared
     except BaseException:
@@ -362,7 +363,7 @@ def prepare_deduplication(
 def _owned_stage(prepared: dict[str, Any]) -> tuple[Path, _StageOwnership]:
     staging = Path(prepared.get("staging_path", ""))
     ownership = _STAGING_FILES.get(staging)
-    if ownership is None or staging.is_symlink():
+    if ownership is None or is_link_or_reparse(staging):
         raise ValueError("staging file is not owned by this execution")
     stat = staging.stat()
     if (stat.st_dev, stat.st_ino) != ownership.identity:

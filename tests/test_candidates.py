@@ -236,7 +236,8 @@ def test_installed_prefix_cannot_expose_oracle_to_candidate(tmp_path, monkeypatc
         db, proposal = candidate(tmp_path, attack)
         report = validate_candidate(proposal['proposal_id'], db)
         assert report['passed'] is False
-        assert any('PermissionError' in str(check) for check in report['checks'])
+        assert any('PermissionError' in str(check) or 'FileNotFoundError' in str(check)
+                   for check in report['checks'])
 
 
 def test_rss_soft_monitor_kills_safe_two_mebibyte_overage(tmp_path):

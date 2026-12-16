@@ -27,6 +27,12 @@ class _SurfaceHelpFormatter(argparse.HelpFormatter):
         # argparse has no public grouping hook for subcommand listings.
         if not isinstance(action, argparse._SubParsersAction):
             return super()._format_action(action)
+        # Older argparse releases undercount the indented subcommand width when
+        # computing help columns; normalize the width across supported Pythons.
+        self._action_max_length = max(
+            self._action_max_length,
+            max((len(self._format_action_invocation(item)) for item in action._choices_actions),
+                default=0) + self._current_indent + 2)
         parts = []
         for index, (heading, members) in enumerate((
                 ('stable commands', STABLE_COMMANDS),
@@ -279,7 +285,7 @@ def main(argv=None):
             db_path = Path(args.db) if args.db else default_db_path()
             unsupported = platform_support.unsupported_evolution_assets()
             if unsupported is not None:
-                # Windows: declare unsupported; no evolution verb runs here.
+                # Fail-closed platform gate; no platform returns unsupported in 2.6.
                 result = unsupported
             elif args.evolution_command == 'cycle':
                 from .evolution.cycle import cycle

@@ -872,11 +872,9 @@ def _absolute(value):
     path = Path(os.path.abspath(Path(value).expanduser()))
     if '..' in Path(value).parts:
         raise ValueError('paths cannot contain traversal')
-    cursor = Path(path.anchor)
-    for part in path.parts[1:]:
-        cursor /= part
-        if cursor.is_symlink():
-            raise ValueError('paths cannot contain symlinks')
+    from .safe_fs import path_has_reparse_or_symlink
+    if path_has_reparse_or_symlink(path):
+        raise ValueError('paths cannot contain symlinks')
     return path
 
 

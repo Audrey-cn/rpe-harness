@@ -79,7 +79,8 @@ def _guards(original: dict, plan: ExecutionPlan) -> None:
     if original.get('artifact') or any(step['stage'] in ('publish', 'complete') for step in original['steps']):
         raise ValueError('publication started or its outcome is unknown; reconcile explicitly')
     source, output = Path(plan.input_path), Path(plan.output_path)
-    if not source.is_file() or source.is_symlink():
+    from .safe_fs import is_link_or_reparse
+    if not source.is_file() or is_link_or_reparse(source):
         raise ValueError('original input is no longer a regular file')
     if plan.capability == 'json.normalize':
         from .json_contract import MAX_INPUT_BYTES

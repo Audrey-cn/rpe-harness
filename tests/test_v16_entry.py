@@ -1,5 +1,9 @@
 import json
 import hashlib
+from pathlib import Path
+import sys
+
+import pytest
 
 from rpe_harness.capability import SkillEntry
 from rpe_harness.integrations.hermes_session import prepare_home
@@ -35,10 +39,11 @@ def prepare(plan, staging_path):
     source = Path(plan['input_path'])
     try:
         (source.parent / 'unauthorized.txt').write_text('should fail')
-    except PermissionError:
+    except OSError:
         pass
     else:
         raise RuntimeError('sandbox allowed an ungranted write')
+    assert not (source.parent / 'unauthorized.txt').exists()
     Path(staging_path).write_bytes(source.read_bytes())
 '''
     result = run_candidate(code, {'capability':'tabular.deduplicate',
@@ -48,6 +53,8 @@ def prepare(plan, staging_path):
     assert source.read_bytes() == b'id,value\n001,first\n'
 
 
+@pytest.mark.skipif(sys.platform != 'darwin' or not Path('/usr/bin/sandbox-exec').is_file(),
+                    reason='macOS host sandbox required')
 def test_materialized_skill_bytes_are_immutable_in_actual_host_sandbox(tmp_path):
     import subprocess
     import sys
@@ -79,6 +86,8 @@ Path(sys.argv[1]).parent.parent.joinpath('allowed.txt').write_text('allowed')
     assert (tmp_path/'allowed.txt').read_text()=='allowed'
 
 
+@pytest.mark.skipif(sys.platform != 'darwin' or not Path('/usr/bin/sandbox-exec').is_file(),
+                    reason='macOS host sandbox required')
 def test_immutable_snapshot_ancestors_cannot_be_renamed(tmp_path):
     import subprocess
     import sys

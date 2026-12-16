@@ -11,6 +11,11 @@ import pytest
 
 from rpe_harness.evolution import sandbox
 
+pytestmark = pytest.mark.skipif(
+    sys.platform != 'darwin' or not Path('/usr/bin/sandbox-exec').is_file(),
+    reason='Darwin libproc and macOS sandbox-exec required',
+)
+
 
 def test_rss_observer_reads_real_self_inside_outer_sandbox(tmp_path):
     source = Path(__file__).resolve().parents[1] / 'src'

@@ -84,6 +84,8 @@ def test_symlinks_rejected_at_every_component(tmp_path, target):
 
 @pytest.mark.parametrize('special', ['fifo', 'directory'])
 def test_special_content_files_rejected_without_blocking(tmp_path, special):
+    if special == 'fifo' and os.name == 'nt':
+        pytest.skip('POSIX FIFOs are unavailable on Windows')
     root = package(tmp_path)
     path = root / 'executor.py'
     path.unlink()

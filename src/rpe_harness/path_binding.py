@@ -15,6 +15,8 @@ import os
 from pathlib import Path
 import stat
 
+from .safe_fs import read_regular_file_secure
+
 _ENV = 'RPE_BROKER_PATH_BINDING'
 _CURRENT = ContextVar('rpe_path_binding', default=None)
 
@@ -49,20 +51,10 @@ def _read_descriptor(fd, max_bytes=None):
 def source_digest_nofollow(path, max_bytes=None):
     """Broker receipt probing must not read through a raced symlink either."""
     if os.name == 'nt':
-        target = Path(os.path.abspath(Path(path).expanduser()))
-        cursor = Path(target.anchor)
-        for part in target.parts[1:]:
-            cursor /= part
-            if cursor.is_symlink():
-                raise ValueError('bound input must not traverse symlinks')
-        st = os.lstat(target)
-        if not stat.S_ISREG(st.st_mode):
-            raise ValueError('bound input must be a regular file')
-        if max_bytes is not None and st.st_size > max_bytes:
-            raise ValueError('source exceeds its read budget')
-        data = target.read_bytes()
-        if max_bytes is not None and len(data) > max_bytes:
-            raise ValueError('source exceeds its read budget')
+        try:
+            data = read_regular_file_secure(path, max_bytes)
+        except OSError as error:
+            raise ValueError('bound input must be a regular file') from error
         return hashlib.sha256(data).hexdigest()
     parent = _directory(Path(path).parent)
     try:
@@ -269,21 +261,10 @@ def inherited_binding():
 def read_regular_file(path, *, max_bytes):
     """Bound a nofollow file read without interpreting it as the broker source."""
     if os.name == 'nt':
-        target = Path(os.path.abspath(Path(path).expanduser()))
-        cursor = Path(target.anchor)
-        for part in target.parts[1:]:
-            cursor /= part
-            if cursor.is_symlink():
-                raise ValueError('file path must not traverse symlinks')
-        st = os.lstat(target)
-        if not stat.S_ISREG(st.st_mode):
-            raise ValueError('file must be regular')
-        if max_bytes is not None and st.st_size > max_bytes:
-            raise ValueError('source exceeds its read budget')
-        data = target.read_bytes()
-        if max_bytes is not None and len(data) > max_bytes:
-            raise ValueError('source exceeds its read budget')
-        return data
+        try:
+            return read_regular_file_secure(path, max_bytes)
+        except OSError as error:
+            raise ValueError('file must be regular') from error
     parent = _directory(Path(path).parent)
     try:
         fd = os.open(Path(path).name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=parent)
