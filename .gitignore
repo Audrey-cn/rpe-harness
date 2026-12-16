@@ -16,3 +16,6 @@ build/
 # 临时 home、auth.json 等凭据残留）。只在本机保留，不进版本控制；
 # 成型的结论放 reports/ 与 memory。
 RPE推进计划/
+
+# 本机验收证据（单个目录 500 MB+），只在本机保留
+reports/uaek-joint-acceptance/
