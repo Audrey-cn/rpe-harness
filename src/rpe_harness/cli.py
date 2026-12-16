@@ -10,6 +10,37 @@ from pathlib import Path
 from .runtime import HarnessRuntime
 from .storage import EventConflict
 
+# D7b-01 product surface: stable commands keep their documented JSON/exit-code
+# contracts; experimental commands may change in a minor release. See
+# docs/compatibility.md. Every registered top-level command must be in one set.
+STABLE_COMMANDS = frozenset({'capabilities', 'doctor', 'host', 'inbox', 'mcp', 'snapshot'})
+EXPERIMENTAL_COMMANDS = frozenset({
+    'assets', 'benchmark', 'context', 'events', 'evolution', 'hermes', 'intent',
+    'preview', 'recover', 'review', 'route', 'run', 'runs', 'serve', 'skills', 'source',
+})
+
+
+class _SurfaceHelpFormatter(argparse.HelpFormatter):
+    """Split the top-level command list into stable and experimental groups."""
+
+    def _format_action(self, action):
+        # argparse has no public grouping hook for subcommand listings.
+        if not isinstance(action, argparse._SubParsersAction):
+            return super()._format_action(action)
+        parts = []
+        for index, (heading, members) in enumerate((
+                ('stable commands', STABLE_COMMANDS),
+                ('experimental commands', EXPERIMENTAL_COMMANDS))):
+            if index:
+                parts.append('\n')
+            parts.append('%s%s:\n' % (' ' * self._current_indent, heading))
+            self._indent()
+            for subaction in sorted(action._choices_actions, key=lambda item: item.dest):
+                if subaction.dest in members:
+                    parts.append(super()._format_action(subaction))
+            self._dedent()
+        return self._join_parts(parts)
+
 
 def _host_exit_code(result, subcommand):
     """One exit-code matrix for host subcommands (0 success, 1 failed, 2 state, 3 needs_context)."""
@@ -45,11 +76,14 @@ def read_json(path):
     return value
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(prog='rpe-harness', description=__doc__)
+def build_parser():
+    parser = argparse.ArgumentParser(prog='rpe-harness', description=__doc__,
+                                     formatter_class=_SurfaceHelpFormatter)
     from . import __version__
     parser.add_argument('--version', action='version', version=__version__)
-    commands = parser.add_subparsers(dest='command', required=True)
+    commands = parser.add_subparsers(dest='command', required=True, metavar='COMMAND')
+    # argparse has no public API to rename the single positional subcommand section.
+    parser._positionals.title = 'commands'
     from .assets.cli import register_assets
     register_assets(commands)
     from .skill_cli import register_skills_and_context
@@ -75,15 +109,15 @@ def main(argv=None):
     csv_order.add_argument('--key-column', action='append', required=True, help='repeat for a composite key')
     csv_order.add_argument('--filter-column', required=True)
     csv_order.add_argument('--filter-value', required=True, help='exact string to keep, including an empty string')
-    run = commands.add_parser('run')
+    run = commands.add_parser('run', help='legacy JSON task run entry (use host start/confirm/execute)')
     run.add_argument('--request', required=True, help='JSON file or - for stdin')
     _configuration(run)
-    events = commands.add_parser('events')
+    events = commands.add_parser('events', help='legacy JSON event submission for Hermes runtime runs')
     event_commands = events.add_subparsers(dest='event_command', required=True)
     submit = event_commands.add_parser('submit')
     submit.add_argument('--event', required=True)
     _configuration(submit)
-    runs = commands.add_parser('runs')
+    runs = commands.add_parser('runs', help='legacy JSON run inspection and cancellation')
     run_commands = runs.add_subparsers(dest='runs_command', required=True)
     show = run_commands.add_parser('show')
     show.add_argument('run_id')
@@ -95,16 +129,16 @@ def main(argv=None):
     cancel.add_argument('run_id')
     cancel.add_argument('--reason', help='optional cancellation reason, at most 4096 UTF-8 bytes')
     _configuration(cancel)
-    serve = commands.add_parser('serve')
+    serve = commands.add_parser('serve', help='legacy loopback JSON HTTP service (writes disabled by default)')
     serve.add_argument('--host', default='127.0.0.1')
     serve.add_argument('--port', type=int, default=18400)
     serve.add_argument('--catalog-root', type=Path)
     serve.add_argument('--skill-snapshot-id')
     _configuration(serve)
-    route = commands.add_parser('route')
+    route = commands.add_parser('route', help='legacy JSON routing preview (use host/capabilities instead)')
     route.add_argument('--request', required=True)
     _configuration(route)
-    benchmark = commands.add_parser('benchmark')
+    benchmark = commands.add_parser('benchmark', help='internal basic validation benchmark run')
     benchmark.add_argument('--report', type=Path)
     hermes = commands.add_parser('hermes', help='isolated installed Hermes host integration')
     hermes_commands = hermes.add_subparsers(dest='hermes_command', required=True)
@@ -159,7 +193,11 @@ def main(argv=None):
     rollback = evolution_commands.add_parser('rollback')
     rollback.add_argument('version_id')
     _configuration(rollback)
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
     try:
         if args.command in ('doctor', 'snapshot'):
             from .maintenance import dispatch_maintenance
