@@ -53,6 +53,10 @@ def register_assets(commands):
 
 
 def handle_assets(args):
+    from .. import platform_support
+    unsupported = platform_support.unsupported_evolution_assets()
+    if unsupported is not None:
+        return unsupported  # Windows: no assets verb runs in 2.5
     from ..runtime import default_db_path
     from .lifecycle import _verify_source, asset_status, export_version, propose_asset
     from .manifest import inspect_package

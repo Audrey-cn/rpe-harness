@@ -17,8 +17,9 @@ import threading
 
 from .hermes_address import _catalog, _model_catalog_entries, _json_bytes
 from .hermes_gate import digest_json, _same_call
-from .hermes_skills import (IDS, WorkflowStore, _identity, _actual_policy, _raw_policy,
-                            _observer_policy, _skill_exchange, project_observer_tools)
+from .hermes_skills import (IDS, WorkflowStore, _identity, _actual_policy, _open_store,
+                            _observer_policy, _raw_policy, _skill_exchange,
+                            project_observer_tools)
 
 CONTROLLER = 'rpe.clean.controller/v1'
 _INGRESS_VALIDATOR = None
@@ -129,7 +130,7 @@ class CleanWorkflowStore(WorkflowStore):
                 os.close(descriptor)
             state.update(controller_claimed=True)
             return
-        with sqlite3.connect(self.path, timeout=10) as db:
+        with _open_store(self.path) as db:
             changed = db.execute('UPDATE rpe_skill_workflows SET state_json=?,state_sha256=? WHERE '
                 'entry_key=? AND session_id=? AND turn_id=? AND state_sha256=?',
                 (raw, digest_json(claimed), *(state[k] for k in ('entry_key', 'session_id', 'turn_id')), previous)).rowcount

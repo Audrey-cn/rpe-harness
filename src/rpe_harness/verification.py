@@ -15,30 +15,30 @@ from xml.etree import ElementTree
 from zipfile import BadZipFile, ZipFile
 
 
-def _read_csv(data: bytes, encoding: str, delimiter: str) -> list[list[str]]:
-    rows = list(csv.reader(io.StringIO(data.decode(encoding), newline=""),
-                           delimiter=delimiter, strict=True))
-    if not rows or any(len(row) != len(rows[0]) for row in rows[1:]):
-        raise ValueError("malformed CSV artifact")
-    return rows
+def _key_positions(header: list[Any], columns: list[str]) -> list[int]:
+    if not header or len(set(header)) != len(header):
+        raise ValueError("source header is invalid")
+    return [header.index(column) for column in columns]
+
+
+def _row_key(row: list[Any], positions: list[int]) -> tuple[Any, ...]:
+    parts = []
+    for position in positions:
+        value = row[position]
+        if value is None or (isinstance(value, str) and not value.strip()):
+            raise ValueError("source has empty key values")
+        parts.append((type(value).__name__, value))
+    return tuple(parts)
 
 
 def _first_record_truth(
     records: list[tuple[int, list[Any]]], header: list[Any], columns: list[str],
 ) -> tuple[list[tuple[int, list[Any]]], set[int]]:
-    if not header or len(set(header)) != len(header):
-        raise ValueError("source header is invalid")
-    positions = [header.index(column) for column in columns]
+    positions = _key_positions(header, columns)
     first_index: dict[tuple[Any, ...], int] = {}
     record_keys = []
     for index, row in records:
-        parts = []
-        for position in positions:
-            value = row[position]
-            if value is None or (isinstance(value, str) and not value.strip()):
-                raise ValueError("source has empty key values")
-            parts.append((type(value).__name__, value))
-        key = tuple(parts)
+        key = _row_key(row, positions)
         first_index.setdefault(key, index)
         record_keys.append(key)
     retained = [record for record, key in zip(records, record_keys)
@@ -48,20 +48,55 @@ def _first_record_truth(
     return retained, removed
 
 
+def _csv_stream(data: bytes, encoding: str, delimiter: str):
+    """(header, iterator) parsed in a stream; width errors keep their message."""
+    from .tabular_budget import iter_csv
+    try:
+        rows = iter_csv(data, encoding, delimiter)
+        header = next(rows)
+    except StopIteration:
+        raise ValueError("malformed CSV artifact")
+    except (UnicodeError, csv.Error) as error:
+        raise ValueError("malformed CSV artifact") from error
+    return header, rows
+
+
 def _csv_checks(source: bytes, artifact: bytes, prepared: dict[str, Any]) -> dict[str, Any]:
-    original = _read_csv(source, prepared["encoding"], prepared["delimiter"])
-    result = _read_csv(artifact, prepared["encoding"], prepared["delimiter"])
-    retained, removed = _first_record_truth(
-        list(enumerate(original[1:], start=2)), original[0], prepared["key_columns"]
-    )
-    expected = [row for _, row in retained]
-    header_ok = result[0] == original[0]
-    exact = result[1:] == expected
+    original_header, original = _csv_stream(source, prepared["encoding"], prepared["delimiter"])
+    result_header, result = _csv_stream(artifact, prepared["encoding"], prepared["delimiter"])
+    positions = _key_positions(original_header, prepared["key_columns"])
+    width, result_width = len(original_header), len(result_header)
+    first_index: dict[tuple[Any, ...], int] = {}
+    input_rows, output_rows, exact = 0, 0, True
+    try:
+        for row in original:
+            if len(row) != width:
+                raise ValueError("malformed CSV artifact")
+            key = _row_key(row, positions)
+            input_rows += 1
+            if key in first_index:
+                continue
+            first_index[key] = input_rows
+            output_rows += 1
+            try:
+                actual = next(result)
+            except StopIteration:
+                exact = False
+                continue
+            if actual != row:
+                exact = False
+        for row in result:
+            if len(row) != result_width:
+                raise ValueError("malformed CSV artifact")
+            exact = False  # extra artifact rows were never derived from source
+    except (UnicodeError, csv.Error) as error:
+        raise ValueError("malformed CSV artifact") from error
+    header_ok = result_header == original_header
     return {
         "checks": {"headers_preserved": header_ok, "first_records_preserved": exact,
                    "record_order_preserved": exact, "duplicates_removed": exact},
-        "input_rows": len(original) - 1, "output_rows": len(expected),
-        "removed_rows": len(removed),
+        "input_rows": input_rows, "output_rows": output_rows,
+        "removed_rows": input_rows - output_rows,
     }
 
 
@@ -76,6 +111,9 @@ def _cell_signature(cell: Any) -> tuple[Any, ...]:
 
 def _xlsx_checks(source: bytes, artifact: bytes, prepared: dict[str, Any]) -> dict[str, Any]:
     from openpyxl import load_workbook
+
+    from .tabular_budget import check_archive
+    check_archive(artifact)  # the source was already scanned at the verification fence
 
     # Inspect raw source and artifact XML before openpyxl can flatten rich runs.
     # Scan all sheets and shared strings independently of the writer's checks.
@@ -162,14 +200,19 @@ def verify_deduplication(prepared: dict[str, Any], plan: Any = None) -> dict[str
         return {'passed': False, 'plan_sha256': plan.sha256,
                 'checks': {'request_bound': False}, 'error': 'producer parameters differ from original plan'}
     from .path_binding import read_source
+    from . import tabular_budget
     source = read_source(parameters["input_path"])
+    tabular_budget.check_input(parameters["format"], source)
     artifact = Path(prepared["staging_path"]).read_bytes()
+    tabular_budget.check_output(len(artifact))
     input_hash = hashlib.sha256(source).hexdigest()
     output_hash = hashlib.sha256(artifact).hexdigest()
     report: dict[str, Any] = {
         "passed": False, "input_sha256": input_hash, "output_sha256": output_hash,
         "checks": {"source_unchanged": input_hash == parameters["input_sha256"]},
     }
+    if prepared.get("budget_warnings"):
+        report["budget_warnings"] = list(prepared["budget_warnings"])
     if plan is not None:
         report['plan_sha256'] = plan.sha256
         report['checks']['request_bound'] = True

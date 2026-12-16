@@ -7,6 +7,7 @@ entire strict source object can produce a source-bound executable handoff.
 from __future__ import annotations
 
 import copy
+from contextlib import contextmanager
 import hashlib
 import json
 import re
@@ -227,15 +228,29 @@ class SourceStateStore:
     state identity. Hashes detect altered records, not independent authorship.
     """
     def __init__(self, db_path):
+        from .storage import stamp_state_schema
         self.db_path = _absolute(db_path)
         self.minimal = MinimalStateStore(self.db_path)
         with self._connect() as db:
             db.execute('CREATE TABLE IF NOT EXISTS rpe_source_states '
                        '(state_id TEXT PRIMARY KEY, document BLOB NOT NULL)')
+            stamp_state_schema(db)
 
+    @contextmanager
     def _connect(self):
+        from .storage import _check_state_schema
         _absolute(self.db_path)
-        return sqlite3.connect(self.db_path, timeout=10)
+        db = sqlite3.connect(self.db_path, timeout=10)
+        try:
+            _check_state_schema(db)
+        except BaseException:
+            db.close()
+            raise
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
 
     @staticmethod
     def _handoff(state_id, base, source):

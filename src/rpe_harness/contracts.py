@@ -59,15 +59,22 @@ def _probe(data: bytes, fmt: str, columns: tuple[str, ...], sheet: str | None,
     if fmt == 'csv':
         if sheet is not None:
             raise ValueError('sheet is only supported for xlsx')
+        from .tabular_budget import iter_csv
         try:
-            records = list(csv.reader(io.StringIO(data.decode(encoding), newline=''),
-                                      delimiter=delimiter, strict=True))
+            header, width = None, None
+            for row in iter_csv(data, encoding, delimiter):
+                if header is None:
+                    header, width = row, len(row)
+                elif len(row) != width:
+                    raise ValueError('invalid csv input shape')
         except (UnicodeError, csv.Error) as error:
             raise ValueError('invalid csv input') from error
-        if not records or any(len(row) != len(records[0]) for row in records[1:]):
+        if header is None:
             raise ValueError('invalid csv input shape')
-        _header(records[0], columns)
+        _header(header, columns)
         return None
+    from .tabular_budget import check_archive
+    check_archive(data)
     from openpyxl import load_workbook
     try:
         workbook = load_workbook(io.BytesIO(data), data_only=False, keep_links=False)
@@ -248,18 +255,26 @@ class ExecutionPlan:
         if format_hint is not None and format_hint != fmt:
             raise ValueError('declared input format does not match probed input')
         contract_version = payload.get('contract_version', CONTRACT_VERSION)
+        from . import tabular_budget
+        budget = tabular_budget.input_limit(fmt)
+        if budget is not None:
+            size = (os.fstat(binding.source_fd).st_size if binding is not None
+                    else source_path.stat().st_size)
+            if size > budget:
+                raise tabular_budget.BudgetExceeded(
+                    f'input exceeds the {budget}-byte budget')
+        # One bounded read supplies the digest and the probe; never read twice.
+        data = read_source(source_path)
+        tabular_budget.check_input(fmt, data)
         plan = cls(capability=capability, contract_version=contract_version,
                    executor_id=resolve_executor(capability, fmt, contract_version),
                    executor_revision=EXECUTOR_REVISION, verifier_revision=VERIFIER_REVISION,
                    input_path=str(source_path), output_path=str(target_path), input_format=fmt,
-                   input_sha256=hashlib.sha256(read_source(source_path)).hexdigest(),
+                   input_sha256=hashlib.sha256(data).hexdigest(),
                    key_columns=tuple(columns), constraints=tuple(sorted(set(constraints))),
                    sheet=params.get('sheet'), keep=params.get('keep', 'first'),
                    encoding=params.get('encoding', 'utf-8-sig'), delimiter=params.get('delimiter', ','),
                    goal=goal, source_ref=source_ref, session_id=session_id)
-        data = read_source(source_path)
-        if hashlib.sha256(data).hexdigest() != plan.input_sha256:
-            raise ValueError('input changed during contract probing')
         selected = _probe(data, fmt, plan.key_columns, plan.sheet, plan.encoding, plan.delimiter)
         if selected != plan.sheet:
             saved = plan.to_dict()

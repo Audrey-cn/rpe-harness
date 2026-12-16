@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
@@ -250,15 +251,29 @@ def _validate_document(document, *, session_id, catalog_sha256):
 class MinimalStateStore:
     """Content-addressed immutable requests; only the five-field handoff is public."""
     def __init__(self, db_path):
+        from .storage import stamp_state_schema
         self.db_path = _absolute(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
             db.execute('CREATE TABLE IF NOT EXISTS rpe_minimal_states '
                        '(state_id TEXT PRIMARY KEY, document BLOB NOT NULL)')
+            stamp_state_schema(db)
 
+    @contextmanager
     def _connect(self):
+        from .storage import _check_state_schema
         _absolute(self.db_path)
-        return sqlite3.connect(self.db_path, timeout=10)
+        db = sqlite3.connect(self.db_path, timeout=10)
+        try:
+            _check_state_schema(db)
+        except BaseException:
+            db.close()
+            raise
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
 
     @staticmethod
     def _handoff(state_id, document):

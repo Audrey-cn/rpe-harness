@@ -12,7 +12,7 @@ import sqlite3
 
 from .evolution.candidates import _certificate, _preflight, _prepare_code, _recipe_valid, quarantine_candidate
 from .evolution.store import EvolutionStore, digest
-from .storage import canonical_json
+from .storage import canonical_json, is_transient_sqlite_error
 
 _SLOTS = {
     ('tabular.deduplicate', 'csv'): ('executor:csv_executor', 'recipe:recipe'),
@@ -83,11 +83,20 @@ def _inspect(plan, database, db):
     return snapshot, None
 
 
+def _selection_fault(error):
+    """Only structure/digest/state mismatches invalidate a selection. Busy,
+    locked and I/O failures are transient: they propagate for a retry instead
+    of being burned into a rejected receipt."""
+    if isinstance(error, OSError) or is_transient_sqlite_error(error):
+        raise error
+    raise SelectionChanged() from error
+
+
 def inspect_selection(plan, database, db):
     try:
         return _inspect(plan, database, db)
     except (ValueError, OSError, KeyError, TypeError, sqlite3.Error) as exc:
-        raise SelectionChanged() from exc
+        _selection_fault(exc)
 
 
 def check_selection(plan, database, db, expected):
@@ -102,12 +111,13 @@ def request_digest(payload):
     return digest({key: value for key, value in payload.items() if key != 'event_id'})
 
 
-def review_claim_guard(event_id, source, payload):
+def review_claim_guard(event_id, source, payload, database=None):
     """A cancelled/consumed review must not gain another claim under a different source."""
     if not re.fullmatch(r'review-[a-f0-9]{64}', event_id):
         return None
 
     def check(db):
+        from .proposal import claim_lease_active as _live_claim_lease
         try:
             row = db.execute('SELECT document FROM rpe_confirmations WHERE confirmation_id=?',
                              (event_id[7:],)).fetchone()
@@ -116,14 +126,18 @@ def review_claim_guard(event_id, source, payload):
             approval = json.loads(row[0])
             if (digest(approval) != event_id[7:] or approval.get('request_sha256') != request_digest(payload)):
                 raise SelectionChanged()
-            claim = db.execute('SELECT event_id,result FROM rpe_proposal_executions WHERE confirmation_id=?',
-                               (event_id[7:],)).fetchone()
+            claim = db.execute('SELECT event_id,result,lease FROM rpe_proposal_executions '
+                               'WHERE confirmation_id=?', (event_id[7:],)).fetchone()
             if claim and (claim[0] != event_id or claim[1] is not None or source != 'hermes'):
+                raise SelectionChanged()
+            if claim and not (claim[2] == 'active'
+                              and database and _live_claim_lease(database, event_id[7:])):
+                # A claim whose owner lease died is converged, never replayed.
                 raise SelectionChanged()
             if db.execute('SELECT 1 FROM events WHERE event_id=?', (event_id,)).fetchone():
                 raise SelectionChanged()
         except (sqlite3.Error, TypeError, json.JSONDecodeError) as exc:
-            raise SelectionChanged() from exc
+            _selection_fault(exc)
     return check
 
 
@@ -157,7 +171,7 @@ def approval_for_event(store, payload, retry_of):
             raise SelectionChanged()
         return expected
     except (ValueError, OSError, KeyError, TypeError, sqlite3.Error) as exc:
-        raise SelectionChanged() from exc
+        _selection_fault(exc)
 
 
 def prepare_reviewed(plan, selection, material, store, run_id):

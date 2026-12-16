@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import sqlite3
 
+from ..storage import connect_read_only
 from .hermes_gate import (_persisted_events, _same_call, _verify_run, read_run, digest_json)
 
 IDS = ('session_id', 'task_id', 'turn_id', 'api_request_id', 'tool_call_id')
@@ -44,7 +45,7 @@ def _state(database, session_id, *, workflow_dir=None):
         if len(matches) != 1:
             raise ValueError('workflow_state_missing_or_ambiguous')
         return matches[0]
-    with sqlite3.connect(Path(database).resolve().as_uri() + '?mode=ro', uri=True) as db:
+    with connect_read_only(database) as db:
         rows = db.execute('SELECT state_json,state_sha256 FROM rpe_skill_workflows WHERE session_id=?',
                           (session_id,)).fetchall()
     if len(rows) != 1:

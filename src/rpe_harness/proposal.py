@@ -8,6 +8,7 @@ This is an application boundary, not protection against arbitrary same-UID code.
 from __future__ import annotations
 
 import copy
+from contextlib import contextmanager
 import hashlib
 import json
 import math
@@ -15,6 +16,7 @@ import os
 from pathlib import Path
 import re
 import signal
+import socket
 import sqlite3
 import stat
 import subprocess
@@ -22,6 +24,7 @@ import sys
 import tempfile
 import time
 import unicodedata
+import uuid
 
 from .file_lock import NOFOLLOW, NONBLOCK, lock_exclusive, unlock
 
@@ -55,6 +58,105 @@ class _CatalogChanged(ValueError):
 
 def _sha(value):
     return hashlib.sha256(_canonical(value)).hexdigest()
+
+
+def _claim_lease_path(db_path, confirmation_id):
+    if not isinstance(confirmation_id, str) or not re.fullmatch('[a-f0-9]{64}', confirmation_id):
+        raise ValueError('execution claim key must be SHA256')
+    directory = Path(db_path).parent / ('.' + Path(db_path).name + '.execution-leases')
+    return directory / confirmation_id
+
+
+def _acquire_claim_lease(db_path, confirmation_id):
+    from .storage import _chmod_private
+    path = _claim_lease_path(db_path, confirmation_id)
+    path.parent.mkdir(exist_ok=True, mode=0o700)
+    _chmod_private(path.parent, 0o700)
+    descriptor = os.open(path, os.O_RDWR | os.O_CREAT | NOFOLLOW, 0o600)
+    try:
+        _chmod_private(path, 0o600)
+        info = os.fstat(descriptor)
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError('execution claim lease must be a regular file')
+        try:
+            lock_exclusive(descriptor, blocking=False)
+        except BlockingIOError as error:
+            raise ValueError('execution claim lease is already held') from error
+        return (descriptor, path, (info.st_dev, info.st_ino))
+    except BaseException:
+        os.close(descriptor)
+        raise
+
+
+def _release_claim_lease(lease):
+    if lease is None:
+        return
+    descriptor, path, identity = lease
+    try:
+        os.close(descriptor)
+    finally:
+        try:
+            info = path.lstat()
+            if (info.st_dev, info.st_ino) == identity:
+                path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def claim_lease_active(db_path, confirmation_id):
+    """True only while a live owner holds the OS lease for this execution claim."""
+    try:
+        path = _claim_lease_path(db_path, confirmation_id)
+        descriptor = os.open(path, os.O_RDWR | NOFOLLOW)
+    except (OSError, ValueError):
+        return False
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            return False
+        try:
+            lock_exclusive(descriptor, blocking=False)
+        except BlockingIOError:
+            return True
+        except OSError:
+            return False
+        return False
+    finally:
+        os.close(descriptor)
+
+
+def reap_claim_lease(db_path, confirmation_id):
+    """Remove an unheld lease file for a converged claim; never unlink a live lease."""
+    try:
+        path = _claim_lease_path(db_path, confirmation_id)
+        descriptor = os.open(path, os.O_RDWR | NOFOLLOW)
+    except (OSError, ValueError):
+        return
+    try:
+        try:
+            lock_exclusive(descriptor, blocking=False)
+        except (BlockingIOError, OSError):
+            return
+        info = os.fstat(descriptor)
+        try:
+            current = path.lstat()
+        except OSError:
+            return
+        if ((current.st_dev, current.st_ino) == (info.st_dev, info.st_ino)
+                and stat.S_ISREG(current.st_mode)):
+            path.unlink(missing_ok=True)
+    finally:
+        os.close(descriptor)
+
+
+def abandoned_claim_result(event_id, confirmation_id, proposal_id):
+    """Terminal receipt for a claim whose executing owner disappeared."""
+    return {'status': 'interrupted', 'event_id': event_id,
+            'confirmation_id': confirmation_id, 'proposal_id': proposal_id,
+            'error': {'code': 'abandoned',
+                      'message': 'execution owner exited before recording a terminal result'},
+            'abandoned': True,
+            'worker_cleanup': {'cleanup_complete': False, 'remaining_children': [],
+                               'errors': ['owner_process_exited']}}
 
 
 def terminal_text(value, *, multiline=False):
@@ -463,15 +565,49 @@ class ProposalStore:
         with self._connect() as db:
             db.execute('CREATE TABLE IF NOT EXISTS rpe_proposals (proposal_id TEXT PRIMARY KEY, document BLOB NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS rpe_confirmations (confirmation_id TEXT PRIMARY KEY, proposal_id TEXT UNIQUE NOT NULL, document BLOB NOT NULL)')
-            db.execute('CREATE TABLE IF NOT EXISTS rpe_proposal_executions (confirmation_id TEXT PRIMARY KEY, event_id TEXT UNIQUE NOT NULL, result BLOB)')
+            db.execute('CREATE TABLE IF NOT EXISTS rpe_proposal_executions (confirmation_id TEXT PRIMARY KEY, event_id TEXT UNIQUE NOT NULL, result BLOB, claimant TEXT, lease TEXT, admitted_at REAL)')
+            self._migrate_execution_claims(db)
+            from .storage import stamp_state_schema
+            stamp_state_schema(db)
             secure_database_files(self.db_path)
 
+    @staticmethod
+    def _migrate_execution_claims(db):
+        columns = {row[1] for row in db.execute('PRAGMA table_info(rpe_proposal_executions)')}
+        missing = [item for item in (('claimant', 'TEXT'), ('lease', 'TEXT'),
+                                     ('admitted_at', 'REAL')) if item[0] not in columns]
+        if not missing:
+            return
+        db.commit()
+        db.execute('BEGIN IMMEDIATE')
+        try:
+            for name, kind in missing:
+                db.execute(f'ALTER TABLE rpe_proposal_executions ADD COLUMN {name} {kind}')
+            db.execute("UPDATE rpe_proposal_executions SET lease='completed' "
+                       'WHERE result IS NOT NULL AND lease IS NULL')
+            db.execute("UPDATE rpe_proposal_executions SET lease='abandoned' "
+                       'WHERE result IS NULL AND lease IS NULL')
+            db.commit()
+        except BaseException:
+            db.rollback()
+            raise
+
+    @contextmanager
     def _connect(self):
-        from .storage import secure_database_files
+        from .storage import _check_state_schema, secure_database_files
         _absolute(self.db_path)
         db = sqlite3.connect(self.db_path, timeout=10)
+        try:
+            _check_state_schema(db)
+        except BaseException:
+            db.close()
+            raise
         secure_database_files(self.db_path)
-        return db
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
 
     def _save(self, document):
         raw = _canonical(document)
@@ -630,15 +766,26 @@ class ProposalStore:
             raise ValueError('execution skill snapshot differs from proposal')
         event_id = 'review-' + confirmation_id
         def prior_result(db):
-            previous = db.execute('SELECT event_id,result FROM rpe_proposal_executions WHERE confirmation_id=?',
-                                  (confirmation_id,)).fetchone()
+            previous = db.execute(
+                'SELECT event_id,result,lease FROM rpe_proposal_executions WHERE confirmation_id=?',
+                (confirmation_id,)).fetchone()
             if previous is None:
                 return None
             if previous[0] != event_id:
                 raise ValueError('execution claim integrity failed')
-            return json.loads(previous[1]) if previous[1] is not None else {
-                'status': 'running', 'event_id': event_id, 'confirmation_id': confirmation_id,
-                'proposal_id': proposal['proposal_id']}
+            if previous[1] is not None:
+                return json.loads(previous[1])
+            if previous[2] != 'active' or not claim_lease_active(self.db_path, confirmation_id):
+                # Owner exited without a terminal result: converge once to
+                # interrupted, never replay the consumed claim into a publication.
+                abandoned = abandoned_claim_result(event_id, confirmation_id, proposal['proposal_id'])
+                db.execute('UPDATE rpe_proposal_executions SET result=?, lease=? '
+                           'WHERE confirmation_id=? AND result IS NULL',
+                           (_canonical(abandoned), 'abandoned', confirmation_id))
+                reap_claim_lease(self.db_path, confirmation_id)
+                return abandoned
+            return {'status': 'running', 'event_id': event_id, 'confirmation_id': confirmation_id,
+                    'proposal_id': proposal['proposal_id']}
 
         def catalog_digest():
             if proposal['draft']['capability'] != 'xlsx.inspect':
@@ -706,10 +853,17 @@ class ProposalStore:
             if rejection is not None:
                 rejection.update(confirmation_id=confirmation_id, proposal_id=proposal['proposal_id'],
                     worker_cleanup={'cleanup_complete': True, 'remaining_children': [], 'errors': []})
-                db.execute('INSERT INTO rpe_proposal_executions VALUES (?,?,?)',
-                           (confirmation_id, event_id, _canonical(rejection)))
+                db.execute('INSERT INTO rpe_proposal_executions VALUES (?,?,?,?,?,?)',
+                           (confirmation_id, event_id, _canonical(rejection), None, 'completed', None))
                 return rejection
-            db.execute('INSERT INTO rpe_proposal_executions VALUES (?,?,NULL)', (confirmation_id, event_id))
+            lease = _acquire_claim_lease(self.db_path, confirmation_id)
+            try:
+                claimant = f'{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex}'
+                db.execute('INSERT INTO rpe_proposal_executions VALUES (?,?,?,?,?,?)',
+                           (confirmation_id, event_id, None, claimant, 'active', time.time()))
+            except BaseException:
+                _release_claim_lease(lease)
+                raise
         try:
             result = _execute_worker(payload, self.db_path, Path(proposal['workspace']),
                 proposal['input_sha256'], proposal['path_facts'], timeout=timeout, python=python,
@@ -721,9 +875,13 @@ class ProposalStore:
                 'worker_cleanup': {'cleanup_complete': False, 'remaining_children': [],
                                    'errors': [type(error).__name__]}}
         result.update(confirmation_id=confirmation_id, proposal_id=proposal['proposal_id'])
-        with self._connect() as db:
-            db.execute('UPDATE rpe_proposal_executions SET result=? WHERE confirmation_id=? AND result IS NULL',
-                       (_canonical(result), confirmation_id))
+        try:
+            with self._connect() as db:
+                db.execute('UPDATE rpe_proposal_executions SET result=?, lease=? '
+                           'WHERE confirmation_id=? AND result IS NULL',
+                           (_canonical(result), 'completed', confirmation_id))
+        finally:
+            _release_claim_lease(lease)
         return result
 
 

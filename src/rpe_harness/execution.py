@@ -114,19 +114,6 @@ def _key(values: list[Any], positions: list[int]) -> tuple[Any, ...]:
     return tuple(result)
 
 
-def _csv_records(data: bytes, encoding: str, delimiter: str) -> list[list[str]]:
-    try:
-        records = list(csv.reader(io.StringIO(data.decode(encoding), newline=""),
-                                  delimiter=delimiter, strict=True))
-    except (UnicodeError, csv.Error) as error:
-        raise ValueError("input is not a valid CSV for the requested encoding and delimiter") from error
-    if not records:
-        raise ValueError("CSV must contain a header")
-    if any(len(row) != len(records[0]) for row in records[1:]):
-        raise ValueError("CSV records must have the same width as the header")
-    return records
-
-
 def _ordinary_comment_drawing(data: bytes) -> bool:
     """Permit only ordinary note VML that openpyxl regenerates from comments.
 
@@ -271,34 +258,57 @@ def prepare_deduplication(
         raise ValueError("sheet must be a nonempty string")
     if file_format == "csv" and sheet is not None:
         raise ValueError("sheet is only supported for xlsx")
+    from . import tabular_budget
+    limit = tabular_budget.input_limit(file_format)
+    if limit is not None and source.stat().st_size > limit:
+        raise tabular_budget.BudgetExceeded(f'input exceeds the {limit}-byte budget')
     data = read_source(source)
+    tabular_budget.check_input(file_format, data)
     prepared: dict[str, Any] = {
         "input_path": str(source), "output_path": str(output),
         "input_sha256": _digest(data), "format": file_format,
         "sheet": sheet, "key_columns": list(key_columns), "keep": keep,
         "encoding": encoding, "delimiter": delimiter,
         "constraints": sorted(set(constraints or [])),
+        "budget_warnings": (tabular_budget.csv_input_limit()[1]
+                            if file_format == "csv" else []),
     }
     workbook = None
     try:
         if file_format == "csv":
-            records = _csv_records(data, encoding, delimiter)
-            positions = _header_positions(records[0], key_columns)
-            retained = []
-            seen = set()
-            for record in records[1:]:
-                key = _key(record, positions)
-                if key not in seen:
-                    retained.append(record)
-                    seen.add(key)
-            prepared.update(input_rows=len(records) - 1, output_rows=len(retained))
             staging = _new_staging(source, output, prepared["input_sha256"])
             prepared["staging_path"] = str(staging)
+            try:
+                stream = tabular_budget.iter_csv(data, encoding, delimiter)
+                header = next(stream)
+            except StopIteration:
+                raise ValueError("CSV must contain a header")
+            except (UnicodeError, csv.Error, LookupError) as error:
+                raise ValueError("input is not a valid CSV for the requested encoding and delimiter") from error
+            positions = _header_positions(list(header), key_columns)
+            width = len(header)
+            input_rows, retained = 0, 0
+            seen = set()
             with staging.open("w", encoding=encoding, newline="") as handle:
-                csv.writer(handle, delimiter=delimiter).writerows([records[0], *retained])
+                writer = csv.writer(handle, delimiter=delimiter)
+                writer.writerow(header)
+                try:
+                    for record in stream:
+                        if len(record) != width:
+                            raise ValueError("CSV records must have the same width as the header")
+                        key = _key(record, positions)
+                        input_rows += 1
+                        if key not in seen:
+                            seen.add(key)
+                            writer.writerow(record)
+                            retained += 1
+                except (UnicodeError, csv.Error) as error:
+                    raise ValueError("input is not a valid CSV for the requested encoding and delimiter") from error
+            prepared.update(input_rows=input_rows, output_rows=retained)
         else:
             from openpyxl import load_workbook
 
+            tabular_budget.check_archive(data)
             try:
                 workbook = load_workbook(io.BytesIO(data), data_only=False, keep_links=False)
             except (KeyError, ValueError, BadZipFile) as error:
@@ -337,6 +347,7 @@ def prepare_deduplication(
                     cell.comment = None
             workbook.save(staging)
         prepared["removed_rows"] = prepared["input_rows"] - prepared["output_rows"]
+        tabular_budget.check_output(Path(prepared["staging_path"]).stat().st_size)
         with Path(prepared["staging_path"]).open("rb") as handle:
             os.fsync(handle.fileno())
         return prepared
@@ -374,12 +385,20 @@ def publish_output(prepared: dict[str, Any], plan: Any = None) -> None:
     if json_task:
         from .path_binding import read_regular_file
         staged_bytes = read_regular_file(staging, max_bytes=16 * 1024 * 1024)
+        if not verified_hash or _digest(staged_bytes) != verified_hash:
+            raise ValueError("staging artifact is unverified or changed after verification")
+        if _digest(read_source(source, max_bytes=1024 * 1024)) != ownership.input_sha256:
+            raise ValueError("input changed after preparation")
     else:
-        staged_bytes = staging.read_bytes()
-    if not verified_hash or _digest(staged_bytes) != verified_hash:
-        raise ValueError("staging artifact is unverified or changed after verification")
-    if _digest(read_source(source, max_bytes=1024 * 1024 if json_task else None)) != ownership.input_sha256:
-        raise ValueError("input changed after preparation")
+        # Tabular artifacts hash in a stream: a 16 MiB artifact is never
+        # loaded whole just to confirm its digest.
+        from . import tabular_budget
+        from .path_binding import file_digest_nofollow, source_digest_nofollow
+        tabular_budget.check_output(staging.stat().st_size)
+        if not verified_hash or file_digest_nofollow(staging) != verified_hash:
+            raise ValueError("staging artifact is unverified or changed after verification")
+        if source_digest_nofollow(source) != ownership.input_sha256:
+            raise ValueError("input changed after preparation")
     if plan is not None and ownership.input_sha256 != plan.input_sha256:
         raise ValueError('prepared source does not match original plan input')
     try:

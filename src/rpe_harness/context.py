@@ -177,10 +177,11 @@ class _SourceProblem(ValueError):
 
 class ContextStore:
     def __init__(self, db_path: Path | str):
+        from .storage import _enable_wal, stamp_state_schema
         self.path = Path(db_path).expanduser().resolve()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
-            db.execute('PRAGMA journal_mode=WAL')
+            _enable_wal(db)
             db.executescript('''
                 CREATE TABLE IF NOT EXISTS context_sources (
                     source TEXT NOT NULL, event_id TEXT NOT NULL, session_id TEXT NOT NULL,
@@ -193,10 +194,17 @@ class ContextStore:
                     request_hash TEXT NOT NULL, request_json TEXT NOT NULL,
                     result_hash TEXT NOT NULL, result_json TEXT NOT NULL, created_at REAL NOT NULL);
             ''')
+            stamp_state_schema(db)
 
     @contextmanager
     def _connect(self):
+        from .storage import _check_state_schema
         db = sqlite3.connect(self.path, timeout=10)
+        try:
+            _check_state_schema(db)
+        except BaseException:
+            db.close()
+            raise
         db.row_factory = sqlite3.Row
         db.execute('PRAGMA busy_timeout=10000')
         try:

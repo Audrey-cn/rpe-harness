@@ -77,6 +77,32 @@ def source_digest_nofollow(path, max_bytes=None):
         os.close(parent)
 
 
+def file_digest_nofollow(path, max_bytes=None):
+    """Streaming SHA-256 of a regular nofollow file: never loads it whole."""
+    if os.name == 'nt':
+        data = read_regular_file(path, max_bytes=max_bytes)
+        return hashlib.sha256(data).hexdigest()
+    parent = _directory(Path(path).parent)
+    try:
+        fd = os.open(Path(path).name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise ValueError('must be a regular file')
+            hasher, offset = hashlib.sha256(), 0
+            while True:
+                chunk = os.pread(fd, 65536, offset)
+                if not chunk:
+                    return hasher.hexdigest()
+                offset += len(chunk)
+                if max_bytes is not None and offset > max_bytes:
+                    raise ValueError('file exceeds its read budget')
+                hasher.update(chunk)
+        finally:
+            os.close(fd)
+    finally:
+        os.close(parent)
+
+
 def _directory(path):
     """Walk without following any symlink, retaining authority at each step."""
     path = Path(path)

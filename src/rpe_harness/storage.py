@@ -15,6 +15,15 @@ from typing import Any
 
 from .file_lock import NOFOLLOW, NONBLOCK, lock_exclusive
 
+# SQLite user_version watermarks for the shared state database. Version 0 is a
+# legacy 2.4.x database that never recorded a watermark. Databases written by a
+# newer release are refused before any write.
+STATE_SCHEMA_VERSION = 1
+_TRANSIENT_SQLITE_BASES = frozenset({
+    sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED,
+    getattr(sqlite3, 'SQLITE_IOERR', 10), getattr(sqlite3, 'SQLITE_FULL', 13),
+})
+
 
 class EventConflict(ValueError):
     """An idempotency key was reused for a different request."""
@@ -22,6 +31,79 @@ class EventConflict(ValueError):
 
 class RunCancelled(RuntimeError):
     """A durable cancellation fenced further work by this run's owner."""
+
+
+class StateSchemaTooNew(ValueError):
+    """The database was written by a newer state schema than this release reads."""
+
+    error_code = 'state_schema_too_new'
+
+    def __init__(self, found, supported=STATE_SCHEMA_VERSION):
+        self.found = found
+        self.supported = supported
+        super().__init__(
+            f'state_schema_too_new: database user_version {found} exceeds supported {supported}')
+
+    def to_dict(self):
+        return {'status': 'error', 'error_code': 'state_schema_too_new',
+                'user_version': self.found, 'supported_version': self.supported,
+                'error': str(self)}
+
+
+def is_transient_sqlite_error(exc):
+    """BUSY/LOCKED (including extended codes) and I/O failures are retryable."""
+    if not isinstance(exc, sqlite3.Error):
+        return False
+    code = getattr(exc, 'sqlite_errorcode', None)
+    if isinstance(code, int):
+        return (code & 0xFF) in _TRANSIENT_SQLITE_BASES
+    message = str(exc).lower()
+    return 'locked' in message or 'busy' in message or 'i/o error' in message
+
+
+def is_transient_error(exc):
+    return isinstance(exc, OSError) or is_transient_sqlite_error(exc)
+
+
+def _check_state_schema(db):
+    version = db.execute('PRAGMA user_version').fetchone()[0]
+    if version > STATE_SCHEMA_VERSION:
+        raise StateSchemaTooNew(version)
+    return version
+
+
+def checked_connect(path, *, timeout=10):
+    """Connect for a store and refuse newer state schemas before any write."""
+    db = sqlite3.connect(path, timeout=timeout)
+    try:
+        _check_state_schema(db)
+    except BaseException:
+        db.close()
+        raise
+    return db
+
+
+def stamp_state_schema(db):
+    """Record the current watermark on a fresh or legacy (user_version=0) database."""
+    version = db.execute('PRAGMA user_version').fetchone()[0]
+    if version > STATE_SCHEMA_VERSION:
+        raise StateSchemaTooNew(version)
+    if version == 0:
+        db.execute(f'PRAGMA user_version={STATE_SCHEMA_VERSION}')
+    return STATE_SCHEMA_VERSION
+
+
+@contextmanager
+def connect_read_only(path):
+    """Validate a regular database, open it read-only and always close it."""
+    target = _read_only_database_path(path)
+    db = sqlite3.connect(target.as_uri() + '?mode=ro', uri=True, timeout=10)
+    try:
+        db.execute('PRAGMA query_only=ON')
+        _check_state_schema(db)
+        yield db
+    finally:
+        db.close()
 
 
 def _default_state_dir():
@@ -164,8 +246,9 @@ def _enable_wal(db):
                 return
             except sqlite3.OperationalError as exc:
                 code = getattr(exc, 'sqlite_errorcode', None)
-                busy = (code == getattr(sqlite3, 'SQLITE_BUSY', 5) if code is not None
-                        else str(exc) == 'database is locked')
+                busy = ((code & 0xFF) == sqlite3.SQLITE_BUSY if isinstance(code, int)
+                        else str(exc) in {'database is locked', 'database table is locked'}
+                        or 'database is busy' in str(exc))
                 remaining = deadline - time.monotonic()
                 if not busy or remaining <= 0:
                     raise
@@ -210,6 +293,7 @@ class RunStore:
                     skill_id TEXT PRIMARY KEY, enabled INTEGER NOT NULL, dormant INTEGER NOT NULL);
             ''')
             self._migrate_cancellation(db)
+            stamp_state_schema(db)
             secure_database_files(self.path)
 
     @staticmethod
@@ -252,21 +336,25 @@ class RunStore:
     @contextmanager
     def connect(self):
         if self._read_only:
-            _read_only_database_path(self.path)
-            db = sqlite3.connect(self.path.as_uri() + '?mode=ro', uri=True, timeout=10)
-            db.execute('PRAGMA query_only=ON')
-        else:
-            db = sqlite3.connect(self.path, timeout=10)
-            secure_database_files(self.path)
-        db.row_factory = sqlite3.Row
-        db.execute('PRAGMA foreign_keys=ON')
-        db.execute('PRAGMA busy_timeout=10000')
-        try:
-            with db:
+            with connect_read_only(self.path) as db:
+                db.row_factory = sqlite3.Row
+                db.execute('PRAGMA foreign_keys=ON')
+                db.execute('PRAGMA busy_timeout=10000')
                 yield db
-        finally:
-            if not self._read_only:
+            return
+        db = sqlite3.connect(self.path, timeout=10)
+        try:
+            db.row_factory = sqlite3.Row
+            _check_state_schema(db)
+            db.execute('PRAGMA foreign_keys=ON')
+            db.execute('PRAGMA busy_timeout=10000')
+            secure_database_files(self.path)
+            try:
+                with db:
+                    yield db
+            finally:
                 secure_database_files(self.path)
+        finally:
             db.close()
 
     def claim_event(self, source: str, event_id: str, payload: dict, *, before_claim=None) -> tuple[dict, bool]:
@@ -296,6 +384,27 @@ class RunStore:
                 lock_exclusive(lease, blocking=False)
                 self._leases[run_id] = lease
         return self.get(run_id), fresh
+
+    def discard_unstarted_claim(self, run_id: str) -> None:
+        """Delete an admitted claim that never published anything.
+
+        Only a transient failure (busy/locked/I/O) aborts a fresh claim this
+        way, so the same event can be retried without a rejected receipt or a
+        consumed event. A claim with any publication evidence stays durable.
+        """
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            run = db.execute('SELECT event_fk,artifact_json,status FROM runs WHERE run_id=?',
+                             (run_id,)).fetchone()
+            if run is None:
+                return
+            published = db.execute('SELECT 1 FROM steps WHERE run_id=? AND stage IN (?,?)',
+                                   (run_id, 'publish', 'complete')).fetchone()
+            if run['artifact_json'] is not None or published:
+                raise RuntimeError('claim already published; reconcile instead of retrying')
+            db.execute('DELETE FROM steps WHERE run_id=?', (run_id,))
+            db.execute('DELETE FROM runs WHERE run_id=?', (run_id,))
+            db.execute('DELETE FROM events WHERE id=?', (run['event_fk'],))
 
     def mark_running(self, run_id: str, state: dict | None = None,
                      skill_id: str | None = None) -> None:

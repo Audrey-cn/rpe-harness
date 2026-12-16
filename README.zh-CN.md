@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/Audrey-cn/rpe-harness)](https://github.com/Audrey-cn/rpe-harness/releases/latest)
 
-[`v2.4.1`](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1) · `Linux (bwrap) / macOS (seatbelt) / Windows (Job Object)` · `Stdio MCP + 本地审批台` · `6 ready + 1 adapter-gated 合约 + 插件 SDK` · `MIT 许可证`
+[`v2.4.1`](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1) · `Linux (bwrap) / macOS (seatbelt) / Windows（仅内置合约）` · `Stdio MCP + 本地审批台` · `6 ready + 1 adapter-gated 合约 + 插件 SDK` · `MIT 许可证`
 
 <p><a href="README.md"><strong>English</strong></a> | <strong>简体中文</strong></p>
 
@@ -71,7 +71,7 @@ flowchart LR
 | **C4 · 原子取消 vs 发布竞态** | [`storage.py`](src/rpe_harness/storage.py) · [`server.py`](src/rpe_harness/server.py) · [`file_lock.py`](src/rpe_harness/file_lock.py) | 幂等 CLI（`runs cancel`）与回环 HTTP（`POST /runs/<id>/cancel`）；立即围栏发布，已进入发布则如实返回 `too_late`；内置 `fcntl`（POSIX）+ `msvcrt`（Windows）跨平台文件锁。 |
 | **DSH / Cordis 薄适配器** | [`integrations/dsh/`](integrations/dsh/) | 零依赖 Node.js ESM 参考适配器：通过 `execFile` 调用 `rpe-harness host`，注入不可伪造的宿主身份（`host_id`、`owner`、`session_id`、`turn_id`、`tool_call_id`），把模型工具与宿主专属动作分开，并支持跨宿主交接（新宿主上下文与重新授权）。见 [DSH 适配器说明](integrations/dsh/README.md)。 |
 | **Hermes 原生插件** | [`integrations/hermes/`](integrations/hermes/) | Hermes 原生插件（不是 `host` 薄桥）：提供 `rpe_task` 工具、观测 hooks（`on_session_start`、`pre/post_llm_call`、`pre/post_tool_call`、`pre/post_api_request`、会话事件），经 `rpe-harness events submit` 与按次认证的回环 broker 提交事件，并由独立的事后 gate 重新读取持久回执与产物。见 [Hermes 集成说明](integrations/hermes/README.md)。 |
-| **三平台原生隔离与签名资产** | [`evolution/sandbox.py`](src/rpe_harness/evolution/sandbox.py) · [`assets/`](src/rpe_harness/assets/) | 覆盖三平台原生隔离后端：macOS `sandbox-exec`、Linux `bwrap`（`--unshare-pid` + 只读输入挂载）与 Windows 原生 **Win32 Job Object**（纯 `ctypes` 挂起绑定 + 硬内存上限 + `ActiveProcessLimit=1` + 进程树随句柄销毁），通过 `sandbox_capabilities()` 诚实声明每平台边界，配合 SHA-256 / RSA-SHA256 资产签名验真。 |
+| **三平台原生隔离与签名资产** | [`evolution/sandbox.py`](src/rpe_harness/evolution/sandbox.py) · [`assets/`](src/rpe_harness/assets/) | 覆盖三平台原生隔离后端：macOS `sandbox-exec`、Linux `bwrap`（`--unshare-pid` + 只读输入挂载）与 Windows 原生 **Win32 Job Object**（纯 `ctypes` 挂起绑定 + 硬内存上限 + `ActiveProcessLimit=1` + 进程树随句柄销毁），通过 `sandbox_capabilities()` 诚实声明每平台边界，配合 SHA-256 / RSA-SHA256 资产签名验真。进化和资产动词在 2.5 仅限 POSIX：Windows 上返回 `unsupported` 且不运行任何内容。 |
 | **两轮独立红队安全硬化（`v2.3.1–v2.3.2`）** | [`tests/test_v231_hardening.py`](tests/test_v231_hardening.py) · [`tests/test_v232_hardening.py`](tests/test_v232_hardening.py) | 经两轮独立只读红队审计并补齐 **264 项专项硬化回归测试**：`server.py` 与 `inbox.py` 全量防 DNS 重绑定（回环 `Host`/端口与同源 `Origin` 校验）及防点击劫持头（`frame-ancestors 'none'`）、沙箱有界 `read_regular_file` 防 FIFO/软链逃逸、SQLite 冻结快照 + `set_progress_handler` 递归步数熔断、MCP stdio 非法 UTF-8 与深层嵌套容错。 |
 
 ### 宿主支持状态
@@ -97,7 +97,7 @@ flowchart LR
 | **宿主原生权限 / 沙箱 / 审批** | 无内置 OS 沙箱或权限层；工具节点以应用自身权限运行，审批 UI 由应用提供 | Worker 以你授予的凭据与 OS 权限运行；审批是工作流代码；隔离取决于部署 | 无内置 OS 沙箱或审批 UI；工具在你的进程内以你的权限运行 | 宿主权限提示、OS 沙箱/ACL 与逐命令审批直接生效；审批按动作而非绑定不可变提案摘要 | **审批：宿主独占、绑定摘要的 `TrustedHostAction`。执行：仅固定目录合约（无任意 shell/代码工具）。候选隔离：OS 后端（macOS `sandbox-exec`、Linux `bwrap`、Windows Job Object）并声明边界；Windows 文件系统/网络沿用宿主 ACL；不对任意同 UID 代码提供沙箱。** |
 | **直接用脚本** | 工具节点通常就是普通函数/脚本；框架增加编排而非结果验证 | Activity/任务就是你写的代码；平台增加持久化与重试而非结果验证 | 工具是函数/脚本；SDK 增加类型化调用而非独立结果检查 | **确定性编辑最简单的基线：** 完全灵活、无额外进程，但测试、原子无覆盖写入与审计记录都要自己写。适合一次性或任意任务 | **仅对受支持合约**，RPE 增加摘要绑定审批、独立 Oracle、原子无覆盖发布与 SQLite 审计回执。一次性或任意任务更适合经审阅的脚本配合宿主审批/沙箱。取舍：合约范围固定且多一步审批。 |
 | **结果验收方式** | 用户自写节点逻辑 | 工作流代码 | Schema 校验 + LLM-as-a-judge 或应用逻辑 | 完全取决于脚本/宿主；无共享 Oracle 或账本 | **独立确定性 Oracle + 独占原子无覆盖发布 + SQLite 回执** |
-| **跨平台** | Python / JS | 服务端与 Worker（云端/Docker/自托管） | Python / TS | 取决于宿主 OS | **Linux · macOS · Windows（OS 后端，边界如实声明）** |
+| **跨平台** | Python / JS | 服务端与 Worker（云端/Docker/自托管） | Python / TS | 取决于宿主 OS | **Linux · macOS · Windows（内置合约；进化/资产 2.5 仅限 POSIX）** |
 | **不适用场景** | 不需要图运行时的场景 | 不需要持久化分布式工作流执行的场景 | 不需要类型化 Agent SDK 的场景 | 需要审批、执行与产物验证之间可审计绑定的场景 | **任意编程/重构、shell 自动化、多 Agent 编排、长期云工作流、多租户不可信使用，以及超出 7 个固定合约（6 个就绪 + 1 个需适配器）的任务** |
 
 来源（访问于 2026-12-16）：[LangGraph 文档](https://docs.langchain.com/oss/python/langgraph/overview) · [Temporal 文档](https://docs.temporal.io/) · [Trigger.dev 文档](https://trigger.dev/docs) · [PydanticAI 文档](https://pydantic.dev/docs/ai/) · [RPE-Harness 2.4.1 发布说明](docs/releases/2.4.1.md)。原表中的 "TrueForge" 条目因无法找到可核验的版本与来源已移除。
@@ -325,7 +325,7 @@ const res = await trustedActions.executeTask({
 我们把边界和基准数据写得一样透明：
 
 1. **可执行范围。** 发起提案前先查看 [`contract_readiness`](src/rpe_harness/host_api.py#L24-L56)。目录列出七个合约：默认六个为 `ready`，`xlsx.inspect` 需适配器（adapter-gated，默认安装对它报告 `unsupported` 与 `no_adapter`）。就绪还要求 `platform_requirements` 中的平台与沙箱前提，以及可导出的执行 JSON Schema：非 darwin 主机对 `xlsx.inspect` 报告 `unavailable` / `platform_unsupported`，无法导出 schema 的能力标 `schema_pending`、绝不算 `ready`。配置适配器后请重新检查，仅对标记为 `ready` 的操作发起提案。
-2. **三平台隔离边界透明声明。** `sandbox_capabilities()` 按平台报告真实保证。macOS `sandbox-exec` 拒绝 fork，并限制文件系统与网络访问。Linux `bwrap` 隔离文件系统与网络访问，并将复制的输入只读挂载；`pid_namespace_mode` 在 PID 命名空间回收能包含后代时明确报告 `unshare_pid`，在宿主禁止该命名空间时报告 `fallback_no_pid_namespace`。Linux 候选执行要求内核/AppArmor 支持 `bwrap --unshare-pid`，不可用时关闭失败（`candidate_execution_available=false`，并带原因）。回退命令仍可用于带文件系统/网络限制的诊断，但其进程组清理无法包含更改进程组的后代，绝不用于运行不可信候选。`postflight` 输入/输出读取拒绝符号链接和非常规文件，并执行字节上限。Windows `windows-job-object` 强制执行硬进程内存上限、`ActiveProcessLimit=1` 与进程树 `KILL_ON_JOB_CLOSE` 回收；文件系统与网络沿用宿主 ACL（`host_acl_only`），不是 OS 沙箱。不支持的平台由 `sandbox_backend()` 报告 `unavailable`，候选执行在那里关闭失败。
+2. **三平台隔离边界透明声明。** `sandbox_capabilities()` 按平台报告真实保证。macOS `sandbox-exec` 拒绝 fork，并限制文件系统与网络访问。Linux `bwrap` 隔离文件系统与网络访问，并将复制的输入只读挂载；`pid_namespace_mode` 在 PID 命名空间回收能包含后代时明确报告 `unshare_pid`，在宿主禁止该命名空间时报告 `fallback_no_pid_namespace`。Linux 候选执行要求内核/AppArmor 支持 `bwrap --unshare-pid`，不可用时关闭失败（`candidate_execution_available=false`，并带原因）。回退命令仍可用于带文件系统/网络限制的诊断，但其进程组清理无法包含更改进程组的后代，绝不用于运行不可信候选。`postflight` 输入/输出读取拒绝符号链接和非常规文件，并执行字节上限。Windows `windows-job-object` 强制执行硬进程内存上限、`ActiveProcessLimit=1` 与进程树 `KILL_ON_JOB_CLOSE` 回收；文件系统与网络沿用宿主 ACL（`host_acl_only`），不是 OS 沙箱。不支持的平台由 `sandbox_backend()` 报告 `unavailable`，候选执行在那里关闭失败。2.5 的进化和资产动词仅限 POSIX：Windows 上返回 `unsupported` 且不运行任何内容，固定内置合约保持可用。
 3. **压力测试范围**：`v2.1.0` 内置可复现的 **120 轮故障注入压力测试**（[`scripts/soak_test.py`](scripts/soak_test.py)，[`receipt`](reports/v2.1.0/soak/README.md)：**120/120 全绿**、0 残留 staging 文件、SQLite `PRAGMA integrity_check == ok`）；面向单机本地内核，不包含多天分布式混沌集群压测。
 
 ---

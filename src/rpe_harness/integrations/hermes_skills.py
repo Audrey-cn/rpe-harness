@@ -75,6 +75,17 @@ def _observer_policy(request):
     raise ValueError('unsupported SDK observer projection')
 
 
+def _open_store(path):
+    from ..storage import _check_state_schema
+    db = sqlite3.connect(path, timeout=10)
+    try:
+        _check_state_schema(db)
+    except BaseException:
+        db.close()
+        raise
+    return db
+
+
 class WorkflowStore:
     """Small durable entry state shared with the parent, with owned JSON snapshots."""
     def __init__(self, path, *, workflow_dir=None):
@@ -90,11 +101,13 @@ class WorkflowStore:
             except OSError:
                 pass
             return
-        with sqlite3.connect(self.path, timeout=10) as db:
+        with _open_store(self.path) as db:
             db.execute('''CREATE TABLE IF NOT EXISTS rpe_skill_workflows (
                 entry_key TEXT NOT NULL, session_id TEXT NOT NULL, turn_id TEXT NOT NULL,
                 state_json TEXT NOT NULL, state_sha256 TEXT NOT NULL,
                 PRIMARY KEY(entry_key,session_id,turn_id))''')
+            from ..storage import stamp_state_schema
+            stamp_state_schema(db)
 
     @staticmethod
     def _key(native):
@@ -160,7 +173,7 @@ class WorkflowStore:
                    ('entry_key', 'session_id', 'turn_id', 'task_id')):
                 raise ValueError('workflow state identity or hash mismatch')
             return state
-        with sqlite3.connect(self.path, timeout=10) as db:
+        with _open_store(self.path) as db:
             row = db.execute('SELECT state_json,state_sha256 FROM rpe_skill_workflows WHERE '
                              'entry_key=? AND session_id=? AND turn_id=?', key).fetchone()
         if row is None:
@@ -183,7 +196,7 @@ class WorkflowStore:
         raw = json.dumps(state, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(',', ':'))
         if len(raw.encode()) > 256 * 1024:
             raise ValueError('workflow state budget exceeded')
-        with sqlite3.connect(self.path, timeout=10) as db:
+        with _open_store(self.path) as db:
             db.execute('INSERT INTO rpe_skill_workflows VALUES(?,?,?,?,?) ON CONFLICT(entry_key,session_id,turn_id) '
                        'DO UPDATE SET state_json=excluded.state_json,state_sha256=excluded.state_sha256',
                        (*(state[k] for k in ('entry_key', 'session_id', 'turn_id')), raw, digest_json(state)))

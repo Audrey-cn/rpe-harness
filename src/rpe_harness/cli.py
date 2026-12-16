@@ -66,6 +66,8 @@ def main(argv=None):
     register_mcp(commands)
     from .inbox import register_inbox
     register_inbox(commands)
+    from .maintenance import register_maintenance
+    register_maintenance(commands)
     preview = commands.add_parser('preview', help='compare contract results in a private temporary directory')
     preview_commands = preview.add_subparsers(dest='preview_command', required=True)
     csv_order = preview_commands.add_parser('csv-order', help='compare CSV deduplication and equality-filter order')
@@ -159,7 +161,10 @@ def main(argv=None):
     _configuration(rollback)
     args = parser.parse_args(argv)
     try:
-        if args.command == 'preview':
+        if args.command in ('doctor', 'snapshot'):
+            from .maintenance import dispatch_maintenance
+            return dispatch_maintenance(args)
+        elif args.command == 'preview':
             from .csv_preview import preview_csv_order
             result = preview_csv_order(args.source, args.key_column, args.filter_column, args.filter_value)
         elif args.command == 'review':
@@ -232,8 +237,13 @@ def main(argv=None):
         elif args.command == 'evolution':
             from .runtime import default_db_path
             from .evolution.store import EvolutionStore
+            from . import platform_support
             db_path = Path(args.db) if args.db else default_db_path()
-            if args.evolution_command == 'cycle':
+            unsupported = platform_support.unsupported_evolution_assets()
+            if unsupported is not None:
+                # Windows: declare unsupported; no evolution verb runs here.
+                result = unsupported
+            elif args.evolution_command == 'cycle':
                 from .evolution.cycle import cycle
                 result = cycle(db_path, args.owned_root, auto_apply=not args.no_auto_apply)
             elif args.evolution_command == 'worker':
