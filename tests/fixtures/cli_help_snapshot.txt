@@ -1,0 +1,38 @@
+usage: rpe-harness [-h] [--version] COMMAND ...
+
+Local tasks and saved runs, with readable natural-language task review.
+
+commands:
+  stable commands:
+    capabilities  unified executable capability directory
+    doctor        read-only database integrity and residual state check
+    host          host-neutral task facade (capabilities/start/show/confirm/ex
+                  ecute/cancel/reconcile/handoff)
+    inbox         review and approve/cancel pending MCP/HostAPI tasks from the
+                  trusted host
+    mcp           run zero-dependency stdio MCP server exposing model-safe
+                  proposal/read tools only
+    snapshot      consistent database snapshot under the write lock
+
+  experimental commands:
+    assets        inert capability packages and local Registry
+    benchmark     internal basic validation benchmark run
+    context       durable source facts and bounded recovery
+    events        legacy JSON event submission for Hermes runtime runs
+    evolution     durable feedback and validated upgrade proposals
+    hermes        isolated installed Hermes host integration
+    intent        prepare and inspect immutable task handoffs
+    preview       compare contract results in a private temporary directory
+    recover       resume an interrupted task before publication
+    review        自然语言任务审阅、明确确认与执行
+    route         legacy JSON routing preview (use host/capabilities instead)
+    run           legacy JSON task run entry (use host start/confirm/execute)
+    runs          legacy JSON run inspection and cancellation
+    serve         legacy loopback JSON HTTP service (writes disabled by
+                  default)
+    skills        local snapshots and explicitly trusted adapters
+    source        complete strict source requirements and handoffs
+
+options:
+  -h, --help      show this help message and exit
+  --version       show program's version number and exit

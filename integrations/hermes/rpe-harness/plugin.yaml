@@ -1,6 +1,6 @@
 name: rpe-harness
-version: 1.6.0
-description: Verified tabular tasks and durable metadata-only native Hermes observations
+version: 2.4.1
+description: Durable RPE task and host observations
 kind: standalone
 provides_tools:
   - rpe_task

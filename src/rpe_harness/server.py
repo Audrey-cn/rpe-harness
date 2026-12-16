@@ -1,4 +1,10 @@
-"""Bounded concurrent loopback HTTP service sharing the durable runtime."""
+"""Legacy loopback JSON HTTP service sharing the durable runtime (read-only by default).
+
+This whole route surface is legacy (D7b-01): it is kept for compatibility, is
+not first-level navigation, and receives no new routes. Responses carry
+``X-RPE-Surface: legacy``. Write endpoints stay disabled unless explicitly
+enabled with ``--enable-write``, ``--workspace`` and a bearer token.
+"""
 from __future__ import annotations
 
 import hmac
@@ -16,6 +22,8 @@ from .runtime import HarnessRuntime, BUILTIN_IDS
 from .storage import EventConflict
 
 MAX_BODY = 1_048_576
+SURFACE_HEADER = 'X-RPE-Surface'
+SURFACE_VALUE = 'legacy'
 _WRITE_PATHS = frozenset({'/run', '/events', '/reload', '/skills/state', '/usage', '/intent/prepare'})
 
 
@@ -390,6 +398,7 @@ class HarnessHandler(BaseHTTPRequestHandler):
         response = json.dumps(data, ensure_ascii=False, allow_nan=False).encode()
         self.send_response(code)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header(SURFACE_HEADER, SURFACE_VALUE)
         self.send_header('Content-Length', str(len(response)))
         self.send_header('Connection', 'close')
         self.end_headers()
@@ -451,7 +460,7 @@ def main(argv=None):
         server = create_server(runtime, args.host, args.port, catalog_root=args.catalog_root,
                                skill_snapshot_id=args.skill_snapshot_id)
     print(json.dumps({'listening': f'http://{args.host}:{server.server_port}', 'version': __version__,
-                      'write_enabled': bool(args.enable_write)}), flush=True)
+                      'surface': SURFACE_VALUE, 'write_enabled': bool(args.enable_write)}), flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
