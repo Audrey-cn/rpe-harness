@@ -1,5 +1,7 @@
 # MCSI 接口规范 v0.1
 
+> **研究预览（Research Preview）**：MCSI（最小因果状态接口）是路由推荐格式的研究预览，不授予执行权限，不属于 RPE-Harness 当前对外定位（本地可验证执行与审批内核）的稳定接口，字段与语义仍可能调整。当前正式执行协议见下文与 [能力目录](capability-addressing.md)。
+
 ## 概述
 
 Minimal Causal State Interface（最小因果状态接口）定义了 Agent 执行链路中节点间传递的结构化状态格式。
