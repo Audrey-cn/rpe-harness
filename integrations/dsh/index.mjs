@@ -1,4 +1,4 @@
-import { runHostCli, withTempJsonFiles } from './rpe-bridge.mjs';
+import { platformPython, runHostCli, withTempJsonFiles } from './rpe-bridge.mjs';
 
 function requireHostIdentity(hostMeta) {
   if (!hostMeta || typeof hostMeta !== 'object') {
@@ -28,7 +28,7 @@ function requireHostIdentity(hostMeta) {
  * - `trustedActions` (`confirmTask`, `cancelTask`, `reconcileTask`, `handoffTask`) are
  *   strictly host-only and MUST NEVER be registered as model-callable tools.
  */
-export function createDshRpePlugin({ dbPath, pythonPath = 'python3', repoRoot } = {}) {
+export function createDshRpePlugin({ dbPath, pythonPath = platformPython(), repoRoot } = {}) {
   if (!dbPath) {
     throw new Error('dbPath is required');
   }
@@ -59,6 +59,16 @@ export function createDshRpePlugin({ dbPath, pythonPath = 'python3', repoRoot } 
       const operationId = typeof modelArgs === 'string' ? modelArgs : modelArgs?.operation_id;
       const { data } = await runHostCli(
         ['show', String(operationId), '--owner', context.owner, '--db', dbPath],
+        cliOpts,
+      );
+      return data;
+    },
+
+    async rpe_reconcile_task(modelArgs, trustedHostMeta) {
+      const context = requireHostIdentity(trustedHostMeta);
+      const operationId = typeof modelArgs === 'string' ? modelArgs : modelArgs?.operation_id;
+      const { data } = await runHostCli(
+        ['reconcile', String(operationId), '--owner', context.owner, '--db', dbPath],
         cliOpts,
       );
       return data;

@@ -6,10 +6,29 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createDshRpePlugin } from './index.mjs';
+import { platformPython, resolveTimeoutMs } from './rpe-bridge.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
-const PYTHON = process.env.RPE_TEST_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+const PYTHON = process.env.RPE_TEST_PYTHON || process.env.RPE_HARNESS_PYTHON
+  || (process.platform === 'win32' ? 'python' : 'python3');
+
+test('bridge resolves platform interpreter, env override, and outer timeout from --timeout', () => {
+  const previous = process.env.RPE_HARNESS_PYTHON;
+  try {
+    delete process.env.RPE_HARNESS_PYTHON;
+    assert.equal(platformPython(), process.platform === 'win32' ? 'python' : 'python3');
+    process.env.RPE_HARNESS_PYTHON = '/opt/venv/bin/python';
+    assert.equal(platformPython(), '/opt/venv/bin/python');
+  } finally {
+    if (previous === undefined) delete process.env.RPE_HARNESS_PYTHON;
+    else process.env.RPE_HARNESS_PYTHON = previous;
+  }
+  assert.equal(resolveTimeoutMs(['execute', '--timeout', '60']), 75000);
+  assert.equal(resolveTimeoutMs(['execute', '--timeout=30']), 45000);
+  assert.equal(resolveTimeoutMs(['show']), 15000);
+  assert.equal(resolveTimeoutMs(['execute', '--timeout', '60'], 120000), 120000);
+});
 
 async function withWorkspace(fn) {
   const dir = await realpath(await mkdtemp(path.join(os.tmpdir(), 'rpe-dsh-e2e-')));
@@ -29,6 +48,9 @@ test('DSH adapter enforces host identity, digest confirmation, cancellation, and
     assert.equal('confirmTask' in plugin.modelTools, false);
     assert.equal('cancelTask' in plugin.modelTools, false);
     assert.equal('handoffTask' in plugin.modelTools, false);
+    assert.equal('rpe_reconcile_task' in plugin.modelTools, true);
+    assert.deepEqual(Object.keys(plugin.modelTools).sort(),
+      ['rpe_capabilities', 'rpe_reconcile_task', 'rpe_show_task', 'rpe_start_task']);
 
     const pkg = JSON.parse(await readFile(path.join(__dirname, 'package.json'), 'utf8'));
     const caps = await plugin.modelTools.rpe_capabilities();
@@ -150,5 +172,12 @@ test('DSH adapter enforces host identity, digest confirmation, cancellation, and
     });
     assert.equal(reconciled.terminal, true);
     assert.equal(reconciled.terminal_state, 'cancelled');
+
+    const modelReconciled = await plugin.modelTools.rpe_reconcile_task(
+      { operation_id: handedOff.operation_id },
+      { owner: 'dsh-bob', sessionId: 'dsh-sess-2', workspace: dir },
+    );
+    assert.equal(modelReconciled.terminal, true);
+    assert.equal(modelReconciled.terminal_state, 'cancelled');
   });
 });
