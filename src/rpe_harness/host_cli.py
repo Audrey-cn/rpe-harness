@@ -24,7 +24,7 @@ def _read_json_object(source):
 
 
 def register_host(commands):
-    host = commands.add_parser('host', help='host-neutral task facade (capabilities/start/show/confirm/cancel/reconcile)')
+    host = commands.add_parser('host', help='host-neutral task facade (capabilities/start/show/confirm/execute/cancel/reconcile/handoff)')
     sub = host.add_subparsers(dest='host_command', required=True)
 
     caps = sub.add_parser('capabilities', help='declare host methods, version and live contract readiness')

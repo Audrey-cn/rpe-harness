@@ -1,4 +1,6 @@
-# 架构设计（1.6 真实技能与持续维护）
+# 架构设计（1.6 历史记录）
+
+> **历史文档（1.6 阶段设计记录）**：本文保留 1.6 及更早阶段的架构设计原文，用于追溯当时的背景与术语，**不是当前对外定位**。当前对外定位为「本地可验证执行与审批内核」，能力面是固定契约的确定性数据清洗/变换（CSV/JSON/env/SQLite）；能力寻址与 MCSI 仅为**研究预览**（见 [能力目录](capability-addressing.md)、[MCSI 规范](mcsi-spec.md)）。当前产品边界与宿主接入见 [README](../README.md) 与 [host-selected-delivery](host-selected-delivery.md)。
 
 1.3 按 [融合设计](fusion.md) 选择性吸收阿卡夏资产封装、内容寻址、签名与本地目录获取。RPE 是唯一执行/验收/反馈/激活权威；旧 Registry 是资源仓，旧 Protocol 是历史参考。新资产层不引入旧运行时、第二套 GeneLedger 或额外运行依赖。
 

@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="docs/banner.svg" alt="RPE-Harness — Local-First Verifiable Execution Kernel for Coding Agents" width="100%">
+<img src="docs/banner.svg" alt="RPE-Harness — Local Verifiable Execution and Approval Kernel" width="100%">
 
 <br />
 
 [![CI](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/Audrey-cn/rpe-harness)](https://github.com/Audrey-cn/rpe-harness/releases/latest)
 
-[`v2.4.1`](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1) · `Linux (bwrap) / macOS (seatbelt) / Windows (Job Object)` · `Stdio MCP + Local Approval Inbox` · `7 Built-in Contracts + SDK` · `MIT License`
+[`v2.4.1`](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1) · `Linux (bwrap) / macOS (seatbelt) / Windows (Job Object)` · `Stdio MCP + Local Approval Inbox` · `6 ready + 1 adapter-gated Contracts + SDK` · `MIT License`
 
 <p><strong>English</strong> | <a href="README.zh-CN.md"><strong>简体中文</strong></a></p>
 
@@ -25,11 +25,25 @@
 
 ## 🎯 What RPE-Harness Does for Your Coding Agents
 
-**RPE-Harness** runs file operations proposed by a coding agent on your machine. It uses one SQLite ledger and two direct dependencies (`openpyxl` and `cloudpickle`) and requires no background service.
+**RPE-Harness** is a local verifiable execution and approval kernel. It runs deterministic data cleaning and transformation operations (CSV / JSON / env / SQLite) proposed by a coding agent on your machine. It uses one SQLite ledger and two runtime dependencies (`openpyxl` and `cloudpickle`), and requires no background service; test and lint tools are installed only through the optional `.[dev]` extra.
 
 - **💰 Let the model specify the rule and process the data locally.** For CSV deduplication, the model supplies the key columns and the executor handles the rows. Token usage varies by task and interface. See [five recorded runs](reports/v2.3.2/long-horizon-benchmark/README.md).
 - **⚡ Check the file before delivery.** Contract checks can catch missing leading zeros in a CSV ID like `0041` or a changed JSON number spelling like `1.0`. Review the business rule separately.
 - **🎯 Review before execution.** The host uses `HostAPI` to bind approval to the proposal version and digest. Changes to the parameters require fresh approval.
+
+### Who It Is For and Non-Goals
+
+**Target users:** developers and platform engineers who need auditable, verifiable local data transformations, and integrators embedding RPE's approval and execution kernel in a trusted host of their own.
+
+**Capability surface:** deterministic data cleaning and transformation only — CSV deduplication and filtering, JSON formatting and patching, environment-file edits, and read-only SQLite query export. It is **not a general-purpose programming or file-operation platform**: it does not run arbitrary scripts or generated code, does not edit repositories, and does not replace your coding agent's general file tools.
+
+**Not a fit for:**
+
+- one-off or arbitrary coding tasks (use your host's native tools or a reviewed script);
+- multi-agent graph orchestration, long-running durable cloud workflows, or distributed scheduling;
+- multi-tenant untrusted use without separate OS-user isolation (the declared threat model is a single trusted host user — see Honest Limits);
+- scenarios that need isolation from arbitrary same-UID processes on the machine (RPE is not a stronger sandbox than the host OS and its ACLs);
+- work outside the seven catalog contracts (six ready, one adapter-gated): write a `ContractPlugin`, or use a plain script with the host's own approval and sandbox.
 
 ---
 
@@ -50,26 +64,43 @@ flowchart LR
 
 | Layer | Module | Guarantee |
 | :--- | :--- | :--- |
-| **Zero-Dep Stdio MCP + Local Approval Inbox** | [`mcp_server.py`](src/rpe_harness/mcp_server.py) · [`inbox.py`](src/rpe_harness/inbox.py) | `rpe-harness mcp` speaks pure stdlib JSON-RPC 2.0 MCP for **Claude Code, Codex CLI, Cursor, and Hermes** (exposing only model-safe tools). Pair it with `rpe-harness inbox` (interactive CLI) or `rpe-harness inbox --web` (loopback-only CSRF-guarded Web Approval UI) for one-click trusted human confirmation & execution. |
-| **Contract Plugin SDK (`rpe.contract/v1`)** | [`contract_sdk.py`](src/rpe_harness/contract_sdk.py) · [`dev_contracts.py`](src/rpe_harness/dev_contracts.py) · [`proposal_worker.py`](src/rpe_harness/proposal_worker.py) | The catalog lists seven contracts. CSV deduplication and filtering, JSON formatting and patching, environment edits and SQLite exports are ready by default. `xlsx.inspect` requires an adapter. Register plugins through `entry_points`. |
+| **Zero-Dep Stdio MCP + Local Approval Inbox** | [`mcp_server.py`](src/rpe_harness/mcp_server.py) · [`inbox.py`](src/rpe_harness/inbox.py) | `rpe-harness mcp` speaks pure stdlib JSON-RPC 2.0 MCP for **Claude Code, Codex CLI, Cursor, and other MCP stdio clients** (exposing only model-safe tools). Pair it with `rpe-harness inbox` (interactive CLI) or `rpe-harness inbox --web` (loopback-only CSRF-guarded Web Approval UI) for one-click trusted human confirmation & execution. |
+| **Contract Plugin SDK (`rpe.contract/v1`)** | [`contract_sdk.py`](src/rpe_harness/contract_sdk.py) · [`dev_contracts.py`](src/rpe_harness/dev_contracts.py) · [`proposal_worker.py`](src/rpe_harness/proposal_worker.py) | The catalog lists seven contracts: six are `ready` by default (`tabular.deduplicate`, `tabular.filter`, `json.normalize`, `json.patch`, `env.patch`, `sqlite.query_export`) and `xlsx.inspect` is adapter-gated (`unsupported` / `no_adapter` until an adapter is configured). Register plugins through `entry_points`. |
 | **C2 · Narrow Source Resolver** | [`source_resolver.py`](src/rpe_harness/source_resolver.py) | Reads selected fields from authorized sources. Reports missing, conflicting, stale or forbidden inputs locally without calling a model. |
 | **C4 · Host-Neutral Task Facade** | [`host_api.py`](src/rpe_harness/host_api.py) · [`operations.py`](src/rpe_harness/operations.py) · [`host_cli.py`](src/rpe_harness/host_cli.py) | 7 host-neutral methods (`start`, `show`, `confirm`, `execute`, `cancel`, `reconcile`, `handoff`) + thin JSON CLI (`rpe-harness host ...`). Imports **no** agent loop; reuses existing SQLite ledgers. |
 | **C4 · Atomic Cancel-vs-Publish** | [`storage.py`](src/rpe_harness/storage.py) · [`server.py`](src/rpe_harness/server.py) · [`file_lock.py`](src/rpe_harness/file_lock.py) | Idempotent CLI (`runs cancel`) & guarded loopback HTTP (`POST /runs/<id>/cancel`). Immediately fences publication; returns honest `too_late` if publication already started; portable `fcntl` (POSIX) + `msvcrt` (Windows) locking. |
-| **Universal Host Adapters** | [`integrations/dsh/`](integrations/dsh/) · [`integrations/hermes/`](integrations/hermes/) | Zero-dependency Node.js ESM &amp; Python thin bridges (`execFile` over `rpe-harness host`) ready for **Claude Code, Codex CLI, Hermes, or any custom agent host**. Injects non-spoofable `host_id` / `owner` / `session_id`; invalidates prior confirmations on cross-host handoff. |
+| **DSH / Cordis Thin Adapter** | [`integrations/dsh/`](integrations/dsh/) | Zero-dependency Node.js ESM reference adapter over the Host CLI: spawns `rpe-harness host` via `execFile`, injects non-spoofable host identity (`host_id`, `owner`, `session_id`, `turn_id`, `tool_call_id`), keeps model tools and host-only actions separate, and supports cross-host handoff with fresh host context and re-authorization. See [DSH adapter README](integrations/dsh/README.md). |
+| **Hermes Native Plugin** | [`integrations/hermes/`](integrations/hermes/) | Native Hermes plugin (not a thin `host` bridge): provides the `rpe_task` tool, observation hooks (`on_session_start`, `pre/post_llm_call`, `pre/post_tool_call`, `pre/post_api_request`, session events), event submission through `rpe-harness events submit` and the per-session authenticated loopback broker, and an independent post-session gate that re-reads persisted receipts and artifacts. See [Hermes integration README](integrations/hermes/README.md). |
 | **3-OS Containment & Signed Assets** | [`evolution/sandbox.py`](src/rpe_harness/evolution/sandbox.py) · [`assets/`](src/rpe_harness/assets/) | Native OS containment across all 3 platforms: macOS `sandbox-exec`, Linux `bwrap` (`bubblewrap` with `--unshare-pid` + read-only input mount), and Windows Win32 **Job Object** (`ctypes`: suspended assignment + hard process memory cap + `ActiveProcessLimit=1` + `KILL_ON_JOB_CLOSE`), paired with honest `sandbox_capabilities()` reporting and SHA-256 / RSA-SHA256 asset provenance. |
 | **2-Round Red-Team Hardening (`v2.3.1–v2.3.2`)** | [`tests/test_v231_hardening.py`](tests/test_v231_hardening.py) · [`tests/test_v232_hardening.py`](tests/test_v232_hardening.py) | Audited across 2 independent read-only red-team rounds (**264 dedicated hardening tests**): loopback `Host`/port & same-origin `Origin` DNS-rebinding guards on both `server.py` and `inbox.py`, `frame-ancestors 'none'` clickjacking headers, bounded `read_regular_file` anti-FIFO/symlink sandbox reads, frozen SQLite snapshots with `set_progress_handler` step limits, and malformed UTF-8/nesting resilience on MCP stdio. |
+
+### Host Support Status
+
+| Host / client type | Integration | MCP / native-plugin status |
+| :--- | :--- | :--- |
+| Claude Code · Codex CLI · Cursor · other MCP stdio clients | `rpe-harness mcp` (stdio MCP) | **MCP:** supported; exposes model-safe tools only, approval stays out-of-band (`rpe-harness inbox` or `HostAPI`) |
+| DSH / Cordis | [`integrations/dsh/`](integrations/dsh/) Node.js `execFile` reference adapter over `rpe-harness host` | **Adapter (not MCP, not a native plugin):** source-checkout reference bridge; not published to npm |
+| Hermes | [`integrations/hermes/`](integrations/hermes/) native plugin + `rpe-harness hermes run` | **Native plugin:** supported via `rpe_task`, hooks, events submit/broker, independent gate; no MCP server configuration or MCP test suite is shipped for Hermes |
+| Custom hosts | `HostAPI` / `rpe-harness host ...` JSON CLI | **Embedding API:** supported; construct `TrustedHostAction` only from your host's real approval callback |
 
 ---
 
 ## ⚖ How RPE Compares
 
-| Dimension | **LangGraph** | **Temporal / Trigger.dev** | **PydanticAI / TrueForge** | **RPE-Harness** |
-| :--- | :--- | :--- | :--- | :--- |
-| **Primary Role** | Multi-agent state graph orchestration | Cloud-native durable workflow cluster | Typed agent SDK / cloud runtime | **Local-first verifiable execution & approval kernel** |
-| **Infrastructure** | Heavy framework + checkpointer | Temporal server / cloud workers | SDK + external sandbox/telemetry | **Zero daemon · 1 SQLite file · 2 pip deps (`openpyxl`, `cloudpickle`)** |
-| **HITL Boundary** | Graph `interrupt()` node | Workflow waitpoint | Tool-call approval | **Host-only `TrustedHostAction` + `proposal digest` + cross-host invalidation** |
-| **Result Proof** | User-written node logic | Workflow code | Schema + LLM-as-a-judge | **Independent deterministic Oracle + atomic no-overwrite publish** |
-| **Cross-Platform** | Python / JS | Cloud / Docker | Python / TS | **Linux · macOS · Windows (Python + Node.js Universal Adapters)** |
+Versions and dates below were checked on 2026-12-16. External projects change quickly — follow the linked release pages for current behavior. RPE is deliberately narrow, so the table also includes the two baselines it is usually compared against: a coding host's native tools and permissions, and a plain script.
+
+| Dimension | **LangGraph 1.3.3** ([PyPI](https://pypi.org/project/langgraph/1.3.3/), 2026-12-12) | **Temporal 1.38.0** ([PyPI](https://pypi.org/project/temporalio/1.38.0/), 2026-12-09) / **Trigger.dev SDK 4.9.8** ([npm](https://www.npmjs.com/package/@trigger.dev/sdk/v/4.9.8), 2026-12-15) | **PydanticAI 2.81.0** ([PyPI](https://pypi.org/project/pydantic-ai/2.81.0/), 2026-12-11) | **Host-native tools & plain scripts** (baseline) | **RPE-Harness 2.4.1** ([release notes](docs/releases/2.4.1.md), 2026-12-12) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Group / primary role** | Agent orchestration framework: multi-agent state graphs | Durable workflow server / managed task runtime | Typed agent SDK | Coding-agent built-in tools plus Python/shell scripts | **Local verifiable execution and approval kernel for deterministic data cleaning/transformation (CSV/JSON/env/SQLite)** |
+| **Infrastructure** | Framework + checkpointer | Temporal server and workers; Trigger.dev cloud or self-hosted workers | SDK + your runtime | Whatever the host OS provides | **Zero daemon · 1 SQLite ledger · 2 runtime deps (`openpyxl`, `cloudpickle`); dev tools only via `.[dev]`** |
+| **HITL approval boundary** | Graph `interrupt()` node; the application supplies the approval UI | Workflow waitpoints / approval code you write | Tool approval configured by the application | Host permission prompt per command or tool call | **Host-only `TrustedHostAction` bound to proposal generation and digest; confirmation and execution never enter MCP or model tools** |
+| **Host-native permissions / sandbox / approval** | No built-in OS sandbox or permission layer; tool nodes run with the application's own privileges and approval UI | Workers run with the credentials and OS permissions you grant; approval is workflow code; isolation depends on deployment | No built-in OS sandbox or approval UI; tools run in your process with your permissions | Host prompts, OS sandbox/ACL and per-command approval apply directly; approval is per action, not bound to an immutable proposal digest | **Approval: host-only digest-bound `TrustedHostAction`. Execution: fixed catalog contracts only (no arbitrary shell/code tool). Candidate isolation: OS backends (macOS `sandbox-exec`, Linux `bwrap`, Windows Job Object) with declared limits; Windows filesystem/network remain host ACL; not a sandbox for arbitrary same-UID code.** |
+| **Just use a script** | Tool nodes are usually plain functions/scripts; the framework adds orchestration, not verification | Activities/tasks are code you write; the platform adds durability and retries, not result verification | Tools are functions/scripts; the SDK adds typed calls, not independent result checks | **The simplest baseline for deterministic edits:** full flexibility and no extra process, but you write your own tests, atomic no-overwrite write, and audit trail. Appropriate for one-off or arbitrary tasks | **For supported contracts only**, RPE adds digest-bound approval, an independent oracle, atomic no-overwrite publish and a SQLite audit receipt. Arbitrary or one-off tasks are better served by a reviewed script with host approval/sandbox. Trade-off: fixed contract scope and an extra approval step. |
+| **Result proof** | User-written node logic | Workflow code | Schema validation + LLM-as-a-judge or application logic | Depends entirely on the script/host; no shared oracle or ledger | **Independent deterministic Oracle + atomic no-overwrite publish + SQLite receipt** |
+| **Cross-platform** | Python / JS | Server and workers (cloud / Docker / self-hosted) | Python / TS | Host OS dependent | **Linux · macOS · Windows (OS backends with declared limits)** |
+| **Not a fit for (不适用场景)** | When you do not need a graph runtime | When you do not need durable distributed workflow execution | When you do not need a typed agent SDK | When you need auditable binding between approval, execution and output verification | **Arbitrary coding/refactoring, shell automation, multi-agent orchestration, long-running cloud workflows, multi-tenant untrusted use, or tasks outside the seven fixed contracts (six ready + one adapter-gated)** |
+
+Sources (accessed 2026-12-16): [LangGraph docs](https://docs.langchain.com/oss/python/langgraph/overview) · [Temporal docs](https://docs.temporal.io/) · [Trigger.dev docs](https://trigger.dev/docs) · [PydanticAI docs](https://pydantic.dev/docs/ai/) · [RPE-Harness 2.4.1 release notes](docs/releases/2.4.1.md). The previous "TrueForge" column entry was removed because no verifiable version or source could be located.
 
 ---
 
@@ -128,6 +159,8 @@ python -m venv .venv
 pip install -e ".[dev]"
 rpe-harness host capabilities
 ```
+
+Runtime needs only the two declared dependencies (`openpyxl`, `cloudpickle`); the optional `.[dev]` extra adds test and lint tools (`pytest`, `pytest-asyncio`, `PyYAML`, `ruff`).
 
 ### 2. Configure a client that accepts `mcpServers`
 
@@ -223,8 +256,8 @@ const res = await trustedActions.executeTask({
 
 We publish boundaries as openly as benchmarks:
 
-1. **Available operations.** Check [`contract_readiness`](src/rpe_harness/host_api.py#L24-L56) before proposing a task. A default install reports `unsupported` and `no_adapter` for `xlsx.inspect`. Check again after configuring an adapter and use only operations marked `ready`.
-2. **OS containment scope across platforms**: `sandbox_capabilities()` reports exact guarantees per OS. macOS `sandbox-exec` denies forks and restricts filesystem/network access. Linux `bwrap` isolates filesystem/network access and mounts the copied input read-only; `pid_namespace_mode` explicitly reports `unshare_pid` when PID-namespace teardown contains descendants, or `fallback_no_pid_namespace` when the host denies that namespace. Linux candidate execution requires kernel/AppArmor support for `bwrap --unshare-pid` and fails closed when unavailable (`candidate_execution_available=false`, with a reason). The fallback command remains available for diagnostics with filesystem/network limits, but its process-group cleanup cannot contain descendants that change process groups and is never used to run untrusted candidates. Postflight input/output reads reject symlinks and non-regular files and enforce byte limits. Windows `windows-job-object` enforces hard process memory, `ActiveProcessLimit=1`, and process-tree `KILL_ON_JOB_CLOSE` containment (filesystem/network remain host ACL).
+1. **Available operations.** Check [`contract_readiness`](src/rpe_harness/host_api.py#L24-L56) before proposing a task. The catalog lists seven contracts: six are `ready` by default, and `xlsx.inspect` is adapter-gated (`unsupported` / `no_adapter` on a default install). Check again after configuring an adapter and use only operations marked `ready`.
+2. **OS containment scope across platforms.** `sandbox_capabilities()` reports the exact guarantees per OS. macOS `sandbox-exec` denies forks and restricts filesystem/network access. Linux `bwrap` isolates filesystem/network access and mounts the copied input read-only; `pid_namespace_mode` explicitly reports `unshare_pid` when PID-namespace teardown contains descendants, or `fallback_no_pid_namespace` when the host denies that namespace. Linux candidate execution requires kernel/AppArmor support for `bwrap --unshare-pid` and fails closed when unavailable (`candidate_execution_available=false`, with a reason). The fallback command remains available for diagnostics with filesystem/network limits, but its process-group cleanup cannot contain descendants that change process groups and is never used to run untrusted candidates. `postflight` input/output reads reject symlinks and non-regular files and enforce byte limits. Windows `windows-job-object` enforces hard process memory, `ActiveProcessLimit=1`, and process-tree `KILL_ON_JOB_CLOSE` containment; filesystem and network remain host ACL (`host_acl_only`), not an OS sandbox. Unsupported platforms report `sandbox_backend()` as `unavailable` and candidate execution fails closed there.
 3. **Soak vs multi-day chaos**: `v2.1.0` ships a reproducible **120-iteration fault-injection soak harness** ([`scripts/soak_test.py`](scripts/soak_test.py), [`receipt`](reports/v2.1.0/soak/README.md): **120/120 pass**, 0 leaked staging files, SQLite `PRAGMA integrity_check == ok`); multi-day distributed chaos benchmarks remain out of scope for a single-node local kernel.
 
 ---
@@ -234,6 +267,10 @@ We publish boundaries as openly as benchmarks:
 | Topic | Link |
 | :--- | :--- |
 | Full Chinese documentation & CLI/HTTP reference | [README.zh-CN.md](README.zh-CN.md) |
+| Architecture design record (1.6, historical) | [docs/architecture.md](docs/architecture.md) |
+| Local JSON host-selected delivery walkthrough | [docs/host-selected-delivery.md](docs/host-selected-delivery.md) |
+| Capability catalog & addressing (research preview) | [docs/capability-addressing.md](docs/capability-addressing.md) |
+| MCSI spec (research preview) | [docs/mcsi-spec.md](docs/mcsi-spec.md) |
 | Progenitor / Akasha asset fusion design | [docs/fusion.md](docs/fusion.md) |
 | Node.js universal host bridge reference & E2E tests | [integrations/dsh/README.md](integrations/dsh/README.md) |
 | 5-family live C3 comparison report | [reports/v1.18.0/c3-multimodel-comparison/README.md](reports/v1.18.0/c3-multimodel-comparison/README.md) |

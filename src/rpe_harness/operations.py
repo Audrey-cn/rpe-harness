@@ -56,7 +56,7 @@ class TrustedHostAction:
 
 
 class TaskOperations:
-    """Five host-neutral methods. Construction and inspection launch no worker."""
+    """Seven host-neutral methods. Construction and inspection launch no worker."""
 
     def __init__(self, db_path):
         self.db_path = _absolute(db_path)

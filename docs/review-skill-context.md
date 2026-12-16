@@ -31,7 +31,7 @@
 
 ## 状态与清理
 
-draft 默认销毁本次独立 Hermes HOME、凭据副本和历史，只保留指定数据库中的任务记录。`--owner-root` 显式保留独立宿主状态，供调用方验收后自行清理；`--read-isolation-root` 和可重复的 `--deny-read-root` 限制实验读取范围。不要把日常 HOME 作为测试根目录。RPE 不新增常驻服务、分类器或通用记忆系统，运行依赖仍仅 openpyxl。
+draft 默认销毁本次独立 Hermes HOME、凭据副本和历史，只保留指定数据库中的任务记录。`--owner-root` 显式保留独立宿主状态，供调用方验收后自行清理；`--read-isolation-root` 和可重复的 `--deny-read-root` 限制实验读取范围。不要把日常 HOME 作为测试根目录。RPE 不新增常驻服务、分类器或通用记忆系统，运行时依赖仍仅 `openpyxl` 与 `cloudpickle` 两个（测试与 lint 工具仅在可选 `.[dev]` 中安装）。
 
 ## 1.12 稳定性修复
 
