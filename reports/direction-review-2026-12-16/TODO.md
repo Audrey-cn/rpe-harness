@@ -1,7 +1,7 @@
 # RPE-Harness 后续优化方向实施 TODO（2.5 → 2.6 → 3.0）
 
 **来源**：[多角色质量审查与后续优化方向设计稿](多角色质量审查与后续优化方向设计稿.md)  
-**基线**：`a468b7c49` / `v2.4.1` ｜ **制定日期**：2026-12-16 ｜ **状态**：Wave 1–3 已合入 `rpe-2.5-integration`（2.5 与 2.6 工作流完成；待决策：D4-06 / D6b-05 / D8 / 发布与 PR）
+**基线**：`a468b7c49` / `v2.4.1` ｜ **制定日期**：2026-12-16 ｜ **状态**：Wave 1–3 与 D6b-05/D6b-06 已合入本地 `main` 并验收（待决策/未验证：D4-06、D8 运行、外部发布与实机）
 
 ---
 
@@ -292,11 +292,11 @@ D8 预登记（2.5/2.6 只做预登记，不改产品/MCSI 字段、不跑 LLM �
   - 内容：译 release 2.4.1、host-selected-delivery、capability-addressing、两份 integrations README；其余标 `[ZH]`；中文锚点换英文 ID。
   - 覆盖：C-54
   - 验收：README 英文链接指向英文锚点；翻译覆盖最小集。
-- [ ] **D6b-05 仓库瘦身（Q6，执行前再次确认）**
+- [x] **D6b-05 仓库瘦身（Q6，执行前再次确认）**
   - 内容：reports 只留索引与 README 引用报告（目标 <200 受控文件），其余迁 archive/orphan 分支或 Release 资产；停止跟踪 wheel/pytest 日志/>500KB JSON 并加 ignore；保留 sdist exclude `/reports`。
   - 覆盖：C-57
   - 验收：受控 reports <200；被引用报告可访问；`git archive` 后受控证据仍可复验。
-- [ ] **D6b-06 验收**
+- [x] **D6b-06 验收**
   - 内容：见 D6b-01 验收 + CONTRIBUTING 新机器全绿、README 零死链、受控 reports <200。
   - 验收：报告附清单与命令。
 - **D6b 退出验收**：任何改写旧证据哈希或历史结论的方案不得实施；上述验收全绿。
@@ -420,8 +420,8 @@ D8 预登记（2.5/2.6 只做预登记，不改产品/MCSI 字段、不跑 LLM �
 | D7a-01..03 | [x] | `claude/rpe-2-5-d7a-import-gate-f279b4` → `rpe-2.5-integration`（合并 `98dc7753d`） | `64f3efe94`；55 项新测试；导入方向基线 53 条 / 0 新增 / 0 过期 | 会话 d7a-import-gate |
 | D5-01..06 | [x] | `claude/rpe-2-6-d5-contract-sdk-7861a9` → `rpe-2.5-integration`（合并 `aac28c8c1`） | `b14d4f6b6`（4 个提交）；新测试 53 passed；跨分支测试适配 `3333defce` | 会话 d5-contract-sdk；npm/PyPI 发布、外部作者小样本未验证 |
 | D7b-01..03 | [x] | `claude/rpe-2-6-d7b-surface-compat-2cbddc` → `rpe-2.5-integration`（合并 `d21c1d25b`） | `5f650d714`；surface/CLI/docs 子集 52 passed；跨分支测试适配 `3333defce` | 会话 d7b-surface-compat；22 个子命令分组（6 稳定 / 16 实验）；历史被跟踪 wheel 15 个待 Q6 |
-| D6b-01..04,06 | [x] | `claude/rpe-2-6-d6b-evidence-docs-04f668` → `rpe-2.5-integration`（合并 `fbc874272`） | `6114e8de7`；证据/文档测试 46 passed；`shasum -c` 55 项 OK；`git archive` 受控 manifest 通过 | 会话 d6b-evidence-docs；全量 pytest 未完整跑完（由主线补跑）；D6b-06 中受控 reports<200 未达成，依赖 D6b-05 |
-| D6b-05 | [ ] | 待 Q6 用户确认 | 仅草案：`reports/repo-slimming-2026-12-16/PROPOSAL.md` + 只读脚本草案 | 未删除/迁移任何历史文件 |
+| D6b-01..04 | [x] | `claude/rpe-2-6-d6b-evidence-docs-04f668` → `rpe-2.5-integration`（合并 `fbc874272`） | `6114e8de7`；证据/文档测试 46 passed；`shasum -c` 55 项 OK；`git archive` 受控 manifest 通过；全量由主线补跑（Wave 3 3709 passed） | 会话 d6b-evidence-docs；D6b-06 见下一行 |
+| D6b-05, D6b-06 | [x] | `claude/rpe-2-6-d6b-05-reports-slim` → `rpe-2.5-integration` → `main`（合并 `46adac5bb`；`main` ff 自 `08f3dce19`） | `27bbc0f94`（迁移）/`1552e8dba`（执行记录）；归档分支 `archive/reports-2026-12` @ `60874bee91dcd785b48349659c34080bd41dde0f`；受控 reports 2070→122；索引映射 1951 条逐字节/哈希校验通过；定向 54 passed；最终全量 **3715 passed, 51 skipped, 3 subtests**（557.55s，干净 HOME，`46adac5bb`）；`verify_controlled` 55 OK（工作区与干净 `git archive`）；ruff 全通过 | 报告 `reports/acceptance-2026-12-16/REPORT.md`；`reports/repo-slimming-2026-12-16/MIGRATION.md`；`reports/ARCHIVE_INDEX.md`；归档含历史本机路径仅本机保存；未 push/未发布；Linux/Windows/CI 实机、新机器 CONTRIBUTING 实跑未验证 |
 | D8-02..04 | [x] | 主线（未开独立会话） | `reports/preregistration-2026-12-16/PREREGISTRATION.md`；A/B1/B2/C 预登记草案（未运行任何实验） | 运行待 Q7c 批准预算/timebox；阈值与样本量沿用设计稿与 TODO |
 | D8-01, D8-05 | [ ] | 待 timebox / Q7c | | MCSI 纪律在 timebox 开始时实施；启动门未批准 |
 | G3-01..06 | [ ] | | | 3.0 条件性 |
@@ -429,6 +429,10 @@ D8 预登记（2.5/2.6 只做预登记，不改产品/MCSI 字段、不跑 LLM �
 合并后集成验证（Wave 2，2026-12-16，干净 HOME，Python 3.14.7）：`pytest -q tests` → **3652 passed, 51 skipped, 3 subtests passed**（597.37s）。
 
 合并后集成验证（Wave 3 / 2.6 合并完成，2026-12-16，干净 HOME `/private/tmp/rpe-clean-home-int26`，Python 3.14.7，HEAD `3333defce`）：`pytest -q tests` → **3709 passed, 51 skipped, 3 subtests passed**（552.95s，exit 0）。覆盖 D5/D7b/D6b 合入后的全量测试（含 D6b 会话未跑完的部分）。
+
+最终验收全量测试（2026-12-16，干净 HOME `/private/tmp/rpe-clean-home-final-20261216`，Python 3.14.7，本地 `main` @ `46adac5bb`，D6b-05 合并后）：`pytest -p no:cacheprovider -q tests` → **3715 passed, 51 skipped, 3 subtests passed**（557.55s，exit 0；含 `tests/test_reports_archive.py` 6 项新门禁）。
+
+分支清理（2026-12-16）：删除已合并本地分支 10 个 `claude/rpe-*`、`docs/release-evidence-2.4`、`rpe-2.5-integration`；移除 `.claude/worktrees/rpe-*` 9 个工作树（D6a 测试环境在全量测试后移除）；保留 `main`、`archive/reports-2026-12`、`codex/rpe-2.4.1-sqlite`（外部 Codex worktree）与远端引用（未 push）。
 
 ---
 
