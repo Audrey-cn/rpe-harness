@@ -1,7 +1,7 @@
 # RPE-Harness 后续优化方向实施 TODO（2.5 → 2.6 → 3.0）
 
 **来源**：[多角色质量审查与后续优化方向设计稿](多角色质量审查与后续优化方向设计稿.md)  
-**基线**：`a468b7c49` / `v2.4.1` ｜ **制定日期**：2026-12-16 ｜ **状态**：Wave 1 已启动
+**基线**：`a468b7c49` / `v2.4.1` ｜ **制定日期**：2026-12-16 ｜ **状态**：Wave 1 已合并入 `rpe-2.5-integration`；Wave 2 进行中
 
 ---
 
@@ -99,23 +99,23 @@ D8 预登记（2.5/2.6 只做预登记，不改产品/MCSI 字段、不跑 LLM �
 
 ### D1 定位统一与「声明=实现」（P0 · 2.5 · 2–3 人日）
 
-- [ ] **D1-01 对外定位口径统一（Q1 默认值）**
+- [x] **D1-01 对外定位口径统一（Q1 默认值）**
   - 内容：README 中英、`pyproject.toml:8` description、`src/rpe_harness/__init__.py:1` docstring、GitHub description/topics（人工项，在报告中列出待办）统一为「本地可验证执行与审批内核」；`docs/capability-addressing.md`、`docs/mcsi-spec.md` 标「研究预览」；补「能力面是确定性数据清洗/变换（CSV/JSON/env/SQLite），不是泛编程文件操作平台」与「不适用场景」；写清目标用户。
   - 覆盖：C-09, C-50, C-56
   - 验收：四处定位元数据一致；非目标/不适用场景段落存在；研究预览标记存在。
-- [ ] **D1-02 宿主适配器叙述拆分**
+- [x] **D1-02 宿主适配器叙述拆分**
   - 内容：README:58 拆行——DSH 保留 `execFile`/`host_id`/handoff 描述；Hermes 改为原生插件（`rpe_task`、hooks、events submit/broker、独立 gate）并链接 `integrations/hermes/README.md`；MCP 客户端列表移除无配置/无测试的 Hermes，或补配置与测试（二选一并在报告说明）；逐类宿主列明 MCP/原生插件支持状态。
   - 覆盖：C-67
   - 验收：README 中英与 `integrations/hermes/README.md` 一致；无把 Hermes 写成薄桥/`host_id` 的表述。
-- [ ] **D1-03 文档、徽标与元数据校正**
+- [x] **D1-03 文档、徽标与元数据校正**
   - 内容：徽标/表头改「6 ready + 1 adapter-gated」；中文 `README.zh-CN.md:227` Honest Limits 补齐 `unshare_pid`/`fallback_no_pid_namespace`、`candidate_execution_available=false`、postflight、Linux/Windows 边界；`THIRD_PARTY_NOTICES.md` 增 openpyxl（MIT）、cloudpickle（BSD-3-Clause）并写明 MIT 仅覆盖自身代码；`docs/architecture.md` 标 1.6 历史或重写；`operations.py:59` 改 seven；`host_cli` help 补 execute/handoff；统一依赖描述（两个运行时依赖 vs dev 可选）；修复 README:236 失效链接。
   - 覆盖：C-10, C-45（文案部分）, C-56, C-68, C-69, C-53（依赖描述部分）
   - 验收：中英 Honest Limits 术语集合一致；许可条目覆盖全部运行时依赖；README 链接无死链；CLI help 列全 7 方法。
-- [ ] **D1-04 竞品对比表修订**
+- [x] **D1-04 竞品对比表修订**
   - 内容：每个对比对象标版本/日期/链接；按替代品分组补宿主原生权限/沙箱/审批与「直接用脚本」两行；补「不适用场景」；删除或澄清 TrueForge。
   - 覆盖：C-51
   - 验收：表中每条外部事实可追溯；不会把 RPE 与「直接用脚本」差异写成不公平比较。
-- [ ] **D1-05 文档一致性测试**
+- [x] **D1-05 文档一致性测试**
   - 内容：新增测试（建议 `tests/test_docs_consistency.py`）：description/徽标/capabilities 一致；中英 Honest Limits 术语集合一致；README 链接锚点检查；非目标段落存在。
   - 覆盖：C-38（文档部分）, C-10
   - 验收：新增测试在本机 `pytest` 通过；无需网络即可运行。
@@ -123,31 +123,31 @@ D8 预登记（2.5/2.6 只做预登记，不改产品/MCSI 字段、不跑 LLM �
 
 ### D2 信任边界 fail-closed（P0 · 2.5 · 6–10 人日）
 
-- [ ] **D2-01 红测先行**
+- [x] **D2-01 红测先行**
   - 内容：先写失败测试（可先提交为跳过的红测或已知失败用例）覆盖：Hermes 沙箱进程写 `rpe_confirmations/rpe_proposals/runs` 必须失败；spool 注入/重放/类型混淆被拒；alice 不能批 bob；无配对/无凭据（含 `--allow-headless`）批准被拒；同 UID 仅靠 HTTP/CSRF 无法批准；handoff 后旧 `confirmation_id` 执行失败且无产物；serve 写接口默认禁用；状态目录 0700 / DB 0600。
   - 覆盖：C-11, C-12, C-14, C-15, C-17, C-18
   - 验收：fail-before 命令与输出留存；红测用例名与后续实现提交对应。
-- [ ] **D2-02 C-11 切断 Hermes 沙箱对主账本的写通路**
+- [x] **D2-02 C-11 切断 Hermes 沙箱对主账本的写通路**
   - 内容：`runs.sqlite` 及 `-wal/-shm/-journal`、`.leases` 移出 Hermes 沙箱可写根；子进程只写最小非特权遥测/进度 spool（严格 JSONL、有界、独立目录）；父进程按严格 schema + 事件类型 allowlist（observation/progress 等）接收；confirmation/approval/状态迁移只能父进程构造，子进程不得提交。
   - 覆盖：C-11
   - 验收：沙箱进程写权威表失败；spool 注入/重放/类型混淆被拒；合法事件成功；Hermes 主流程回归通过。
-- [ ] **D2-03 C-12/C-18 inbox 审批认证升级**
+- [x] **D2-03 C-12/C-18 inbox 审批认证升级**
   - 内容：`POST /api/approve`、`/api/cancel` 强制 `server.owner_filter` 与 body owner 比对；一次性配对码 + 会话 cookie（TTY 输出、短 TTL、尝试上限、速率限制；不进入 GET HTML、日志、`/api/pending`；未配对 GET 不返回含 CSRF 页面）；所有模式默认 fail-closed；`--allow-headless` 为无 TTY 显式运维模式但**不跳过认证**（仅独立 OS 用户/服务凭据或用户在场预置的短 TTL 配对凭据，否则拒绝）；0600 token 仅 experimental，不计入 trusted human confirmation 通过标准。
   - 覆盖：C-12, C-18
   - 验收：alice 不能批 bob；无配对/无凭据（含 headless）被拒；同 UID 仅靠 HTTP/CSRF 无法批准；相关现有 inbox 测试按新语义更新。
-- [ ] **D2-04 C-14 handoff 同事务撤销源确认**
+- [x] **D2-04 C-14 handoff 同事务撤销源确认**
   - 内容：handoff 在同一事务内 tombstone 源 operation/confirmation；execute 检测 lineage 拒绝旧 confirmation，返回 stale/revoked；测试旧 cid 失败且无产物。
   - 覆盖：C-14
   - 验收：新增回归测试；现有 cross-host handoff 测试适配。
-- [ ] **D2-05 C-15 遗留 serve 写接口默认禁用**
+- [x] **D2-05 C-15 遗留 serve 写接口默认禁用**
   - 内容：`server.py` 写接口（`/run`、`/events`、`/reload`、`/skills/state`、`/runs/<id>/cancel`）默认禁用；仅显式 `--enable-write`（experimental）开启并需 bearer token（TTY 或 0600 文件，仅防其他 OS 用户）+ `--workspace` 限制；修正 `tests/test_v232_hardening.py:602-606`。
   - 覆盖：C-15
   - 验收：默认拒绝测试；显式开启后带 token 可用；原有硬化测试保持通过。
-- [ ] **D2-06 C-17 状态目录与账本权限**
+- [x] **D2-06 C-17 状态目录与账本权限**
   - 内容：状态目录 0700；SQLite 及 `-wal/-shm/-journal` 0600（不依赖 umask）；权限断言测试。
   - 覆盖：C-17
   - 验收：umask 022 下实测权限符合；相关已有测试通过。
-- [ ] **D2-07 验收与文档收口**
+- [x] **D2-07 验收与文档收口**
   - 内容：三平台 CI 红测通过（本机至少 macOS 全套相关测试 + 报告列出未跑的 Linux/Windows）；同 UID 攻击者红测覆盖 inbox/spool/serve；未闭合写接口默认禁用并写入 Honest Limits；如实现需要新守护进程/新数据库则移出待办——只允许最小 spool 文件协议。
   - 覆盖：C-18
   - 验收：报告给出测试清单与结果；README Honest Limits 更新（与 D1 协调，D2 只交文案建议）。
@@ -249,27 +249,27 @@ D8 预登记（2.5/2.6 只做预登记，不改产品/MCSI 字段、不跑 LLM �
 
 ### D6a CI 门禁、构建冒烟与发布供应链（P0 · 2.5 · 7–11 人日）
 
-- [ ] **D6a-01 CI 全量测试与收集项覆盖**
+- [x] **D6a-01 CI 全量测试与收集项覆盖**
   - 内容：Linux job 跑全量 pytest（或由单一 manifest 生成列表）；元测试断言 `tests/test_*.py` 对应 collected items 全覆盖（exclusion 带 reason + 到期日，优先零排除）；纳入硬化测试、版本守卫、inventory 测试。
   - 覆盖：C-31
   - 验收：本地可复现的 manifest/元测试；收集项覆盖率 100%（基线 3,486 项口径，新增测试后同步增长）。
-- [ ] **D6a-02 构建冒烟（与 D3 共用）**
+- [x] **D6a-02 构建冒烟（与 D3 共用）**
   - 内容：构建 sdist+wheel，干净 venv 安装并跑 `host capabilities`、MCP 初始化、最小 HostAPI、版本校验。
   - 覆盖：C-34
   - 验收：CI job 通过；可本地用 `python -m build` 复现。
-- [ ] **D6a-03 发布依赖 CI 的可执行设计**
+- [x] **D6a-03 发布依赖 CI 的可执行设计**
   - 内容：`ci.yml` 提供可复用 `workflow_call` 测试/lint 入口；`release.yml` 由 `v*` tag 触发，调用同一 reusable workflow 或同工作流 `needs` 测试 job；tag commit 与测试 commit 绑定（job 内断言 HEAD==tag 目标）；artifact 名带 commit SHA 防旧提交/旧 artifact 覆盖（若用 `workflow_run` 必须校验 `head_sha`==tag 目标并绑定同 run artifact，否则不得发布）；顶层 `permissions: contents: read`，release job 单独 `contents: write` + `id-token: write`；checkout `persist-credentials: false`。
   - 覆盖：C-19, C-31
   - 验收：workflow 语法检查（actionlint/静态解析）、dry-run 设计评审；release 依赖同提交 CI 成功。
-- [ ] **D6a-04 供应链加固**
+- [x] **D6a-04 供应链加固**
   - 内容：锁定构建/测试工具版本；PyPI OIDC Trusted Publishing + attestations（替换长期令牌路径，按 Q2）；release 构建后生成并上传 `SHA256SUMS`；inventory_check 等自托管检查与公开发布 job 的权限/条件审阅。
   - 覆盖：C-19
   - 验收：release.yml 权限最小且显式；token 清理路径完成或标注需用户配置 OIDC。
-- [ ] **D6a-05 可移植性、Python 版本与静态门禁**
+- [x] **D6a-05 可移植性、Python 版本与静态门禁**
   - 内容：移除无理由 `-k`；registry 6 包与 receipt 夹具迁 `tests/fixtures`；清 `/Users/audrey` 本机路径（含 79 处 data 本机路径、`scripts/rpe` 解释器候选）；对齐 Python（Q5：`>=3.11`，矩阵 3.11–3.14，C-16 兼容实现；或 `>=3.12`）并同步 pyproject/README/docs/ruff；Windows timeout 15–20 分钟、Linux/macOS 20–30 分钟；`pytest-timeout` + `filterwarnings`（逐条 ignore 注原因）；ruff 启 E/W/I/F 并覆盖 scripts/integrations/examples。
   - 覆盖：C-32, C-33, C-35, C-36, C-37
   - 验收：`git grep '/Users/audrey'` 为 0；新增静态检查在现有代码上通过或列出基线；CI 配置显式超时。
-- [ ] **D6a-06 验收**
+- [x] **D6a-06 验收**
   - 内容：新机器 clone + install + pytest 全绿（仅带原因 skip）；收集项覆盖 = 100%；release 依赖同提交测试且权限最小、含 SHA256SUMS；build smoke 通过；不稳定测试修复或带原因降级，禁止无说明 `-k`。
   - 验收：报告附命令与输出；CI 配置 diff 可审阅。
 - **D6a 退出验收**：D6a-01..D6a-06 完成；发布流程依赖同提交 CI 成功且权限最小。
@@ -411,12 +411,12 @@ D8 预登记（2.5/2.6 只做预登记，不改产品/MCSI 字段、不跑 LLM �
 
 | 任务 ID | 状态 | 分支 / 会话 | 提交 / 验证证据 | 备注 |
 | :--- | :--- | :--- | :--- | :--- |
-| D1-01..05 | [~] | Wave 1 | | 定位与声明对齐 |
-| D2-01..07 | [~] | Wave 1 | | 信任边界 fail-closed |
-| D6a-01..06 | [~] | Wave 1 | | CI / 构建冒烟 / 供应链 |
-| D3-01..07 | [ ] | | | 等 D1/D2/D6a |
-| D4-00..07 | [ ] | | | 等 D2 |
-| D7a-01..03 | [ ] | | | 等 D6a |
+| D1-01..05 | [x] | `claude/rpe-2-5-d1-positioning-46154b` → `rpe-2.5-integration`（合并 `c2131b5fb`） | `8ee00380a`；`tests/test_docs_consistency.py` 9 passed；合并后 578 项回归通过 | 会话 d1-positioning；GitHub description/topics 需人工更新；Linux/Windows 未实机 |
+| D2-01..07 | [x] | `claude/rpe-2-5-d2-trust-boundary-416add` → `rpe-2.5-integration`（合并 `3f5ee6022`） | `12d46ec97`（红测 `1f508c94d`→修复 `c062d9ada`→测试适配 `ebfc5267c`→文档）；D2 新测试 39 passed；合并后 578 项回归通过 | 会话 d2-trust-boundary；Linux/Windows 与真实浏览器未实机 |
+| D6a-01..06 | [x] | `claude/rpe-2-5-d6a-ci-gates-582c2c` → `rpe-2.5-integration`（合并 `30dbf6607`） | `7325b2d5c`；收集 3,516 项覆盖 100%；全量 3465 passed / 51 skipped（会话报告）；合并后 578 项回归通过 | 会话 d6a-ci-gates；GitHub Actions 实跑与 PyPI/TestPyPI OIDC 配置未验证 |
+| D3-01..07 | [~] | Wave 2 | | 首次成功路径 |
+| D4-00..07 | [~] | Wave 2 | | 可靠性与升级运维 |
+| D7a-01..03 | [~] | Wave 2 | | 导入方向与字节向量闸门 |
 | D5-01..06 | [ ] | | | 等 D3/D6a |
 | D6b-01..06 | [ ] | | | 等 D7b/D6a |
 | D7b-01..03 | [ ] | | | 等 D4/D5 |
