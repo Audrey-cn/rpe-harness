@@ -1,0 +1,261 @@
+{
+  "pull_request": {
+    "base": "ba5e48ee65eed64d0e68757aecddde5586de0059",
+    "changed_files": 51,
+    "commits": 1,
+    "draft": true,
+    "head": "93043305d16912a94bc21dc5a338700cbce7c697",
+    "merge_commit_sha": "4ad8666bab92cac59467f70f4b4b98eae12e81ce",
+    "mergeable": true,
+    "merged": false,
+    "state": "open",
+    "url": "https://github.com/Audrey-cn/rpe-harness/pull/3"
+  },
+  "review_commit": {
+    "parents": [
+      "ba5e48ee65eed64d0e68757aecddde5586de0059"
+    ],
+    "sha": "93043305d16912a94bc21dc5a338700cbce7c697",
+    "tree": "05fb09a6967041e46cee1e29e311f90bdbe77e15"
+  },
+  "ci_merge_snapshot": {
+    "parents": [
+      "ba5e48ee65eed64d0e68757aecddde5586de0059",
+      "93043305d16912a94bc21dc5a338700cbce7c697"
+    ],
+    "sha": "4ad8666bab92cac59467f70f4b4b98eae12e81ce",
+    "tree": "05fb09a6967041e46cee1e29e311f90bdbe77e15"
+  },
+  "workflow_run": {
+    "conclusion": "success",
+    "created_at": "2026-12-12T09:33:40Z",
+    "event": "pull_request",
+    "head_branch": "codex/rpe-2.4.0-review",
+    "head_sha": "93043305d16912a94bc21dc5a338700cbce7c697",
+    "html_url": "https://github.com/Audrey-cn/rpe-harness/actions/runs/48958339996",
+    "path": ".github/workflows/ci.yml",
+    "run_attempt": 1,
+    "status": "completed",
+    "updated_at": "2026-12-12T09:35:56Z"
+  },
+  "jobs": [
+    {
+      "number": 150581479986,
+      "job": "Linux Core, DSH & Lint (Ubuntu · Python 3.12)",
+      "status": "completed",
+      "conclusion": "success",
+      "log_summaries": [
+        "All checks passed!",
+        "231 passed in 3.40s",
+        "1035 passed, 2 deselected in 61.55s (0:01:01)",
+        "# tests 1",
+        "# pass 1",
+        "# fail 0",
+        "# skipped 0"
+      ],
+      "url": "https://github.com/Audrey-cn/rpe-harness/actions/runs/48958339996/job/150581479986",
+      "checks": [
+        [
+          "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "success"
+        ],
+        [
+          "Run actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+          "success"
+        ],
+        [
+          "Run actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
+          "success"
+        ],
+        [
+          "Lint with Ruff",
+          "success"
+        ],
+        [
+          "Run optional inventory self-tests",
+          "success"
+        ],
+        [
+          "Run portable C2/C4/A2/lifecycle/CLI/JSON/asset core tests",
+          "success"
+        ],
+        [
+          "Run DSH second-host Node.js full-loop E2E tests",
+          "success"
+        ],
+        [
+          "Post Run actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
+          "success"
+        ],
+        [
+          "Post Run actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+          "success"
+        ],
+        [
+          "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "success"
+        ]
+      ]
+    },
+    {
+      "number": 150581480201,
+      "job": "macOS Core & DSH Full-Loop (Python 3.12)",
+      "status": "completed",
+      "conclusion": "success",
+      "log_summaries": [
+        "632 passed, 1 skipped in 87.22s (0:01:27)",
+        "# tests 1",
+        "# pass 1",
+        "# fail 0",
+        "# skipped 0"
+      ],
+      "url": "https://github.com/Audrey-cn/rpe-harness/actions/runs/48958339996/job/150581480201",
+      "checks": [
+        [
+          "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "success"
+        ],
+        [
+          "Run actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+          "success"
+        ],
+        [
+          "Run actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
+          "success"
+        ],
+        [
+          "Run C2/C4/A2 core suite on macOS",
+          "success"
+        ],
+        [
+          "Run DSH second-host Node.js full-loop E2E tests on macOS",
+          "success"
+        ],
+        [
+          "Post Run actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
+          "success"
+        ],
+        [
+          "Post Run actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+          "success"
+        ],
+        [
+          "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "success"
+        ]
+      ]
+    },
+    {
+      "number": 150581480234,
+      "job": "Windows Core & DSH Adapter (Python 3.12)",
+      "status": "completed",
+      "conclusion": "success",
+      "log_summaries": [
+        "========== 456 passed, 11 skipped, 1 deselected in 82.72s (0:01:22) ===========",
+        "# tests 1",
+        "# pass 1",
+        "# fail 0",
+        "# skipped 0"
+      ],
+      "url": "https://github.com/Audrey-cn/rpe-harness/actions/runs/48958339996/job/150581480234",
+      "checks": [
+        [
+          "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "success"
+        ],
+        [
+          "Run actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+          "success"
+        ],
+        [
+          "Run actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
+          "success"
+        ],
+        [
+          "Run portable C2/C4/A2 core suite on Windows",
+          "success"
+        ],
+        [
+          "Verify host CLI capabilities on Windows",
+          "success"
+        ],
+        [
+          "Run DSH second-host Node.js full-loop E2E tests on Windows",
+          "success"
+        ],
+        [
+          "Post Run actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
+          "success"
+        ],
+        [
+          "Post Run actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+          "success"
+        ],
+        [
+          "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "success"
+        ]
+      ]
+    },
+    {
+      "number": 150581480251,
+      "job": "Linux Core, DSH & Lint (Ubuntu · Python 3.11)",
+      "status": "completed",
+      "conclusion": "success",
+      "log_summaries": [
+        "All checks passed!",
+        "231 passed in 3.12s",
+        "1035 passed, 2 deselected in 60.35s (0:01:00)",
+        "# tests 1",
+        "# pass 1",
+        "# fail 0",
+        "# skipped 0"
+      ],
+      "url": "https://github.com/Audrey-cn/rpe-harness/actions/runs/48958339996/job/150581480251",
+      "checks": [
+        [
+          "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "success"
+        ],
+        [
+          "Run actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+          "success"
+        ],
+        [
+          "Run actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
+          "success"
+        ],
+        [
+          "Lint with Ruff",
+          "success"
+        ],
+        [
+          "Run optional inventory self-tests",
+          "success"
+        ],
+        [
+          "Run portable C2/C4/A2/lifecycle/CLI/JSON/asset core tests",
+          "success"
+        ],
+        [
+          "Run DSH second-host Node.js full-loop E2E tests",
+          "success"
+        ],
+        [
+          "Post Run actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
+          "success"
+        ],
+        [
+          "Post Run actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+          "success"
+        ],
+        [
+          "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "success"
+        ]
+      ]
+    }
+  ],
+  "tag_created": false,
+  "approval": "pending"
+}

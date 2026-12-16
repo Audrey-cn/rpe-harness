@@ -1,0 +1,13 @@
+{
+  "tag": "v2.3.2",
+  "release_url": "https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.3.2",
+  "commit": "863f57b2388a74fec8dd398f6412e17d7708bddc",
+  "asset": "rpe_harness-2.3.2-py3-none-any.whl",
+  "sha256": "f5e0f8ed08451ccb3ae37324e4e540c3a7fd42634bb611b335d52448cd0f8318",
+  "github_digest": "sha256:f5e0f8ed08451ccb3ae37324e4e540c3a7fd42634bb611b335d52448cd0f8318",
+  "modules": 105,
+  "matches_release_sources": true,
+  "matches_compatibility_build_modules": true,
+  "previous_test_wheel_byte_identical": true,
+  "modules_sha256": "069525b6081cde8e91e908a2646c381bbd6eed216d107ee9f1226361b6eb0ec9"
+}

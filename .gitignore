@@ -19,3 +19,14 @@ RPE推进计划/
 
 # 本机验收证据（单个目录 500 MB+），只在本机保留
 reports/uaek-joint-acceptance/
+reports/release-2.4.1/full.log
+reports/release-2.4.1/full-final.log
+
+# 本机内部工作稿，不对外发布
+.agent-briefs/
+docs/delivery-stage-todo.md
+reports/delivery-stage-2026-12-12/
+reports/engineering-stress-2026-12-12/
+reports/selected-delivery-2026-12-12/
+scripts/compare_delivery_stage.py
+scripts/compare_selected_delivery.py

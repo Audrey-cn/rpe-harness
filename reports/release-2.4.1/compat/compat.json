@@ -1,0 +1,373 @@
+{
+  "scope": "Local rebuilds of two revisions vs supplied wheel. Synthetic data.",
+  "script_sha256": "cd327a20b6767a9ac7533b6fbab00f840f7554c42e64a1d16a3c8c71c9e7e611",
+  "python": "3.14.7",
+  "system": "Darwin",
+  "uv": "uv 0.13.10 (e3e7c1eac 2026-11-24 aarch64-apple-darwin)",
+  "builds": {
+    "v2.3.2": {
+      "source_commit": "863f57b2388a74fec8dd398f6412e17d7708bddc",
+      "wheel": "rpe_harness-2.3.2-py3-none-any.whl",
+      "wheel_sha256": "f5e0f8ed08451ccb3ae37324e4e540c3a7fd42634bb611b335d52448cd0f8318",
+      "verified_modules": 105,
+      "package_sha256": "069525b6081cde8e91e908a2646c381bbd6eed216d107ee9f1226361b6eb0ec9",
+      "installed": {
+        "cloudpickle": "3.1.3",
+        "et-xmlfile": "2.0.0",
+        "openpyxl": "3.1.5",
+        "rpe-harness": "2.3.2"
+      },
+      "surface": {
+        "version": "2.3.2",
+        "host": "rpe.host/v1",
+        "contract_readiness": null,
+        "mcp_protocol": "2024-11-05",
+        "tools": [
+          "rpe_capabilities",
+          "rpe_reconcile_task",
+          "rpe_show_task",
+          "rpe_start_task"
+        ],
+        "mcp_matches_cli": true
+      }
+    },
+    "embedded": {
+      "source_commit": "e8dd019fb16c43fe750ee9ac23054a6cf5650bdc",
+      "wheel": "rpe_harness-2.3.2-py3-none-any.whl",
+      "wheel_sha256": "90abb4bd58ae626da34706a9ce5f0288bf8ff9bbf6c0509bdc87fb175f332a52",
+      "verified_modules": 110,
+      "package_sha256": "ae36b6c137cbf7490ebbff88ffc591f21ee4038f6bede5f009da541f9fac4fef",
+      "installed": {
+        "cloudpickle": "3.1.3",
+        "et-xmlfile": "2.0.0",
+        "openpyxl": "3.1.5",
+        "rpe-harness": "2.3.2"
+      },
+      "surface": {
+        "version": "2.3.2",
+        "host": "rpe.host/v1",
+        "contract_readiness": {
+          "tabular.deduplicate": {
+            "status": "ready"
+          },
+          "json.normalize": {
+            "status": "ready"
+          },
+          "xlsx.inspect": {
+            "status": "unsupported",
+            "reason": "no_adapter"
+          },
+          "env.patch": {
+            "status": "ready"
+          },
+          "json.patch": {
+            "status": "ready"
+          },
+          "sqlite.query_export": {
+            "status": "ready"
+          },
+          "tabular.filter": {
+            "status": "ready"
+          }
+        },
+        "mcp_protocol": "2024-11-05",
+        "tools": [
+          "rpe_capabilities",
+          "rpe_reconcile_task",
+          "rpe_show_task",
+          "rpe_start_task"
+        ],
+        "mcp_matches_cli": true
+      }
+    },
+    "candidate": {
+      "source_commit": null,
+      "wheel": "rpe_harness-2.4.1-py3-none-any.whl",
+      "wheel_sha256": "a82d9ab77cae14745c3e2c0dd7d82aeb4c9fe4737f0de2f676cbbff3f31ba42e",
+      "verified_modules": 112,
+      "package_sha256": "d45674bb7b7170d5ac67bc37ac81c33b8a2a1a44b2f3d9c75b31f741e767cf12",
+      "installed": {
+        "cloudpickle": "3.1.3",
+        "et-xmlfile": "2.0.0",
+        "openpyxl": "3.1.5",
+        "rpe-harness": "2.4.1"
+      },
+      "surface": {
+        "version": "2.4.1",
+        "host": "rpe.host/v1",
+        "contract_readiness": {
+          "tabular.deduplicate": {
+            "status": "ready"
+          },
+          "json.normalize": {
+            "status": "ready"
+          },
+          "xlsx.inspect": {
+            "status": "unsupported",
+            "reason": "no_adapter"
+          },
+          "env.patch": {
+            "status": "ready"
+          },
+          "json.patch": {
+            "status": "ready"
+          },
+          "sqlite.query_export": {
+            "status": "ready"
+          },
+          "tabular.filter": {
+            "status": "ready"
+          }
+        },
+        "mcp_protocol": "2024-11-05",
+        "tools": [
+          "rpe_capabilities",
+          "rpe_reconcile_task",
+          "rpe_show_task",
+          "rpe_start_task"
+        ],
+        "mcp_matches_cli": true
+      }
+    }
+  },
+  "pairs": [
+    {
+      "baseline": "v2.3.2",
+      "bidirectional_show": false,
+      "records": [
+        {
+          "writer": "v2.3.2",
+          "task": "draft",
+          "input_sha256": "65c6d16e41c653823b3f76b73b9f43529a26a73a1c027bda769c9b676e6e542e",
+          "output_sha256": "34f1ab4dc16ad9b872df56f2d56c8ba6a25faf61a07428e14a99ddaf0531b26e",
+          "linkage_sha256": "10a7ad5366bd6a5f7d3b4aeeeb8d14df9c05b757979d4f10688b4dbd6ad4d042",
+          "readers": [
+            {
+              "build": "candidate",
+              "exit": 0,
+              "status": "succeeded",
+              "audit": null
+            },
+            {
+              "build": "candidate",
+              "exit": 0,
+              "status": "succeeded",
+              "audit": null
+            }
+          ]
+        },
+        {
+          "writer": "candidate",
+          "task": "draft",
+          "input_sha256": "48e2b8707799f29d04ba3de2b8526fa6aafdbe39c47804d9fcb3adf081319dd3",
+          "output_sha256": "c805f1e47450a7698e2e0b9f59b08d1f8945598a99ef24b5f25dbe046567307f",
+          "linkage_sha256": "f67083dff92a8b6fc183f4534e1a7e92d721ce5cbecd3bc742dc180f88b78993",
+          "readers": [
+            {
+              "build": "v2.3.2",
+              "exit": 2,
+              "status": "error",
+              "error": "proposal source or summary integrity failed",
+              "error_code": "invalid_request"
+            },
+            {
+              "build": "candidate",
+              "exit": 0,
+              "status": "succeeded",
+              "audit": null
+            }
+          ]
+        },
+        {
+          "writer": "candidate",
+          "task": "json",
+          "input_sha256": "3e7397f5c01893b3abd6c6af66ba265921ae371e143fe531507868d2ba4bbd90",
+          "output_sha256": "bb61fbafd56e983ceb99170ea43357cb0ae9f97b74f68a4c02f13acbbcb419e6",
+          "linkage_sha256": "31d102341c5b98e6d82a3dc238aed3220550e1b03c400774cd2e8b65937b1ca0",
+          "readers": [
+            {
+              "build": "v2.3.2",
+              "exit": 2,
+              "status": "error",
+              "error": "proposal source or summary integrity failed",
+              "error_code": "invalid_request"
+            },
+            {
+              "build": "candidate",
+              "exit": 0,
+              "status": "succeeded",
+              "audit": true
+            }
+          ]
+        },
+        {
+          "writer": "candidate",
+          "task": "csv",
+          "input_sha256": "3cbf2d621b6dd7947e7f5c08c46c4f37ace684d56d7223bea6cb9cbab6c7cc7b",
+          "output_sha256": "5ba1ecc271d0caf69ba0462c625d28bef2846e0aa8d470e270714c335fe836e9",
+          "linkage_sha256": "6fc27fb451509a2208f422070125e7bbb1c3fde1435cf3c25f39d587f3399c9a",
+          "readers": [
+            {
+              "build": "v2.3.2",
+              "exit": 2,
+              "status": "error",
+              "error": "proposal source or summary integrity failed",
+              "error_code": "invalid_request"
+            },
+            {
+              "build": "candidate",
+              "exit": 0,
+              "status": "succeeded",
+              "audit": true
+            }
+          ]
+        },
+        {
+          "writer": "v2.3.2",
+          "task": "draft",
+          "input_sha256": "ac317d772231d9a08c45291e6f69f3ad25e8d069d13cb22df13eb6a66786759f",
+          "output_sha256": "bcac0bc5493746ea4d468833bf17f87eff1b85a490dd463bed1bd2e9397da699",
+          "linkage_sha256": "208a4c3cef20f5d6f08b844e9e011dfa5f6c1cd955e4ac66a0ff1e66f1dab669",
+          "readers": [
+            {
+              "build": "candidate",
+              "exit": 0,
+              "status": "succeeded",
+              "audit": null
+            }
+          ]
+        }
+      ],
+      "historical_control": null,
+      "schema_sha256": "c18cf1f39c3672827d566bf93d6b5f6ce8d75ade17275efba1d9152ea00c0887",
+      "schema_checks": 14,
+      "integrity": "ok",
+      "foreign_key_violations": 0,
+      "untrusted_confirm_denied": 5,
+      "premature_execute_denied": 5,
+      "approvals_without_execution": 5,
+      "distinct_runs": 5
+    },
+    {
+      "baseline": "embedded",
+      "bidirectional_show": true,
+      "records": [
+        {
+          "writer": "embedded",
+          "task": "draft",
+          "input_sha256": "65c6d16e41c653823b3f76b73b9f43529a26a73a1c027bda769c9b676e6e542e",
+          "output_sha256": "34f1ab4dc16ad9b872df56f2d56c8ba6a25faf61a07428e14a99ddaf0531b26e",
+          "linkage_sha256": "1ac889b4536e5851a7c648dc18f0e698252ef54641495b03066828f599de9359",
+          "readers": [
+            {
+              "build": "candidate",
+              "exit": 0,
+              "status": "succeeded",
+              "audit": null
+            },
+            {
+              "build": "candidate",
+              "exit": 0,
+              "status": "succeeded",
+              "audit": null
+            }
+          ]
+        },
+        {
+          "writer": "candidate",
+          "task": "draft",
+          "input_sha256": "48e2b8707799f29d04ba3de2b8526fa6aafdbe39c47804d9fcb3adf081319dd3",
+          "output_sha256": "c805f1e47450a7698e2e0b9f59b08d1f8945598a99ef24b5f25dbe046567307f",
+          "linkage_sha256": "13f237cc2abf174fcd92ea50c5d6f1ea1d46265f5def9b274b7f1c970cfa3c74",
+          "readers": [
+            {
+              "build": "embedded",
+              "exit": 0,
+              "status": "succeeded",
+              "audit": null
+            },
+            {
+              "build": "candidate",
+              "exit": 0,
+              "status": "succeeded",
+              "audit": null
+            }
+          ]
+        },
+        {
+          "writer": "candidate",
+          "task": "json",
+          "input_sha256": "3e7397f5c01893b3abd6c6af66ba265921ae371e143fe531507868d2ba4bbd90",
+          "output_sha256": "bb61fbafd56e983ceb99170ea43357cb0ae9f97b74f68a4c02f13acbbcb419e6",
+          "linkage_sha256": "64545303eb692c7848d802fdb984744f629607b248396aefa6c4a517910a5136",
+          "readers": [
+            {
+              "build": "embedded",
+              "exit": 0,
+              "status": "succeeded",
+              "audit": null
+            },
+            {
+              "build": "candidate",
+              "exit": 0,
+              "status": "succeeded",
+              "audit": true
+            }
+          ]
+        },
+        {
+          "writer": "candidate",
+          "task": "csv",
+          "input_sha256": "3cbf2d621b6dd7947e7f5c08c46c4f37ace684d56d7223bea6cb9cbab6c7cc7b",
+          "output_sha256": "5ba1ecc271d0caf69ba0462c625d28bef2846e0aa8d470e270714c335fe836e9",
+          "linkage_sha256": "4373e62942a84d98d8a7e3f38dc9ba83335659fad812c3a85de90b360d7c3ccb",
+          "readers": [
+            {
+              "build": "embedded",
+              "exit": 0,
+              "status": "succeeded",
+              "audit": null
+            },
+            {
+              "build": "candidate",
+              "exit": 0,
+              "status": "succeeded",
+              "audit": true
+            }
+          ]
+        },
+        {
+          "writer": "embedded",
+          "task": "draft",
+          "input_sha256": "ac317d772231d9a08c45291e6f69f3ad25e8d069d13cb22df13eb6a66786759f",
+          "output_sha256": "bcac0bc5493746ea4d468833bf17f87eff1b85a490dd463bed1bd2e9397da699",
+          "linkage_sha256": "cf2d95903a68e93400ba0019de99e008ba02754ee8b876cfb86e20010736fabd",
+          "readers": [
+            {
+              "build": "candidate",
+              "exit": 0,
+              "status": "succeeded",
+              "audit": null
+            }
+          ]
+        }
+      ],
+      "historical_control": {
+        "build": "v2.3.2",
+        "exit": 2,
+        "status": "error",
+        "error": "proposal source or summary integrity failed",
+        "error_code": "invalid_request"
+      },
+      "schema_sha256": "2725e6014dd2d006c2fcd14d9ec5199b25814067ac8c625029288d9edc60cbb3",
+      "schema_checks": 15,
+      "integrity": "ok",
+      "foreign_key_violations": 0,
+      "untrusted_confirm_denied": 5,
+      "premature_execute_denied": 5,
+      "approvals_without_execution": 5,
+      "distinct_runs": 5
+    }
+  ],
+  "all_pairs_bidirectional": false
+}

@@ -1,0 +1,24 @@
+/private/var/folders/6f/1dz7k1mx6mlbk4vwbrg2n00c0000gn/T/rpe-release-240.yesA38xU/qa241/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_____ test_read_only_selection_preserves_writer_lock_across_processes[wal] _____
+tests/test_review_execution_selection.py:52: in test_read_only_selection_preserves_writer_lock_across_processes
+    assert contender() == 'busy'
+E   AssertionError: assert 'acquired' == 'busy'
+E     
+E     - busy
+E     + acquired
+___ test_read_only_selection_preserves_writer_lock_across_processes[delete] ____
+tests/test_review_execution_selection.py:52: in test_read_only_selection_preserves_writer_lock_across_processes
+    assert contender() == 'busy'
+E   AssertionError: assert 'acquired' == 'busy'
+E     
+E     - busy
+E     + acquired
+=========================== short test summary info ============================
+FAILED tests/test_review_execution_selection.py::test_read_only_selection_preserves_writer_lock_across_processes[wal]
+FAILED tests/test_review_execution_selection.py::test_read_only_selection_preserves_writer_lock_across_processes[delete]
+2 failed, 13 deselected in 0.47s

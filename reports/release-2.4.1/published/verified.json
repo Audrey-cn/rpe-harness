@@ -1,0 +1,25 @@
+{
+  "commit": "db60cffb6fbe48f69d8e85e884440083eb441914",
+  "release": "https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1",
+  "published_at": "2026-12-12T10:03:34Z",
+  "assets": {
+    "rpe_harness-2.4.1-py3-none-any.whl": {
+      "sha256": "a82d9ab77cae14745c3e2c0dd7d82aeb4c9fe4737f0de2f676cbbff3f31ba42e",
+      "size": 574711,
+      "url": "https://github.com/Audrey-cn/rpe-harness/releases/download/v2.4.1/rpe_harness-2.4.1-py3-none-any.whl",
+      "github_digest": "sha256:a82d9ab77cae14745c3e2c0dd7d82aeb4c9fe4737f0de2f676cbbff3f31ba42e",
+      "same_bytes_as_candidate": true,
+      "archive_members_unchanged": true
+    },
+    "rpe_harness-2.4.1.tar.gz": {
+      "sha256": "6cc4e76a462d47e638a0312ff989c75c86a5a0c736ebdf0e1d270ad7ee7a6b6e",
+      "size": 1179822,
+      "url": "https://github.com/Audrey-cn/rpe-harness/releases/download/v2.4.1/rpe_harness-2.4.1.tar.gz",
+      "github_digest": "sha256:6cc4e76a462d47e638a0312ff989c75c86a5a0c736ebdf0e1d270ad7ee7a6b6e",
+      "same_bytes_as_candidate": true,
+      "archive_members_unchanged": true
+    }
+  },
+  "verified_python_modules": 112,
+  "sdist_files": 389
+}

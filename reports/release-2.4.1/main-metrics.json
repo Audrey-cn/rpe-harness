@@ -1,0 +1,54 @@
+[
+  {
+    "name": "Windows Core & DSH Adapter (Python 3.12)",
+    "id": 150588802101,
+    "conclusion": "success",
+    "summary": [
+      "========== 456 passed, 11 skipped, 1 deselected in 87.06s (0:01:27) ===========",
+      "# tests 1",
+      "# pass 1",
+      "# fail 0",
+      "# skipped 0"
+    ]
+  },
+  {
+    "name": "Linux Core, DSH & Lint (Ubuntu · Python 3.12)",
+    "id": 150588802449,
+    "conclusion": "success",
+    "summary": [
+      "All checks passed!",
+      "231 passed in 5.08s",
+      "1050 passed, 2 deselected in 96.53s (0:01:36)",
+      "# tests 1",
+      "# pass 1",
+      "# fail 0",
+      "# skipped 0"
+    ]
+  },
+  {
+    "name": "Linux Core, DSH & Lint (Ubuntu · Python 3.11)",
+    "id": 150588802500,
+    "conclusion": "success",
+    "summary": [
+      "All checks passed!",
+      "231 passed in 4.55s",
+      "1050 passed, 2 deselected in 92.34s (0:01:32)",
+      "# tests 1",
+      "# pass 1",
+      "# fail 0",
+      "# skipped 0"
+    ]
+  },
+  {
+    "name": "macOS Core & DSH Full-Loop (Python 3.12)",
+    "id": 150588802557,
+    "conclusion": "success",
+    "summary": [
+      "632 passed, 1 skipped in 89.75s (0:01:29)",
+      "# tests 1",
+      "# pass 1",
+      "# fail 0",
+      "# skipped 0"
+    ]
+  }
+]

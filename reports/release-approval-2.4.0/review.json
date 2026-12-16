@@ -1,0 +1,27 @@
+{
+  "verified_at": "2026-12-12T17:32:24+08:00",
+  "repository": "Audrey-cn/rpe-harness",
+  "original_local_commit": "d8d21c35d274f2fb7ce5816fdd854e7636dc376e",
+  "review_commit": "93043305d16912a94bc21dc5a338700cbce7c697",
+  "review_branch": "codex/rpe-2.4.0-review",
+  "base": "ba5e48ee65eed64d0e68757aecddde5586de0059",
+  "tree": "05fb09a6967041e46cee1e29e311f90bdbe77e15",
+  "diff_files": 51,
+  "identity": "GitHub noreply from repo history",
+  "candidate_sha256": "54e1143117e3702717d90d1bfc34565f30764324d3e746059c149e300c09d8eb",
+  "evidence_files_verified": 32,
+  "reproduced_artifacts": {
+    "rpe_harness-2.4.0.tar.gz": "77a1e6a423983ac42130408fa10acbf48682ae4943f1d011a7c6ded316d8d80d",
+    "rpe_harness-2.4.0-py3-none-any.whl": "a36f0cbf99beb3b812a80741fabf4a3a76e109fa9796b5b5de834631d5d66021"
+  },
+  "local_path_mentions": {
+    "wheel": 0,
+    "sdist_files": 12,
+    "sdist_occurrences": 95,
+    "scope": "inherited from base"
+  },
+  "previous_public_wheel_sha256": "f5e0f8ed08451ccb3ae37324e4e540c3a7fd42634bb611b335d52448cd0f8318",
+  "release_tag_planned": "v2.4.0",
+  "tag_present_at_check": false,
+  "repo_pypi_token_name_present_at_check": false
+}

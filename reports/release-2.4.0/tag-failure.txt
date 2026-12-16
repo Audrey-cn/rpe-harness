@@ -1,0 +1,9 @@
+https://github.com/Audrey-cn/rpe-harness/actions/runs/48959090451/job/150583856948
+v2.4.0 0d993c501b1105ac89feef9b8771d5cc6a4a4c7c
+E           sqlite3.DatabaseError: database disk image is malformed
+src/rpe_harness/proposal.py:660: DatabaseError
+E           sqlite3.DatabaseError: database disk image is malformed
+src/rpe_harness/proposal.py:660: DatabaseError
+FAILED tests/test_review_execution_selection.py::test_approval_binds_recipe_and_generation_across_activation_rollback_and_restart - sqlite3.DatabaseError: database disk image is malformed
+FAILED tests/test_review_execution_selection.py::test_signed_executor_cannot_change_or_run_after_trust_revocation - sqlite3.DatabaseError: database disk image is malformed
+2 failed, 726 passed in 53.31s

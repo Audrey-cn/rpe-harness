@@ -1,0 +1,22 @@
+{
+  "scope": "SQLite backup of idle tag database. Original workspace files retained.",
+  "script_sha256": "6b9a8bc32b1aa928cfee1b4fb39e9d54867f4baa38da3822bb321e693f953a9d",
+  "helper_sha256": "cd327a20b6767a9ac7533b6fbab00f840f7554c42e64a1d16a3c8c71c9e7e611",
+  "old_commit": "863f57b2388a74fec8dd398f6412e17d7708bddc",
+  "old_wheel_sha256": "f5e0f8ed08451ccb3ae37324e4e540c3a7fd42634bb611b335d52448cd0f8318",
+  "candidate_wheel_sha256": "a82d9ab77cae14745c3e2c0dd7d82aeb4c9fe4737f0de2f676cbbff3f31ba42e",
+  "schema_sha256": "c18cf1f39c3672827d566bf93d6b5f6ce8d75ade17275efba1d9152ea00c0887",
+  "snapshot_sha256": "6570bb476e2e65df9548202edc4515d549802798fdac8c7f9014077d3c0fa93b",
+  "snapshot_unchanged": true,
+  "restored_on_separate_path": true,
+  "snapshot_operations": 1,
+  "restored_operations": 1,
+  "old_operation_on_restore": "succeeded",
+  "post_upgrade_on_restore": "forbidden",
+  "post_upgrade_row_present_on_restore": false,
+  "retained_candidate_operations": 2,
+  "candidate_show_succeeded": 2,
+  "candidate_delivery_audit": true,
+  "integrity": "ok",
+  "foreign_key_violations": 0
+}

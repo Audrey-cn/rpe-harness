@@ -1,0 +1,16 @@
+[
+  {
+    "name": "Build Wheel/SDist & GitHub Release",
+    "id": 150589606059,
+    "conclusion": "success",
+    "summary": [
+      "All checks passed!",
+      "730 passed in 76.84s (0:01:16)"
+    ]
+  },
+  {
+    "name": "Optional saved release inventory check",
+    "id": 150589607048,
+    "conclusion": "skipped"
+  }
+]
