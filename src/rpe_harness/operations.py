@@ -19,7 +19,8 @@ import uuid
 
 from .file_lock import NOFOLLOW, lock_exclusive, unlock
 from .intent import _bounded, _identity, _path
-from .proposal import ProposalStore, create_proposal
+from .proposal import (ProposalStore, abandoned_claim_result, claim_lease_active,
+                       create_proposal, reap_claim_lease)
 from .skill_catalog import _absolute
 from .storage import RunStore, canonical_json
 
@@ -73,15 +74,27 @@ class TaskOperations:
                 confirmation_id TEXT, run_id TEXT,
                 cancelled INTEGER NOT NULL DEFAULT 0 CHECK(cancelled IN (0,1)),
                 cancel_reason TEXT)''')
+            from .storage import stamp_state_schema
+            stamp_state_schema(db)
             secure_database_files(self.db_path)
 
+    @contextmanager
     def _connect(self):
-        from .storage import secure_database_files
+        from .storage import _check_state_schema, secure_database_files
         _absolute(self.db_path)
         db = sqlite3.connect(self.db_path, timeout=10)
+        try:
+            _check_state_schema(db)
+        except BaseException:
+            db.close()
+            raise
         secure_database_files(self.db_path)
         db.row_factory = sqlite3.Row
-        return db
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
 
     @contextmanager
     def _lock(self, operation_id):
@@ -145,13 +158,19 @@ class TaskOperations:
             return None, None, None
         event_id = 'review-' + confirmation_id
         with self._connect() as db:
-            execution = db.execute('SELECT event_id,result FROM rpe_proposal_executions '
+            execution = db.execute('SELECT event_id,result,lease FROM rpe_proposal_executions '
                                    'WHERE confirmation_id=?', (confirmation_id,)).fetchone()
             found = db.execute('SELECT r.run_id FROM runs r JOIN events e ON r.event_fk=e.id '
                                'WHERE e.event_id=? ORDER BY r.rowid DESC LIMIT 1', (event_id,)).fetchone()
         if execution and execution['event_id'] != event_id:
             raise ValueError('operation execution event differs')
         result = json.loads(execution['result']) if execution and execution['result'] is not None else None
+        if (result is None and execution
+                and not (execution['lease'] == 'active'
+                         and claim_lease_active(self.db_path, confirmation_id))):
+            # The claim's owner vanished before a terminal receipt; surface the
+            # interrupted outcome without replaying the consumed confirmation.
+            result = abandoned_claim_result(event_id, confirmation_id, row['proposal_id'])
         run_id = found['run_id'] if found else (result.get('run_id') if isinstance(result, dict) else None)
         # Keep the proposal's original event anchor, while exposing the latest
         # recovery attempt. A retry can stop before its plan step, or before
@@ -415,25 +434,39 @@ class TaskOperations:
             if row['cancelled']:
                 return self.show_task(operation_id, owner)
             # Serialize with ProposalStore.execute's admission transaction. A
-            # consumed NULL claim may still launch a worker: report too_late.
+            # consumed NULL claim with a live owner may still launch a worker:
+            # report too_late. A vanished owner converges to interrupted.
             with self._connect() as db:
                 db.execute('BEGIN IMMEDIATE')
                 if confirmation_id:
-                    execution = db.execute('SELECT result FROM rpe_proposal_executions '
+                    event_id = 'review-' + confirmation_id
+                    execution = db.execute('SELECT result,lease FROM rpe_proposal_executions '
                         'WHERE confirmation_id=?', (confirmation_id,)).fetchone()
                     if execution:
                         result = json.loads(execution['result']) if execution['result'] is not None else None
                         if result is None:
-                            return {'status': 'too_late', 'operation_id': operation_id,
-                                    'generation': row['generation'], 'reason': 'execution_admitted'}
+                            if (execution['lease'] == 'active'
+                                    and claim_lease_active(self.db_path, confirmation_id)):
+                                return {'status': 'too_late', 'operation_id': operation_id,
+                                        'generation': row['generation'], 'reason': 'execution_admitted'}
+                            abandoned = abandoned_claim_result(event_id, confirmation_id,
+                                                               row['proposal_id'])
+                            db.execute('UPDATE rpe_proposal_executions SET result=?, lease=? '
+                                       'WHERE confirmation_id=? AND result IS NULL',
+                                       (canonical_json(abandoned), 'abandoned', confirmation_id))
+                            reap_claim_lease(self.db_path, confirmation_id)
+                            return {'status': 'interrupted', 'operation_id': operation_id,
+                                    'generation': row['generation'], 'execution_result': abandoned}
                         return {'status': result['status'], 'operation_id': operation_id,
                                 'generation': row['generation'], 'execution_result': result}
                     tombstone = {'status': 'cancelled', 'operation_id': operation_id,
                         'confirmation_id': confirmation_id, 'proposal_id': row['proposal_id'],
-                        'event_id': 'review-' + confirmation_id, 'reason': reason,
+                        'event_id': event_id, 'reason': reason,
                         'worker_cleanup': {'cleanup_complete': True, 'remaining_children': [], 'errors': []}}
-                    db.execute('INSERT INTO rpe_proposal_executions VALUES(?,?,?)',
-                        (confirmation_id, 'review-' + confirmation_id, canonical_json(tombstone)))
+                    db.execute('INSERT INTO rpe_proposal_executions'
+                               '(confirmation_id,event_id,result,claimant,lease,admitted_at) '
+                               'VALUES(?,?,?,?,?,?)',
+                        (confirmation_id, event_id, canonical_json(tombstone), None, 'completed', None))
                 db.execute('UPDATE rpe_operations SET cancelled=1,cancel_reason=?, '
                            'confirmation_id=?,generation=generation+1 WHERE operation_id=?',
                            (reason, confirmation_id, operation_id))
@@ -459,6 +492,23 @@ class TaskOperations:
                 pass
             view = self.show_task(operation_id, owner)
             run = view['run']
+        # A consumed claim whose owner lease died converges to interrupted once;
+        # it is never replayed into a second publication.
+        if view.get('confirmation_id'):
+            confirmation_id = view['confirmation_id']
+            with self._connect() as db:
+                execution = db.execute('SELECT result,lease FROM rpe_proposal_executions '
+                                       'WHERE confirmation_id=?', (confirmation_id,)).fetchone()
+            if (execution and execution['result'] is None
+                    and not (execution['lease'] == 'active'
+                             and claim_lease_active(self.db_path, confirmation_id))):
+                abandoned = abandoned_claim_result('review-' + confirmation_id, confirmation_id,
+                                                   row['proposal_id'])
+                with self._connect() as db:
+                    db.execute('UPDATE rpe_proposal_executions SET result=?, lease=? '
+                               'WHERE confirmation_id=? AND result IS NULL',
+                               (canonical_json(abandoned), 'abandoned', confirmation_id))
+                reap_claim_lease(self.db_path, confirmation_id)
         result = view['execution_result'] or {}
         cleanup = result.get('worker_cleanup')
         if cleanup is not None:
@@ -593,8 +643,8 @@ class TaskOperations:
                     'confirmation_id': old_confirmation, 'proposal_id': row['proposal_id'],
                     'event_id': event_id, 'handoff_to_operation_id': new_operation_id}
                 db.execute('INSERT OR IGNORE INTO rpe_proposal_executions'
-                           '(confirmation_id,event_id,result) VALUES(?,?,?)',
-                           (old_confirmation, event_id, canonical_json(tombstone)))
+                           '(confirmation_id,event_id,result,lease) VALUES(?,?,?,?)',
+                           (old_confirmation, event_id, canonical_json(tombstone), 'completed'))
             db.execute('UPDATE rpe_operations SET cancelled=1,cancel_reason=?,'
                        'generation=generation+1 WHERE operation_id=?',
                        ('handed_off', source_operation_id))

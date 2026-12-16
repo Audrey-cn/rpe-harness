@@ -11,7 +11,7 @@ from .bridge import EventToStateConverter
 from .capability import CapabilityRouter, SkillEntry
 from .causal_graph import CausalGraph
 from .mcsi import CausalState, TaskType
-from .storage import RunCancelled, RunStore, canonical_json
+from .storage import RunCancelled, RunStore, canonical_json, is_transient_error
 from .contracts import ExecutionPlan
 from .tasks import plan_from_request, prepare_plan, verify_plan, artifact_metrics
 
@@ -216,7 +216,7 @@ class HarnessRuntime:
         event_id = payload.get('event_id')
         if not isinstance(event_id, str) or not event_id.strip():
             event_id = 'invalid-' + uuid.uuid4().hex
-        guard = review_claim_guard(event_id, source, payload)
+        guard = review_claim_guard(event_id, source, payload, database=self.store.path)
         try:
             if guard is None:
                 record, fresh = self.store.claim_event(source, event_id, payload)
@@ -336,6 +336,14 @@ class HarnessRuntime:
         except RunCancelled:
             answer = self.store.get(run_id)
         except Exception as exc:
+            if is_transient_error(exc):
+                # Busy, locked and I/O failures leave no rejected receipt and no
+                # consumed event: the same event can be retried in full.
+                try:
+                    self.store.discard_unstarted_claim(run_id)
+                except RuntimeError:
+                    pass  # publication evidence exists; reconcile, never retry
+                raise
             invalid = (isinstance(exc, ValueError) and stage in ['validate', 'route', 'execute']) or (isinstance(exc, TypeError) and stage in ['validate', 'route'])
             status = 'rejected' if invalid else 'failed'
             try:
