@@ -60,12 +60,15 @@ def test_dsh_is_marked_reference_implementation_not_npm():
 
 def test_hermes_readme_documents_template_version_track_and_compatibility():
     readme = (HERMES / 'README.md').read_text(encoding='utf-8')
-    assert 'plugin.yaml' in readme
-    assert 'tests/test_adapter_distribution.py' in readme
-    assert '独立版本轨道' in readme and '单一发行物' in readme
-    assert 'Hermes 1.6' in readme
-    assert '手工复制' in readme
-    assert 'docs/release-boundaries.md' in readme
+    zh = (HERMES / 'README.zh-CN.md').read_text(encoding='utf-8')
+    for text in (readme, zh):
+        assert 'plugin.yaml' in text
+        assert 'tests/test_adapter_distribution.py' in text
+        assert 'Hermes 1.6' in text
+        assert 'docs/release-boundaries.md' in text
+    assert 'no independent version track' in readme and 'single distribution artifact' in readme
+    assert 'manually copy' in readme
+    assert '独立版本轨道' in zh and '单一发行物' in zh and '手工复制' in zh
 
 
 def test_release_boundaries_document_covers_adapters_and_experiments():
