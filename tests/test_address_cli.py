@@ -72,7 +72,8 @@ def test_http_public_entry_uses_same_catalog_without_running_business_task(tmp_p
     from rpe_harness.intent import MinimalStateStore
     runtime = HarnessRuntime(db_path=tmp_path / 'state.sqlite')
     handler = HarnessHandler.__new__(HarnessHandler)
-    handler.server = SimpleNamespace(runtime=runtime, catalog_root=None, skill_snapshot_id=None)
+    handler.server = SimpleNamespace(runtime=runtime, catalog_root=None, skill_snapshot_id=None,
+        write_enabled=True, write_token='test-write-token', workspace=str(tmp_path.resolve()))
     handler.path = '/capabilities'
     code, listing = handler._handle(None)
     assert code == 200 and listing['catalog_sha256'] == CapabilityCatalog().snapshot_id
