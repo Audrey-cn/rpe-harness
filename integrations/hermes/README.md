@@ -74,3 +74,9 @@ print(report["summary"])
 用量从真实 API 事件的字段存在性读取：缺失值为 null。原始 total 优先，否则仅在输入和输出都已报告时派生；reasoning 已包含在 output 中，不再相加。缓存字段独立报告。宿主自造的 `stream-*` response ID 只表示宿主响应身份。未记录费用金额，不能由 token 数直接推出订阅账单变化。
 
 测试进程通过独立进程组、直接 spawn 登记、祖先跟踪和身份复查回收。登记范围是宿主直接创建的进程；不将它描述为任意恶意脱离进程的完整安全边界。正式测试使用本次专属工作区，并在清理后复查存活进程。Hermes 宿主文件沙箱只允许指定工作区、临时会话目录和数据库及其已知侧文件写入，不能清空共享缓存、全局 home 或日常网关；这不等于外部 CLI 获得了同等文件隔离。
+
+## 插件模板版本与分发
+
+- 仓库内模板 `integrations/hermes/rpe-harness/plugin.yaml` 的 `version` 跟随 Python 包版本（`pyproject.toml` / `rpe_harness.__version__`），由 `tests/test_adapter_distribution.py` 守卫。`rpe-harness hermes run` 每次会话按已安装包的 `__version__` 重新生成会话 home 中的 `plugin.yaml`（`hermes_session.py` 的 `prepare_home`），因此启动器路径不会漂移；漂移只影响手工复制仓库模板到 Hermes home 的用户。
+- 手工复制 `integrations/hermes/rpe-harness/` 时，请使用与已安装 `rpe-harness` 相同版本的模板，并让模板通过 `rpe_harness.integrations.hermes` 导入同一已安装 Python 包（`pip install --no-deps` 从源码安装核心后亦同）。该模板没有独立版本轨道，也不单独发布为独立 PyPI 包：版本来源只有每个发行物的 `pyproject.toml`，wheel 用户通过 `rpe-harness hermes run` 获得按版本生成的模板，保持单一发行物。
+- 兼容范围：模板面向 Hermes 1.6 原生插件 API（`register(ctx)`、`plugin.yaml` 的 `kind: standalone`、`provides_tools: rpe_task` 与监听 hooks），隔离启动器按此形态生成会话配置；升级 Hermes 宿主时需同步核对插件 API。若未来要把适配器拆成独立包，须先写清版本来源、发布流程、与单一版本源的张力及额外成本（见 [docs/release-boundaries.md](../../docs/release-boundaries.md)）。

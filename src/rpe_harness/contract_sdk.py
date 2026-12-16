@@ -114,6 +114,7 @@ class ContractPlugin:
     executor_revision: str = ''
     verifier_revision: str = ''
     option_keys: tuple[str, ...] = ()
+    option_schema: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.capability, str) or not re.fullmatch(r'[a-z][a-z0-9_.-]{2,63}', self.capability):
@@ -130,6 +131,30 @@ class ContractPlugin:
                        for key in self.option_keys)
                 or len(set(self.option_keys)) != len(self.option_keys)):
             raise ValueError('option_keys must be a tuple of unique identifier keys')
+        if self.option_schema is not None:
+            schema = self.option_schema
+            properties = schema.get('properties') if isinstance(schema, dict) else None
+            required = schema.get('required', []) if isinstance(schema, dict) else None
+            if (not isinstance(schema, dict) or set(schema) - {'properties', 'required'}
+                    or not isinstance(properties, dict) or not properties):
+                raise ValueError('option_schema must declare properties (and optional required)')
+            for key, value in properties.items():
+                if (not isinstance(key, str) or key in {'input_path', 'output_path'}
+                        or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,63}', key)
+                        or not isinstance(value, dict)):
+                    raise ValueError('option_schema properties must be named JSON Schema objects')
+            if (not isinstance(required, list) or len(set(map(repr, required))) != len(required)
+                    or any(not isinstance(key, str) or key not in properties for key in required)):
+                raise ValueError('option_schema required must list declared properties')
+            try:
+                json.dumps(schema, allow_nan=False)
+            except (TypeError, ValueError) as exc:
+                raise ValueError('option_schema must be strict JSON') from exc
+            derived = tuple(properties)
+            if not self.option_keys:
+                object.__setattr__(self, 'option_keys', derived)
+            elif set(self.option_keys) != set(properties):
+                raise ValueError('option_keys must match option_schema properties')
         if not self.executor_revision:
             object.__setattr__(self, 'executor_revision', _callable_revision(self.execute, self.executor_id))
         if not self.verifier_revision:
@@ -144,6 +169,7 @@ class ContractPlugin:
             'constraints': sorted(self.constraints),
             'description': self.description,
             'option_keys': list(self.option_keys),
+            'option_schema': copy.deepcopy(self.option_schema),
         }
 
 

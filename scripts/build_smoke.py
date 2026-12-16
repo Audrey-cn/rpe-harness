@@ -13,6 +13,7 @@ and a minimal HostAPI proposal flow. It never imports from the source checkout.
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
 import os
@@ -21,6 +22,7 @@ import subprocess
 import tempfile
 import tomllib
 import venv
+import zipfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -37,6 +39,95 @@ EXPECTED_MCP_TOOLS = {
 def expected_version(repo: Path = REPO) -> str:
     config = (repo / "pyproject.toml").read_text(encoding="utf-8")
     return tomllib.loads(config)["project"]["version"]
+
+
+# Existing external references to the private experiments subpackage allowed in
+# the 2.6 wheel (D5-05 / C-03). New references fail the wheel boundary check;
+# this map may only shrink as 2.7/3.0 removes experiments.
+WHEEL_EXPERIMENTS_BASELINE = {
+    "rpe_harness/cli.py": {"rpe_harness.experiments.basic_validation"},
+}
+
+
+def _experiments_imports(module_path: str, source: str) -> set[str]:
+    """Return rpe_harness.experiments modules imported by one module source."""
+    tree = ast.parse(source, filename=module_path)
+    parts = module_path.removesuffix(".py").split("/")
+    if parts[-1] == "__init__":
+        parts = parts[:-1]
+    package = parts[:-1]
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "rpe_harness.experiments" or alias.name.startswith("rpe_harness.experiments."):
+                    found.add(alias.name)
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                if node.level - 1 > len(package):
+                    continue
+                base = package[:len(package) - (node.level - 1)]
+                module = ".".join(base + (node.module.split(".") if node.module else []))
+            else:
+                module = node.module or ""
+            if module == "rpe_harness.experiments" or module.startswith("rpe_harness.experiments."):
+                found.add(module)
+            elif module == "rpe_harness":
+                for alias in node.names:
+                    if alias.name == "experiments":
+                        found.add("rpe_harness.experiments")
+    return found
+
+
+def check_wheel_boundary(wheel: Path) -> dict:
+    """Assert the 2.6 wheel boundary: private experiments retained, no new refs."""
+    with zipfile.ZipFile(wheel) as archive:
+        names = set(archive.namelist())
+        if "rpe_harness/experiments/__init__.py" not in names:
+            raise SystemExit(
+                f"wheel {wheel.name} must keep the private experiments subpackage in 2.6"
+            )
+        for forbidden in ("experiments/__init__.py", "rpe_harness/experiments.py"):
+            if forbidden in names:
+                raise SystemExit(
+                    f"wheel {wheel.name} must not expose a public experiments API: {forbidden}"
+                )
+        for required in ("rpe_harness/contract_sdk.py", "rpe_harness/contract_testing.py"):
+            if required not in names:
+                raise SystemExit(f"wheel {wheel.name} is missing {required}")
+        if "experiments" in archive.read("rpe_harness/__init__.py").decode("utf-8"):
+            raise SystemExit(f"wheel {wheel.name}: rpe_harness/__init__.py must not expose experiments")
+        notice = archive.read("rpe_harness/experiments/__init__.py").decode("utf-8")
+        if "private" not in notice.lower() or "deprecat" not in notice.lower() or "2.7" not in notice:
+            raise SystemExit(f"wheel {wheel.name}: experiments/__init__.py lacks the deprecation notice")
+        notice_tree = ast.parse(notice, filename="rpe_harness/experiments/__init__.py")
+        public = [
+            node for node in notice_tree.body
+            if not (isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
+                    and isinstance(node.value.value, str))
+        ]
+        if public:
+            raise SystemExit(
+                f"wheel {wheel.name}: experiments/__init__.py must not define a public API"
+            )
+        observed: dict[str, set[str]] = {}
+        for name in sorted(names):
+            if (not name.startswith("rpe_harness/") or not name.endswith(".py")
+                    or name.startswith("rpe_harness/experiments/")
+                    or name == "rpe_harness/__init__.py"):
+                continue
+            found = _experiments_imports(name, archive.read(name).decode("utf-8"))
+            if found:
+                observed[name] = found
+        added = {
+            name: sorted(modules - WHEEL_EXPERIMENTS_BASELINE.get(name, set()))
+            for name, modules in observed.items()
+            if modules - WHEEL_EXPERIMENTS_BASELINE.get(name, set())
+        }
+        if added:
+            raise SystemExit(f"wheel {wheel.name} adds external experiments references: {added}")
+    return {"wheel": wheel.name,
+            "experiments_refs": {name: sorted(modules) for name, modules in sorted(observed.items())}}
 
 
 def discover_artifacts(dist_dir: Path, version: str) -> tuple[Path, Path]:
@@ -260,8 +351,10 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"distribution directory not found: {dist_dir}; run python -m build first")
     wheel, sdist = discover_artifacts(dist_dir, version)
     checksummed = verify_sha256sums(dist_dir)
+    boundary = check_wheel_boundary(wheel)
     results = [smoke_artifact(artifact, version) for artifact in (wheel, sdist)]
-    print(json.dumps({"version": version, "sha256sums_verified": checksummed, "artifacts": results},
+    print(json.dumps({"version": version, "sha256sums_verified": checksummed,
+                      "wheel_boundary": boundary, "artifacts": results},
                      ensure_ascii=False, indent=2))
     return 0
 
