@@ -1,0 +1,4779 @@
+{
+  "script_sha256": "fe26d31be19de202075949f1f97bdac2cc73079804e4f39223bc57a30c51d628",
+  "installations": {
+    "base": {
+      "version": "2.3.2",
+      "python": "3.14.7",
+      "deps": {
+        "openpyxl": "3.1.5",
+        "cloudpickle": "3.1.3",
+        "et-xmlfile": "2.0.0"
+      },
+      "package_py_sha256": "83aea8ce27957e2b9eb75768115519e73a946a9c40ca3cd93a8081029c40964c"
+    },
+    "rc": {
+      "version": "2.4.0",
+      "python": "3.14.7",
+      "deps": {
+        "openpyxl": "3.1.5",
+        "cloudpickle": "3.1.3",
+        "et-xmlfile": "2.0.0"
+      },
+      "package_py_sha256": "9970b2bd72754e2332de936a52a6b8a8b8883e92afd683432b014b56074e29a6"
+    }
+  },
+  "trees": {
+    "rpe": [
+      "e8dd019fb16c43fe750ee9ac23054a6cf5650bdc",
+      "863f57b2388a74fec8dd398f6412e17d7708bddc"
+    ],
+    "uaek": [
+      "b127819a3ea314f3f3d478fa5ae51138aceeda5b",
+      "95d0ab9538a3c04c84c71adeb2b1b8ec869a62c9"
+    ]
+  },
+  "plan_sha256": "7dedce20f01a24d46ff4706c4ed407b665717dfb68cc13031407296e10ccd44f",
+  "inputs": [
+    {
+      "name": "rpe_inventory",
+      "sha256": "f23f307def719bf7b2ad3ea828d3418f8b753a8cc4a329cb46d84555582a957b",
+      "size": 67029,
+      "options": [
+        "project",
+        "path"
+      ],
+      "input_rows": 553,
+      "expected_rows": 298
+    },
+    {
+      "name": "uaek_inventory",
+      "sha256": "1f8cfb77407097692aa983cd92945e911577665552d9baab77b37920923b3d9f",
+      "size": 43497,
+      "options": [
+        "project",
+        "path"
+      ],
+      "input_rows": 374,
+      "expected_rows": 208
+    },
+    {
+      "name": "ci_files",
+      "sha256": "78ccd49c747c0909084491f8c767e5cddbcf64fd06c24f2f452146868a234699",
+      "size": 3664,
+      "options": [
+        "path"
+      ],
+      "input_rows": 77,
+      "expected_rows": 49
+    },
+    {
+      "name": "skills",
+      "sha256": "1f0ea24e2a5f62b8011886c49f211dbf781b920583f9d48fdd25a53442fc7806",
+      "size": 49034,
+      "options": "minify",
+      "input_rows": null,
+      "expected_rows": null
+    },
+    {
+      "name": "audit",
+      "sha256": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+      "size": 66617,
+      "options": "pretty",
+      "input_rows": null,
+      "expected_rows": null
+    },
+    {
+      "name": "hermes",
+      "sha256": "739ddab6bbc2efeb40cc63becf7bfaaf0df200cf8e78de193393c0260df01dd5",
+      "size": 783595,
+      "options": "minify",
+      "input_rows": null,
+      "expected_rows": null
+    }
+  ],
+  "batches": [
+    {
+      "arm": "base",
+      "width": 1,
+      "shared": false,
+      "repeat": 1,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.257438,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.268637,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.751005,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000252,
+          "operation": "91941d9339fb40789de3dc13a891ce9b",
+          "confirmation": "05b16042606d769c3b15921fe0eb665c62e2a17430f3adc374e0c32014b9c5e9",
+          "run": "bb54d41a2f9643989047f94651d42225",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 1.279619
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.317612,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.283507,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.655369,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.279918,
+          "operation": "27092cb8376c4a849b3d17ef2b3fb50b",
+          "confirmation": "b3660faced4a72ac7adf411e201cef2eef089d3c661ae53660d9e63364cdbdf2",
+          "run": "c82dd24bc9654da493e99dbc1b423bf1",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 1.25824
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.278065,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.261109,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.686785,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 2.538227,
+          "operation": "3eca1674e5fd46bb9d371d5f48b4aa46",
+          "confirmation": "75fc8501c23f9dc8b16d76733e26bb01c1f7c2f3d5bedffbd5d96bcbc33268bb",
+          "run": "2113be937e40407198c7524d2672ab18",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 1.227542
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.280206,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.269789,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.730596,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 3.765834,
+          "operation": "a4f24d1b43f743aeb124242a99f467f0",
+          "confirmation": "8bd8722f4d52bbb8968ed38b19de320eb79810064e33cec49d26774831860c27",
+          "run": "565e4e1f13ef4d81b48b7bf2d6aa0bf8",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 1.282224
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.310611,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.324107,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.748472,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 5.04811,
+          "operation": "e72506bb1b80468bb8f94dbbf6b0b084",
+          "confirmation": "d9b1ae10a21c8119b696932465875cdeee04af754e121606d744c440386d382f",
+          "run": "1960b2308d2a429e803dc11ecba75311",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 1.384787
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.455822,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.393505,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.412978,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 6.432984,
+          "operation": "d23ecf65bf674eb0864d41730438bc53",
+          "confirmation": "2d0af05a2fd50b821348ff6121ef7572425cd0cc1a92cf24404214be9daa7371",
+          "run": "b151c48c37ba4e6b9308867556e3a18f",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 2.265256
+        }
+      ],
+      "seconds": 8.698802,
+      "passed": true,
+      "audited_dbs": 6,
+      "with_audit": 8.725322
+    },
+    {
+      "arm": "rc",
+      "width": 1,
+      "shared": false,
+      "repeat": 1,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.375417,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.295237,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.941174,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000314,
+          "operation": "fbb63babc132490f9bf73eb40a9e93c3",
+          "confirmation": "f008a76faaab5b4447fd82fba0fd264ae02abc3255daad854937d0981158bd7b",
+          "run": "a6ea223d1aac4524bd9dec7234f2dcd3",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 1.614354
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.330046,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.305253,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.805391,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.614736,
+          "operation": "ecee23173d3b43a3ac90f6d2ae03922a",
+          "confirmation": "92a19685b5eed35de28fdb5497716492f0441f3fc63b82ca1c8e43ad1d7763ef",
+          "run": "a376fce917a841cf8b05a84cc851db5f",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 1.442566
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.293972,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.312688,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.85099,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 3.057381,
+          "operation": "56134ef754c6423fa977fef070084a77",
+          "confirmation": "e5181c24dbf4d3415c91449d865a55c80d25b9fac34135fd13afc9a126239a2f",
+          "run": "f7d944c895614a2bac213495a9ef8c7b",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 1.460245
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.329613,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.343517,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.960353,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 4.517735,
+          "operation": "83180df2352d46a6a3933a2341042731",
+          "confirmation": "e094f1ddba85381a3c0c35e44db119bd82bdaf01fb43e2555a2cf795bd42816e",
+          "run": "123cabc37f274cf5ad64d25da3c28794",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 1.636929
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.355655,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.284921,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.767781,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 6.154886,
+          "operation": "beb1df8bf2f2437b81835c7b686d9a7f",
+          "confirmation": "98dd81f2d5bf7385bc7da701eaa4957bab6e1a2141eb759ac492a8ddcfc2d366",
+          "run": "c1a17d80b4864f95a66f771972ef61f4",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 1.410028
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.513787,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.382356,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.434858,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 7.564983,
+          "operation": "38f0fb4b09bd4af3be8ac22610dbe90f",
+          "confirmation": "aa6bd8856b0b7ed83996f9db7195eaea2583e93323fb3d8581ae12b796c88d5a",
+          "run": "45735d739e92460da326c3363827a3b5",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 2.334011
+        }
+      ],
+      "seconds": 9.899876,
+      "passed": true,
+      "audited_dbs": 6,
+      "with_audit": 9.910336
+    },
+    {
+      "arm": "rc",
+      "width": 3,
+      "shared": false,
+      "repeat": 1,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.364477,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.319222,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.998793,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000361,
+          "operation": "71e1530901844471b3c56121b9e25c75",
+          "confirmation": "a159962a55871b4ec6abf9022915668c33a8801704673c512293f5959ca86c6d",
+          "run": "59bf9fd119a745c39c50a5aead728333",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 1.687797
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.357111,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.321558,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.003194,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000542,
+          "operation": "fff46f0f52d248188cb37b7fec1abcf2",
+          "confirmation": "829918178c84dc8d4acc6c60232a75ddfa8d5c16d463b8b5db6aa37a53291c1b",
+          "run": "d9952fb52d5a4b56b6abb8c40ffe3a06",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 1.683855
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.34634,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.328639,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.991209,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.00348,
+          "operation": "dcde148ed99c44ed90c1fc4a0c0fa2a7",
+          "confirmation": "86b97ec84a1ed2d15a08b4a1d9276c811ac90a344c60d4daad117d1a106d21b6",
+          "run": "4721e81d00f5447384179d0e2a519e51",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 1.67394
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.307875,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.289376,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.846523,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.677452,
+          "operation": "fe1611b571f5451aa924a48422ae2cff",
+          "confirmation": "8453d54b0e1de2cff8ffa495a1358c5ce0d7d91b6b5a3caf2a9cb9ce8eb49daf",
+          "run": "b1321a077a664a92b394d068c3b6f291",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 1.445296
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.30542,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.308174,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.854963,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.684468,
+          "operation": "be8a8938bf88425f8a6d5a46a4a7bfd0",
+          "confirmation": "9302085dd5a71ee55ddb286d70604b7b1de24ea9eef9e8cb74c96e1f99ca796d",
+          "run": "a28cb927c99a4688a531ab01186ab9fa",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 1.470239
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.543614,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.438154,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.554702,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.688262,
+          "operation": "4c801ecb4a15461fbdc15846a2020bb4",
+          "confirmation": "431183d04c8762187548a778dcf9ce7d16971a2ee939ae15231f10884ee1db06",
+          "run": "48a1359f46d544c0a6a8b2f23fb5d8c0",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 2.539151
+        }
+      ],
+      "seconds": 4.227928,
+      "passed": true,
+      "audited_dbs": 6,
+      "with_audit": 4.233738
+    },
+    {
+      "arm": "base",
+      "width": 3,
+      "shared": false,
+      "repeat": 1,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.28981,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.283139,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.795126,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000299,
+          "operation": "04c5b61631b14903b2a06c0785e0ddb3",
+          "confirmation": "ab3f81fa7d425785a4f8e3afb5c174a246336736553b3db77de1a60061c237bc",
+          "run": "8625997d96e54b519d2670a6ce665184",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 1.371341
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.283672,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.276374,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.802089,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000789,
+          "operation": "be0fdeda7ec8488680bf05950e412e2e",
+          "confirmation": "986f1d3916d74004375946c56ebfc9f17faa2801bcb1915f6b0a505cab0a42e8",
+          "run": "e303fe2d06eb46f4a07340a9e4585996",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 1.371904
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.280851,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.28268,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.792733,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.001308,
+          "operation": "f26576bfa5e246c8a010026f368a47eb",
+          "confirmation": "17ec4fa7233547f218c56828cbedd86b323c54c65958f775e0cb33b4b87d9996",
+          "run": "19217f8999144cf798f8729ecabab3b8",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 1.369485
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.394303,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.341283,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.908397,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.370885,
+          "operation": "50888932ad7b4587add7500d15921a3d",
+          "confirmation": "eb9f8667a583eb867d2c75e03cb472b12f7109035ccc7616348190e9de6990a2",
+          "run": "1f6f6860d6c6496aba98018ccc2c9bf8",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 1.648116
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.397165,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.343552,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.907947,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.371659,
+          "operation": "b00c385ffdb4466f928493f949a872d5",
+          "confirmation": "5427499e7b85a6dbc563de952e3da8e69b9e569bd959c22cccb06b84713d6f49",
+          "run": "2e0e746b32234541bc37855d7146fca4",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 1.65248
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.58785,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.446929,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.309223,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.37272,
+          "operation": "cf9784af49a44edab06992ece6cf76af",
+          "confirmation": "3213386609c47156bcd727d99824dcf4cf5e29985647e1a61a51217a99963aef",
+          "run": "818317a64ffa4d28acb3d2e694e675c0",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 2.349592
+        }
+      ],
+      "seconds": 3.722711,
+      "passed": true,
+      "audited_dbs": 6,
+      "with_audit": 3.727543
+    },
+    {
+      "arm": "base",
+      "width": 6,
+      "shared": false,
+      "repeat": 1,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.566599,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.398979,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.248609,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000127,
+          "operation": "d5d86cf8e563467fadb22e259983e01d",
+          "confirmation": "d7d9981daf4a1371b33e59b886dd5df3300ea2d72bda799f0d9265f20575f624",
+          "run": "c4d43724e50f4a49a1275520a32dfa27",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 2.216016
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.466434,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.425345,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.198755,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000198,
+          "operation": "9fc70183e3d544cb8f68bc7cfa0396fc",
+          "confirmation": "9de06f336ab42fc33f30a7ac535485832af33e41bad12fc9076b8dfc4ab5f925",
+          "run": "1792934cc0774415851b5735fa52180d",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 2.093849
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.453933,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.43947,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.234427,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000354,
+          "operation": "cf96e915522f415dbd2cf66bc9058c9a",
+          "confirmation": "a5d56d94dbcd3f0f419850f264d320bd1f926d6d2fd83e4414c0038dcdc08fe6",
+          "run": "d2416751591f445b97c1304e9aa4c08b",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 2.132377
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.527192,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.414091,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.363723,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000452,
+          "operation": "dd5ce1f9f1d04c7ea70eaf44cc9a7513",
+          "confirmation": "7d4fc307208203a1ef15a5d858c131ee3e94c66dcf7c2a02299b2b7b1cd59f86",
+          "run": "d490a6420131420798905813cd4bcc0d",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 2.308827
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.517386,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.412853,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.348082,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000631,
+          "operation": "080d76a46b0d4058b29072ada7287eac",
+          "confirmation": "8de4b3c384571aaeae97a91a1da4bf6d4b028c586f8628e5009932040a9477fa",
+          "run": "50685ada56eb45728af14e16dda8b417",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 2.282573
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.704606,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.602583,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.645529,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000896,
+          "operation": "741dbcf92a2244478c1b368f74c8952f",
+          "confirmation": "8c0fd3095828fb88140dec531f33876a87966eb78ede57be16009b0b1d5df290",
+          "run": "22543f01b13247c2843306d2ff009c34",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 2.964686
+        }
+      ],
+      "seconds": 2.965905,
+      "passed": true,
+      "audited_dbs": 6,
+      "with_audit": 2.969954
+    },
+    {
+      "arm": "rc",
+      "width": 6,
+      "shared": false,
+      "repeat": 1,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.434069,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.384008,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.432463,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000168,
+          "operation": "a4237a85124349a1885df9d9b58d8926",
+          "confirmation": "b430c8b32745e6736c6707571f777bf0fad27b12c4e0c74597f9770537f2a3f6",
+          "run": "a6eb19fcd12440c9b973f8bdab26ffbb",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 2.253237
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.444949,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.385721,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.316323,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000313,
+          "operation": "a0e9060d5f344a9e89c1b91180e2c030",
+          "confirmation": "2253e2731670e4f022f15deca4d34c70fabb101c058740ef66ab9a7a95f6f40b",
+          "run": "b82b12a6be1849288545ccc0f6eb98b0",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 2.15309
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.418805,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.381599,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.382247,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000444,
+          "operation": "046ca3abb136441fb662f1dac28b5faf",
+          "confirmation": "13b3fe74d5ea0ac152863fa9c83487622924d5f6527312ae87850daf91d2f215",
+          "run": "f252b62f5460427fb65230d2a212a2f2",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 2.184625
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.481183,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.418886,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.436075,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000601,
+          "operation": "551e0843445447cc8e84a0fb5bf5c172",
+          "confirmation": "8d000d118c9ae8a18678b8063636c25bdb8843d456e0d47d6bebe1f7484f76e1",
+          "run": "4f1f1f98c17742a8a7cf85db24d57638",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 2.353631
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.454544,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.38919,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.395902,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000716,
+          "operation": "7463abd4b3b24ce9ab41e2606b6e92bb",
+          "confirmation": "6e3c2166cd61be4692cd4dde9dd19cbed65718b7006f018a6ce47869142e4339",
+          "run": "58c5c4389d1f49f1b9c27fc1a8a572a0",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 2.251657
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.74172,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.628034,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.855088,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.00087,
+          "operation": "3e133427431644f388a33c0f9156f945",
+          "confirmation": "375e5528e7210a6fed9498859341913aa023ea16320a14955039ea3926fb5c83",
+          "run": "e78534e7a6f14361877fe0dd79aa38a4",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 3.233476
+        }
+      ],
+      "seconds": 3.234626,
+      "passed": true,
+      "audited_dbs": 6,
+      "with_audit": 3.240372
+    },
+    {
+      "arm": "rc",
+      "width": 6,
+      "shared": true,
+      "repeat": 1,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.434495,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 1.060084,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.770983,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000765,
+          "operation": "c31fe38aca80491e8a2e5f30ec893135",
+          "confirmation": "24e5b84516ce647ca688662bb2525865a67186d7a06496f85aace006f62c3fcc",
+          "run": "7c27bc84623e45ef9c6952070d1e4d86",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 3.268652
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.467144,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.993895,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 2.278668,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.001041,
+          "operation": "dd1ab5d361e44479ae0748cd937e479f",
+          "confirmation": "dd34f08bea31c2898c1b6036ff4e8cfd896ff88a762b5c51f5c8c1243635b7b6",
+          "run": "983313b6cb234c02a4cde1c17da437c5",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 3.742263
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.451526,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 1.001708,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.841695,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.00128,
+          "operation": "d2cb205d79e245e085db1a53c02232ec",
+          "confirmation": "1aeb6ff48b827242cd625e6e754aa3af21d3d8388a2691e9e7793736f5fb544e",
+          "run": "bf03b4a76ea046f7b52e5c6773dc4c35",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 2.305054
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.464366,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.996387,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.370996,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.001424,
+          "operation": "ea0508df94ee437f90a40314b8584f15",
+          "confirmation": "56377a218277fdb80b652735bf1668db81a4409938b660d3fdec74f146dd930a",
+          "run": "3ecbb03439d44069bbb054b5d3f34953",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 2.841164
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.487536,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 1.014112,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 3.823791,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.001532,
+          "operation": "5a18d8b0005c4f4aa8f7d583cad009c2",
+          "confirmation": "123e5b47158a2ea192fee6d839203c54a58cf1ca84a0e86c57cb2341b6a109a9",
+          "run": "f7cf0c7a1a6b48438004d37943b9dfc2",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 5.328136
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 1.39178,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.481431,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 3.071073,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.00174,
+          "operation": "fa51827b96f1475dba25d4d8dfea8c87",
+          "confirmation": "e314e1c6c5bb0d1e3fc72779b50db1ac94da02e6e875ddc125a916f298212d02",
+          "run": "fac2fbb915234ccfa6c539a7bc36fd54",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 4.957747
+        }
+      ],
+      "seconds": 5.329965,
+      "passed": true,
+      "audited_dbs": 1,
+      "with_audit": 5.331314
+    },
+    {
+      "arm": "base",
+      "width": 6,
+      "shared": true,
+      "repeat": 1,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.377533,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.431517,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 3.072875,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000143,
+          "operation": "a0ca7cbdd13a4738b76f093e245fca6c",
+          "confirmation": "bcb7487859c82b9e3dfedc9997aef697886f417ec6ea59278445912548ab7ffe",
+          "run": "b5e146ea7d7c4d5399497f703657feca",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 3.884699
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.386703,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.388202,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 3.49014,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000265,
+          "operation": "40078239c5f44f8bae7b6f458052d424",
+          "confirmation": "9168fb63a574783ea233ea3d5d10e65936b13312dca5a72d4c451b938e116c4d",
+          "run": "bc9f1c37a67e4c86aafcba4178ad14b4",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 4.267164
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.371345,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.395295,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.086437,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000366,
+          "operation": "7492bfec291f414db5bd56da3f3103b7",
+          "confirmation": "5ea7b708891cb1d906d95ef885e5645a222e9dfdf521363734dc6f5c2691aac7",
+          "run": "42bde53457f84d6fbb79968d34453ae6",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 1.857163
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.415259,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.404666,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.876347,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000455,
+          "operation": "980c260296ce403590f63b998c03559b",
+          "confirmation": "4945962c2f2e11759c06ac45cd40056af9faea09d2b469456f7f79ef2dcace45",
+          "run": "45b99602da534bd39b7a111515d8de00",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 2.702248
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.39743,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.39623,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.478471,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000545,
+          "operation": "252002fa2faa4443b120ac3546c84626",
+          "confirmation": "129a9bdd60c9d0a6a4c51af0d1f8a6e8ea2a9c8b05ab1cf268ba37c95ea91da4",
+          "run": "2e5657a93c50438bb7cc2b78d605f811",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 2.285284
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.655395,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.721113,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 2.080764,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000644,
+          "operation": "f5cd5a5095454737a8e7b0b2c9190ac3",
+          "confirmation": "33947ce52cfe45f9e6336405ab0c9cdc72e5ea25a57a591e8e0ad7a5ba5330a2",
+          "run": "03367630a539422793382acea0a2cdf9",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 3.465154
+        }
+      ],
+      "seconds": 4.267739,
+      "passed": true,
+      "audited_dbs": 1,
+      "with_audit": 4.268823
+    },
+    {
+      "arm": "rc",
+      "width": 1,
+      "shared": false,
+      "repeat": 2,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.305137,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.285933,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.854702,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000152,
+          "operation": "f2b38c246870426eb12bef0eb9067db7",
+          "confirmation": "a58a401898fe54aba0a87fa2510f2a2cb506c3cc1060fc9ed06169a2b9680d4a",
+          "run": "eca4da17d1ee402f9318fac02014b9f7",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 1.451614
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.311399,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.260973,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.811944,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.451804,
+          "operation": "f58743fa5a1245c8a11cf2a7b973ab7b",
+          "confirmation": "850be05f2d1f4f55525d6e1b28911c9277c946877166268d56c61844ae0928db",
+          "run": "3bb0144c4d054a2e8940cbe16567181d",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 1.386034
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.326134,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.321335,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.900677,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 2.83791,
+          "operation": "de22e5c8545a4b569500713d70517cc0",
+          "confirmation": "6c26d57be80a55332b4de9684716cc276c9b0141d4eaf963856d19694cefb3fa",
+          "run": "dfd34f4667fb43c6bcbd339177fd4d6d",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 1.549725
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.38099,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.356317,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.868892,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 4.387739,
+          "operation": "cdc38d9889774697b7fde365b7203da9",
+          "confirmation": "314a99bc6208e556cb08f3e6ce546c758d3a87ce38254c9a9bcd9440d841a088",
+          "run": "2e08320c78b3483ba2740e26111053a5",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 1.609236
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.288008,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.436522,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.874287,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 5.997034,
+          "operation": "2e5c5d6b7c5e4484956430c9fcbeda5e",
+          "confirmation": "1a6bfec2d1f15c6ee8d15f8e0f4652b64c7594cbce67d84102e3b645115bc5ac",
+          "run": "1bae2f177e3248da8de34d556de1ff87",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 1.600704
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.533539,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.406634,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.380088,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 7.597865,
+          "operation": "7512001867aa4e13a4bd4389a8729a20",
+          "confirmation": "4c82f21f5d47224c9ffd3d2275b0864c9505e04b9e75cd452b3e6e0905eb60f8",
+          "run": "3e0626c285d347638eab7c7985e5bf42",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 2.32307
+        }
+      ],
+      "seconds": 9.922743,
+      "passed": true,
+      "audited_dbs": 6,
+      "with_audit": 9.929171
+    },
+    {
+      "arm": "base",
+      "width": 1,
+      "shared": false,
+      "repeat": 2,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.266888,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.233746,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.752121,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000146,
+          "operation": "a099ef6f5c35431c832c351770c8f041",
+          "confirmation": "8eefaa9033a9523d7da216949a05a22770cfb5b08d06c23f82044f643faf55a3",
+          "run": "ae80a52edd234cd0a9fea2c08a9d69dc",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 1.255404
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.3397,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.31736,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.861069,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.255597,
+          "operation": "d5e667990dd24592ac06a8d19fe04e2b",
+          "confirmation": "b4fd37679fb032576635f8ee1d3d910bbdd1988424a279a8483c2a6f9c540e37",
+          "run": "f6d414a5ef934b17b152dcfb9141d607",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 1.520529
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.270863,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.263713,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.762329,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 2.776208,
+          "operation": "53247e2865524fc7b7344a672638d5d8",
+          "confirmation": "d1036a46e6bf5752e8b46867a92da4835cf4e76b1c5916c144b788ec4ad794f1",
+          "run": "e8e618f4718143be8d7abecaba9c60be",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 1.298935
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.293158,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.347682,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.73353,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 4.075231,
+          "operation": "a8d55b99d7ac4902bdc3a70cbb62dc7f",
+          "confirmation": "02332918b8da640dd365943283153e0808ba73d6149525b8d01a715b75b37cf2",
+          "run": "31e30663c42544a2acc5dd43f9bdc9c2",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 1.375814
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.297691,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.354936,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.215001,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 5.451111,
+          "operation": "47fb7368ab7d49679074e50608cb3148",
+          "confirmation": "57b5da8258bd75770968c29dc2ab5008df07c56ebee771921e0239dfdd22d082",
+          "run": "ae71d96dcc354b0bbc3f1e183a6b7195",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 1.871531
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.630883,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.49579,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.929659,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 7.322721,
+          "operation": "416f95df9228453abad87cb47a332e34",
+          "confirmation": "e9dcd249583f3aa5a0d64eaa563cabbfed67a1ccec63836c8e866f517b9bcadf",
+          "run": "e0a139b09a2b472991035fdc4eaf8dc7",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 3.058855
+        }
+      ],
+      "seconds": 10.382148,
+      "passed": true,
+      "audited_dbs": 6,
+      "with_audit": 10.391869
+    },
+    {
+      "arm": "base",
+      "width": 3,
+      "shared": false,
+      "repeat": 2,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.36086,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.331706,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.867389,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000132,
+          "operation": "f06b778394c34dfc8ecae98fe946e82f",
+          "confirmation": "9290c6c5b86b526ba78e25f24ca62cec5a7d96e22afaa2ecca56b2b48df7ee3e",
+          "run": "9ca46d85c44b464486b6cb06a48cb91d",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 1.562047
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.356828,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.3377,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.874148,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.00022,
+          "operation": "15010b0bf6734239b66109120046fbd5",
+          "confirmation": "53f8b0c3399f6201b231d1b3d0999713b9b0a05a6d77ad18f80ffa8b023815fd",
+          "run": "14f0a4adadae4b9794e8a1163bbe9712",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 1.570879
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.363215,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.338368,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.855327,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.00031,
+          "operation": "c20fe4ee9ee9435097862a27c968d4b3",
+          "confirmation": "c7103e93c349fb519807212addb5d1e057d4d835d5fa072f686c137f697b003b",
+          "run": "4439f64e32f349a98374b99308ce56e2",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 1.560751
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.31701,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.288558,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.784931,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.56114,
+          "operation": "c885e379e2164ebb8177fc7f69b39322",
+          "confirmation": "cd3a3047c56b334d78953717ca3eea9dcb60be4c6f277cc40449371c56522d80",
+          "run": "3516f87efd354249a3188c62ec4d3a1f",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 1.392785
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.335587,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.289589,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.774128,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.5622,
+          "operation": "998d1b739e8b4729935cec975864b1fd",
+          "confirmation": "f9299bef89f615c0689f4e2c18dcf054c36b811d85a55676b5a4cb1b6172d901",
+          "run": "99649afa9aaa43299b8f4fd271bc934a",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 1.40369
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.509233,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.435559,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.147629,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.571176,
+          "operation": "684a38e2982b417ab204b93d1999322a",
+          "confirmation": "7f4bf18991964d566637bfcebc0cf3da80a1c73d6cc0ce011f5860e9fc8ae151",
+          "run": "7cb40f79f39e423f9450407cd16f57fa",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 2.094563
+        }
+      ],
+      "seconds": 3.665995,
+      "passed": true,
+      "audited_dbs": 6,
+      "with_audit": 3.670577
+    },
+    {
+      "arm": "rc",
+      "width": 3,
+      "shared": false,
+      "repeat": 2,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.319938,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.261315,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.768057,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000159,
+          "operation": "8c4e16a005b848b38f955d33a517f260",
+          "confirmation": "a560018b2bedd3c63e534e9b1eec162a77c04ffa39a9713c43b2bd0b59fe9480",
+          "run": "d3d069fb4a064fc8a4c28129a989479d",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 1.352371
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.321821,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.268081,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.772013,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000328,
+          "operation": "b4a97bec241b4a0facf06080b1a86dfe",
+          "confirmation": "c755fb2c568cd0e906e6d6c31350b105aea021052c7ddc987e4d74611f1beb45",
+          "run": "9257c83e104c418abb06fa0e6379658c",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 1.365867
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.323911,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.25679,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.78331,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000456,
+          "operation": "193ef379499e4fb1a1f04e5fbd38f93b",
+          "confirmation": "319d126c3f829ec3aadec472b9c0e2dab93d9ed5b4b87ea3edf2a0b8e187122e",
+          "run": "e2ba2d70bb924bf68808f7014db8a025",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 1.370007
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.368992,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.312299,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.169376,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.352571,
+          "operation": "d93bbef13a3f407caedc80a6ba6d29ca",
+          "confirmation": "40e85542dfbe03e021ce4c38101664a3a27cd505b5f9601b2c7755f7f28c1a0c",
+          "run": "2f8bfffbf3444b8f97381b9e53df9831",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 1.854049
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.367554,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.305872,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.101933,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.366261,
+          "operation": "3fa0305987e84fb789c31e758a8bc5f3",
+          "confirmation": "0a3272eb90efe851492a860b3b5052adcc1cecbdd0e8e0c545345dee5a826f25",
+          "run": "89fa7bce4da74d9f87540ab362102013",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 1.777365
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.636735,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.59902,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.681231,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.370509,
+          "operation": "f1c586699b1340e499f03ff78c5a4dab",
+          "confirmation": "48ea6ac821e135a3480e6be4131b5c83113d1222364634008bbd8c2f6474cb16",
+          "run": "ca050125597945469c24fb2fec6e57ce",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 2.919879
+        }
+      ],
+      "seconds": 4.29359,
+      "passed": true,
+      "audited_dbs": 6,
+      "with_audit": 4.306132
+    },
+    {
+      "arm": "rc",
+      "width": 6,
+      "shared": false,
+      "repeat": 2,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.5061,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.419537,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.271148,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.001756,
+          "operation": "1ba76b5352654ba2bec870195d714428",
+          "confirmation": "3c589f4fbc877450da363c39ada795b9e003c91eb727e07555ff9cbaa7ea1713",
+          "run": "79109d1b67d8496e90dd6ea1a2f31ac8",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 2.199973
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.491621,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.428303,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.308825,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.004665,
+          "operation": "53f75d16f57f4163a559f60c4c555281",
+          "confirmation": "aa69eaf03e588b7cf45f89899c49bec094bfedc259a1ed7ead028ab96ce2e940",
+          "run": "8d4be7d4968e4b7a8061bff2df3e343d",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 2.231569
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.467019,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.449864,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.284417,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.011482,
+          "operation": "75db58c4854649a98f459bc463ffcb42",
+          "confirmation": "16c572129b1592e6118dee162a99dc0dd25876859a72f375fc8c17e48e79ab93",
+          "run": "c9a6e9f0e7104f6a99537c6b8936ff9b",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 2.208008
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.516311,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.483026,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.318747,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.021692,
+          "operation": "900da08dcf2145e097b17fe3a6564a2a",
+          "confirmation": "a29411b46c98e5f437d449291cfffa2795a323777f7c8baff4f3507ba5361ca3",
+          "run": "5fefd4bea9e34c59b32036d782eaf562",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 2.320437
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.478008,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.462348,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.332864,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.055167,
+          "operation": "597e95ed50d7471d9281459b65860fa5",
+          "confirmation": "d703f9561340a61c8cd2dfc2713219b1ace44057e5a4b08a86970842219020a8",
+          "run": "290d8af955bc454fa7b31e0a5b571aaa",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 2.275849
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.822122,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.541678,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.778628,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.055887,
+          "operation": "c07891ed8884474f99de87aca2d86265",
+          "confirmation": "927732ddeb10be07736344a72b83ba6f1f3d345291e2bdaa51e0f4de2a69347d",
+          "run": "d0196dff8a504c2b970cbb660b87f6ea",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 3.151661
+        }
+      ],
+      "seconds": 3.207849,
+      "passed": true,
+      "audited_dbs": 6,
+      "with_audit": 3.214047
+    },
+    {
+      "arm": "base",
+      "width": 6,
+      "shared": false,
+      "repeat": 2,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.416664,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.420042,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.120972,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000149,
+          "operation": "52535f39931c4699a8f182f7de526d1d",
+          "confirmation": "6b6382597941b2a5e5351cb3b7d11c835cbf66f625b500c2c5829e49475f780d",
+          "run": "3f3d8e3bf9af4bcd8724643a2be2cc21",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 1.964276
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.39576,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.42036,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.073731,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000298,
+          "operation": "0924c6f8d5784196ad544a8e71055acd",
+          "confirmation": "ea8041ca44bb6b2907f809a6f7584e2b3f749ad186fc9332e1974dfe9e9a461b",
+          "run": "a376f0bbdfc147deb678627c2610f256",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 1.894269
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.413021,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.46533,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.139588,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000391,
+          "operation": "a95324647d9f4964a07ee40832f0612c",
+          "confirmation": "a97006ad41f6a853a194d26285bd2e5ac2b37d50babb6b76a0c285f4520c6389",
+          "run": "8f223bca8f1c46adae25d505968c2a86",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 2.019642
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.421184,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.50824,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.173175,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000513,
+          "operation": "12182ff4c2a2490c82ca736f3b21843b",
+          "confirmation": "4d5dc9d29fbf1c8eb0183a2f1efb0faa323def04381de1c657fd724d147c140e",
+          "run": "f867bd87a5194f46af5e4f52395436fc",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 2.111532
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.455254,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.44749,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.203999,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000704,
+          "operation": "91b0bf81b2fe40c2ba05a572298e13c1",
+          "confirmation": "76a83efc95ef0d693dcf113420e91e964e72e0e36207526c045888401f046f45",
+          "run": "f17257a4ba6540159d8bc7bb7df02b50",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 2.118668
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.72251,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.57911,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.49928,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.008401,
+          "operation": "2ae1442211f1483fad67a503a98253c2",
+          "confirmation": "3e434e81226165605a281fa6303354449697d220b46db6f3158ab012681416d5",
+          "run": "b64b81be2f3b495c8df3083d4df73300",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 2.81117
+        }
+      ],
+      "seconds": 2.819793,
+      "passed": true,
+      "audited_dbs": 6,
+      "with_audit": 2.825435
+    },
+    {
+      "arm": "base",
+      "width": 6,
+      "shared": true,
+      "repeat": 2,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.357833,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.43548,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 2.15467,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000176,
+          "operation": "b653a94cdfd043e691ae46645e009c4e",
+          "confirmation": "c9ed0bfe2fb0d8002b0d3277c3e7d74411992dee26aec1d0c452c17777483585",
+          "run": "85a71d9bbf804012ae4fe0040178ece0",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 2.950401
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.36,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.451213,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 2.924763,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000401,
+          "operation": "6317403692b2415797289be38ba78713",
+          "confirmation": "b1a5b1480369d640827ce056625b0a300465eb4d57a7d577ba8bd3361dfc29ad",
+          "run": "202d4c11f8d049f7a03e889eb56b009a",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 3.740344
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.339472,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.42929,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.833142,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000484,
+          "operation": "30f734ed4e374281bf4ac49c93e68cc8",
+          "confirmation": "c9cf117ce56b1f16e7cb83aedd5de4b5540b3d7b67bd14259fdfab13f2c94a14",
+          "run": "02ad9d4da8ef4719a95f8cd406657455",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 1.606776
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.397056,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.461049,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 2.499394,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000576,
+          "operation": "f507198523484458bef56712efeb2bbe",
+          "confirmation": "c1a8e30ee5f59de0916da61b278c179a0a6c471b20c4a326f8133c468f913d53",
+          "run": "b4252318ae86464697238a32d0380778",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 3.358961
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.382775,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.445415,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.420591,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.00068,
+          "operation": "8c6e694cd35445dbad5c911f8f4a5af4",
+          "confirmation": "4441deacb730625f8f16b18de8df3599612944382c880a0e80219d6578b10fa5",
+          "run": "a6e31dbffb814779bbdf9787c3728362",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 2.252852
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.752778,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.54254,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 3.178541,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000791,
+          "operation": "99b89d04294d49f2aa8cf3f8bca910bc",
+          "confirmation": "fb71fffae639ab866c7b14ad2bd1be354b98c4b8e6cbc7d0c50d767cf43ed54c",
+          "run": "54aa708d3c614c4590c50fe2476d9b14",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 4.485025
+        }
+      ],
+      "seconds": 4.486258,
+      "passed": true,
+      "audited_dbs": 1,
+      "with_audit": 4.487529
+    },
+    {
+      "arm": "rc",
+      "width": 6,
+      "shared": true,
+      "repeat": 2,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.349429,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.383053,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.684683,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000157,
+          "operation": "bf2fddde9cd04db9b5dc6aa6547fd2c8",
+          "confirmation": "9c1b15fad11ac91737d253eee9b32976b4cf4c2f2955cb1bc0b94037516fcbb3",
+          "run": "a4606c9caa7046d08ebee26b4da1d5af",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 2.421663
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.349092,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.375196,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 2.802484,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.00028,
+          "operation": "f0d908246618485fb14474cfbc7fc590",
+          "confirmation": "b14d236cfdd6a8b8e2f581538b239dc192658237a8f4c46476b06153ecc1869c",
+          "run": "14760c5f07694fa5b7215f92d2284f4b",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 3.52938
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.342814,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.354049,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.840006,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.00039,
+          "operation": "9eb7edf7a35144078fd132351a639e5f",
+          "confirmation": "2d80563177ca907904c3a8a8c911e83140ae2bc277cd4c25a5f09e695e8ea78b",
+          "run": "e8a2a93587854b3a884ed87ca45ace84",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 1.540884
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.359233,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.395546,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.208944,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000527,
+          "operation": "27e0e4484d45440b9e9baaeb9de9fe10",
+          "confirmation": "5f44e0a1ba31331b0aa4c95e204632f649f30893601259453c0ed52bacafbc05",
+          "run": "6a8d530df65d471b9ef0e263f5a0885a",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 1.965473
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.372512,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.350609,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 3.219022,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.00073,
+          "operation": "bb9510e9bdf340c99c4dccd064aa9f3e",
+          "confirmation": "3f1af6c6aff7cdaae1f2f42c4567a36dff42ee49e9bf0199d0989f1017ce3fac",
+          "run": "45b4ffe9e8aa47d48e1be0b9f49c600e",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 3.952294
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.657168,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.531562,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 2.117203,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000848,
+          "operation": "fd539f50dd404117a2059c0992df99ea",
+          "confirmation": "3d16f31cb8f79c54723fc3f883670db2960c63bc269e5907ce20f18222e997f4",
+          "run": "1aa68c110b4c4d6cb2133a6d711b5676",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 3.319071
+        }
+      ],
+      "seconds": 3.95328,
+      "passed": true,
+      "audited_dbs": 1,
+      "with_audit": 3.954443
+    },
+    {
+      "arm": "base",
+      "width": 1,
+      "shared": false,
+      "repeat": 3,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.24588,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.228285,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.668919,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000187,
+          "operation": "bbe2633cb74b44b58cd7f5f9feea106b",
+          "confirmation": "7467e05a1a4ade7fed7f97df33469494a5f0d42fc2c27dbf575259155201acd4",
+          "run": "e897d2eab2d8427f85411489e32ae8ce",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 1.145159
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.253837,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.487938,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.700872,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.145394,
+          "operation": "3ae1fa89c69f487f875e62296db83925",
+          "confirmation": "5a0a718dca9f2474abbd201e76e07c219211a6bb685790f36ba3802ea11c8e60",
+          "run": "f2208f7b1bde4d64ae3088a16618a91c",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 1.445021
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.272569,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.255298,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.682461,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 2.590507,
+          "operation": "38ccf48840e240698f56d3d4f6c4b2b5",
+          "confirmation": "c50922ca82224dfef1467c6d1c5b66938b5f8a41dcf9e3976f2ac17ea88faf0a",
+          "run": "462dd7e9ef3a463ea42b1a2eb5dc6927",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 1.211911
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.269178,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.25865,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.740365,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 3.802474,
+          "operation": "84f78f18dc2f439b8fb7df1968bf98bd",
+          "confirmation": "cc3fc1c14c3bbe87d7b9122c985718b8464f4cb7b13c1cd76172d3efde312fb5",
+          "run": "8005d8819d884abf8ba132bf57029806",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 1.26985
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.257233,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.252603,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.684973,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 5.072396,
+          "operation": "9eeaaec6212246c6860311c40ecebc76",
+          "confirmation": "76a9583c765e132ef084034726a5b7427b487e6449b36d332840852428ec94fc",
+          "run": "9242cf6f08444e2ea8826226c447f02a",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 1.196595
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.509484,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.378548,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.161674,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 6.269046,
+          "operation": "e684b958c7364bb28f76b97e1305cd34",
+          "confirmation": "b8d40b3b60a2e9ce1bd7f54f1e3bb81c092cca0f896d6f3f0af5180dc85f8862",
+          "run": "0c949486a7b84da2aa8db7aacd2b5f2e",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 2.052626
+        }
+      ],
+      "seconds": 8.322035,
+      "passed": true,
+      "audited_dbs": 6,
+      "with_audit": 8.327741
+    },
+    {
+      "arm": "rc",
+      "width": 1,
+      "shared": false,
+      "repeat": 3,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.274477,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.276305,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.656625,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000162,
+          "operation": "348aaf24de2347f0bd3695a02f5a845b",
+          "confirmation": "9475be0a2a531d04ad1210b74003e8959f7b7b30329841e1f805fd970ab55d7e",
+          "run": "be62c7059ddd4bfe9afe554cfdda7ad4",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 1.209637
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.267405,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.272771,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.69023,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.209843,
+          "operation": "765612feaa6d43dfa0116b9c4d210dbe",
+          "confirmation": "9b0bf51623f92dcf798d518f6fb54840c7288c10126672f484169ed980f01f34",
+          "run": "5c2b817869b0428f839c626fa4beb49e",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 1.232153
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.268922,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.27116,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.724524,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 2.442057,
+          "operation": "b119a4b7ced14ea4a11531c7dcb2804d",
+          "confirmation": "1c6a19cdebe9612ed619e53e6aae600ba5680524f56724d8ef6af665cc51db43",
+          "run": "34a5f52d9c774efe8595924e89b830d7",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 1.266059
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.289764,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.275551,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.71652,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 3.708184,
+          "operation": "78111a9dab21434eac7a946f0afbdd84",
+          "confirmation": "871830f61ae4970c55e3b0b8c8151c7b20bc81dc51b86c8338d4d02ea3d77f29",
+          "run": "90065a34515d48cab88d6a1cb8fce5c7",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 1.283224
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.273362,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.272679,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.722415,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 4.991466,
+          "operation": "7a2ae14dd70f41c2a8f91b1bcfcfffbb",
+          "confirmation": "0cc782c53da8c8f64f8add0e06c2474be951267665a247c1d9d52c6a145d9cb4",
+          "run": "9d1611d606d04122b397f2858b64716e",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 1.270292
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.514723,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.392234,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.586185,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 6.261843,
+          "operation": "70af4d27c12942ec8564b0f485997f7a",
+          "confirmation": "4498003f6f31dfc455116e4de4f6ea2efb9f15efcd2aae8f1111eb970917d4ac",
+          "run": "0905e33833994825aa4eb80ee97b604c",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 2.496182
+        }
+      ],
+      "seconds": 8.758274,
+      "passed": true,
+      "audited_dbs": 6,
+      "with_audit": 8.763736
+    },
+    {
+      "arm": "rc",
+      "width": 3,
+      "shared": false,
+      "repeat": 3,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.322633,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.276252,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.858696,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000125,
+          "operation": "dd8c15afc82b4228badff08a07f412d4",
+          "confirmation": "1eb03bc31b8cbabcc804c62500e0fbe0e2b593155ef3ad3409f9306883a341b9",
+          "run": "942dead1abed41d7bffa717dd0fa5343",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 1.461027
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.318666,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.276866,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.839335,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.00029,
+          "operation": "b4469a6bd81a4d298a77675a5a99c8fb",
+          "confirmation": "df6fc44e89fdd5a085bdd614b85413a68b46ad9a8354ea6099d4c84a26544662",
+          "run": "57ac9058f4f14997a9bab7645b697e75",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 1.439043
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.315982,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.277179,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.845487,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000481,
+          "operation": "92c893af01524c1a86c03f5a2f3bbd22",
+          "confirmation": "d0b5c84d0b1439362e8d5a586e3b84f950ce091fd670a5f23831915aa952f7ab",
+          "run": "e4b90c97037f4c15a69d0a20f89e7a0e",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 1.442322
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.310545,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.286384,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.812623,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.43939,
+          "operation": "0a6e75096f264e87982f8fe1ccb6e2a8",
+          "confirmation": "0be14937411eecfcf9b0f7d2de02cec29473b2541fa71049b788049d4cd5bc8e",
+          "run": "63f0613f4fba4ad0b9289ef2f445e9e7",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 1.410983
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.309867,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.287036,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.823997,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.442887,
+          "operation": "80d7ba0abe9d402f95823881a6b90f85",
+          "confirmation": "b852e084da30c64b2091a4cc58781b05c478202fb806dad11f41e6fc7849c756",
+          "run": "7daa7a255fca4823a1c6f7d71d5a41f2",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 1.422247
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.537511,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.421529,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.376804,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.461205,
+          "operation": "a288f661a9be4288a007f97f482563dd",
+          "confirmation": "2ab1eb7e2ca2dfe1bfcf79474b40a07653330eabf43ad5abc119eb412e647594",
+          "run": "cd77ef537d20491a9e2caaa51086a7b2",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 2.339306
+        }
+      ],
+      "seconds": 3.800735,
+      "passed": true,
+      "audited_dbs": 6,
+      "with_audit": 3.804521
+    },
+    {
+      "arm": "base",
+      "width": 3,
+      "shared": false,
+      "repeat": 3,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.276845,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.258406,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.749716,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000189,
+          "operation": "6f1ad08fdb1f4a479e9351f576d9cf73",
+          "confirmation": "e13cffa73f83b09002df0ecd69f39381f218183f104abe769a70287a83127bc1",
+          "run": "3e2735084cb646c69672ecd3524e9686",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 1.286831
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.281135,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.251745,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.754231,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000295,
+          "operation": "4d6e61ee0c424aaeb7afae61180d7039",
+          "confirmation": "d12f2cef2ba579f61eb63715718b5703936dcc04686d91bc85ff1ee46913332e",
+          "run": "6b1e4e2f6f59413b807333ec3a494265",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 1.29171
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.288444,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.257074,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.738527,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.00038,
+          "operation": "504320ac83534415a788bf09d4cff9aa",
+          "confirmation": "04b191dcaf1c3d16da4a699b837736941147dcb87cd69e1b9c1f2857b75ad732",
+          "run": "4f0b1575e8a143a89a96f4ef99896bed",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 1.285617
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.284741,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.307622,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.689819,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.286076,
+          "operation": "abfb419593fd4880a127f8144e411e9f",
+          "confirmation": "08f5aa630b5e8a588b5c51b5160b8e99cddbfe95f2a95d291e2acd00612f844b",
+          "run": "f726b0ae9116481b931f521774c35b10",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 1.284405
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.284617,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.295843,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.714122,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.287042,
+          "operation": "4c1c1815482946bf95489b22f8e715ed",
+          "confirmation": "1fd872376fee078eb6da7e8103d63e39754f483c15a0e2fb8736b9e0e632e106",
+          "run": "8df39d27ef974d82a4c27b4719f80b39",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 1.29781
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.465401,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.396141,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.188632,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 1.29209,
+          "operation": "d88417bd35f0464c81f9f38369e100e7",
+          "confirmation": "60a4473154dab6707a180fe7ffd801508014c2b8bc030d358ce12325cf8931bd",
+          "run": "e1017ea5c6ad42b59dc64dfe8ebcb0e2",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 2.052331
+        }
+      ],
+      "seconds": 3.344766,
+      "passed": true,
+      "audited_dbs": 6,
+      "with_audit": 3.34843
+    },
+    {
+      "arm": "base",
+      "width": 6,
+      "shared": false,
+      "repeat": 3,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.320596,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.464099,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.387282,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.00015,
+          "operation": "958e271f20674b2a8a5ff7b5d9efb822",
+          "confirmation": "2cb7db010759a11375a962921b9c93ca6d8b6153789c97f72c69b898f329efe4",
+          "run": "6bb6cd248b394ba78dfefa76fd886c5b",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 2.174847
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.32529,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.422409,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.266747,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000285,
+          "operation": "81e8cea170a3437a91f812cc617fa8ba",
+          "confirmation": "d17a3720dafeb0ffb30fcfe64e1e0d57cac6d75890cc2361db94d61cf03d5e05",
+          "run": "4ef31592255f4edb8ce230b393fd8c13",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 2.018843
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.31856,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.414914,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.259148,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.00036,
+          "operation": "e5857e66398b4fc3a17e20278bd11e1a",
+          "confirmation": "792db2c0cceff06c9cbced785181674b7bcc5d971dbaa8597a0e780688177030",
+          "run": "a6e40317c0404299a88205e2908f5457",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 1.994356
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.35944,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.4568,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.308204,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000492,
+          "operation": "6522a62cbc8a4d329e15c62c62dd835b",
+          "confirmation": "7aabe0b46bb2ecb841bacda04d09cd247b5ded1e4bc62eb79c6fb04f7b9f8eef",
+          "run": "e3c2ad936373400da2ea1ace212e7f2f",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 2.130335
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.332488,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.437301,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.413714,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000668,
+          "operation": "778c0b8a0ee04104ad2273d3a479fbb9",
+          "confirmation": "955c2f37ee71d904658a8da42160a12f5536b479ae35b527d24118cd6bd796c7",
+          "run": "9a14e241f08b4dbeab7dedf8ada48743",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 2.187479
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.651073,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.50544,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.650556,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000777,
+          "operation": "984d814830b2472fb647d046b0408f80",
+          "confirmation": "024f5e6b2a1f016c371b584cac15788342985ed9470863e0e329603ca6a5ad23",
+          "run": "c23f12628d0346bea49dcd2e2b89d063",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 2.821862
+        }
+      ],
+      "seconds": 2.823091,
+      "passed": true,
+      "audited_dbs": 6,
+      "with_audit": 2.828435
+    },
+    {
+      "arm": "rc",
+      "width": 6,
+      "shared": false,
+      "repeat": 3,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.336446,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.319073,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.971477,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000123,
+          "operation": "46a0144edab24245af4d0ce62173315e",
+          "confirmation": "76bc9eab93a38305884e485160cb4275c91da93b996de5cdd589c282946f6aa7",
+          "run": "92c19949a1f8414390f80f16f3a4d4a6",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 1.629051
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.353524,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.339774,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.919151,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000204,
+          "operation": "6ca036f5ed374000aaa7d827529ecfa0",
+          "confirmation": "67ea4415c262d3ec4345f9dc14251becb53d5ddbbaf03852669ce1dd50dd5cb9",
+          "run": "129bdfdc9d984a1dbda90f3dbbcdaf2a",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 1.615004
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.318254,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.319589,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 0.965973,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000281,
+          "operation": "493904d3f8b94fb3bc429c94b932a8b1",
+          "confirmation": "1b9f9ce1bb1be4df01cfce222a30e78d8c9a9035a7b402f780b7d821428daaa9",
+          "run": "aceb85a0bb85467e963210a5755a51a6",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 1.615625
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.347528,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.339601,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.107986,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000457,
+          "operation": "741cf91298a64b2e98747fb1df42b066",
+          "confirmation": "2d7666bd37c316cb39ca3f178a1cfe052760a7a33bac93c6edc38bb26d3c92be",
+          "run": "5aa322f209c54135887117d7bd0cf186",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 1.800456
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.347966,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.309716,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.003275,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000586,
+          "operation": "bcf399dc89984556b4c5fc64e32e8cf9",
+          "confirmation": "28fbe9b06e3176dad0f5e721047229cc5f5eb8c153df3e4bcb76ccbe6fbc851d",
+          "run": "1e87b464630d45778b302747384edc77",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 1.67274
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.590862,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.499208,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.572594,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.001032,
+          "operation": "74a4c9dec0864e10bf9199b0133ccd23",
+          "confirmation": "9ee4fad080c663cdef5c943da5c52526ba9c051f270f08b42351e3f94c565c3f",
+          "run": "819cd74697f74edc8abf62021f6875a6",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 2.679183
+        }
+      ],
+      "seconds": 2.680526,
+      "passed": true,
+      "audited_dbs": 6,
+      "with_audit": 2.684424
+    },
+    {
+      "arm": "rc",
+      "width": 6,
+      "shared": true,
+      "repeat": 3,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.325721,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.315613,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 2.264193,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000179,
+          "operation": "216885d8cc15475db0a68d16a7b84099",
+          "confirmation": "368ec85b7bbd78a10dd9823e63529af7a72326894e1f563db5010f623f76836a",
+          "run": "1e166a07c5de4511889e6df08e88fa06",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 2.90823
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.346551,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.311395,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.839578,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000342,
+          "operation": "39f4f36f333b41c7873560e7c0adf557",
+          "confirmation": "84f0e2c5846be740aaddc5e701e1c539330d69250fc0f08984a833352fc5bc76",
+          "run": "b820595864a548b4968e5b5f14012c12",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 2.505409
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.306157,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.295079,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.080474,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000448,
+          "operation": "b5989bb9f3314129aa9f29a8e146a66a",
+          "confirmation": "52d97d488f5473216deca98b9e283a2845162f3071b3fdc6de4563c1c67066a4",
+          "run": "9c6a3418a4144db0a5d4fbaa04c74612",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 1.68739
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.333565,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.337814,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.433498,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000577,
+          "operation": "4c1616dd1b044f39a1e907012871e6a3",
+          "confirmation": "67f53ee35764a8321f8c8eb6cae636ea889a6fb8287fecbc3c74d3d32012376c",
+          "run": "e9bf3af5cb5e4af588f4f170a6e904f3",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 2.10956
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.353256,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.322868,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 2.759994,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000834,
+          "operation": "7e917a64707146589891ca925641eec8",
+          "confirmation": "36cbff17c7a44e0077ad107e6c8837c1276cc8ce2bc4e24e255ca014fcf4673d",
+          "run": "41d5141b54cb41b0bf501d6b9c98579c",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 3.443654
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.614733,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.623896,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 3.306048,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000926,
+          "operation": "cede2cc1c29c4450acc17d25e0a3280d",
+          "confirmation": "6e6eb25545f52fdb5120cc2b4bb63c781088264f6fa0d13732e6cc00e2b6663f",
+          "run": "81acc5eaf6704201a9d6ecc84b2652b6",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 4.564984
+        }
+      ],
+      "seconds": 4.566922,
+      "passed": true,
+      "audited_dbs": 1,
+      "with_audit": 4.568751
+    },
+    {
+      "arm": "base",
+      "width": 6,
+      "shared": true,
+      "repeat": 3,
+      "rows": [
+        {
+          "case": "rpe_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.448298,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.565471,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.47211,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000129,
+          "operation": "c1c812832f19433f82e9db7bcea2b335",
+          "confirmation": "34de4684433dd0236e46c1151e5f7bccb6f30f8fbfa1875362dbbc13b5378d37",
+          "run": "46f508ef3e1848a393503ff3f153d8e9",
+          "output": "f83e2764f435979e0d39dbfd7697f38e5eed6af364463ba71881dce7a358ce74",
+          "passed": true,
+          "seconds": 2.497193
+        },
+        {
+          "case": "uaek_inventory",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.451107,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.544728,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.031854,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000335,
+          "operation": "de72539efa604181932f56ad07052801",
+          "confirmation": "52046a2a8924022d7c6e89954f13a0e69b0a75b22cabd2b82ea2c1a8a935eeb7",
+          "run": "fba2973cec1c49a3935d61093e8aac36",
+          "output": "7965be55c492504522bb13993d2f5c135386b984bd377095bc2d368df7774cc3",
+          "passed": true,
+          "seconds": 2.041692
+        },
+        {
+          "case": "ci_files",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.467928,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.53934,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 2.659275,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.00055,
+          "operation": "7803dafbaa254eeba81f0c98e436b70a",
+          "confirmation": "9bcce0b88eeb866cd87c3e2aa9227318389fa8d0876650fabedf52698fcdfb04",
+          "run": "b1cbc68d30ba44dcac75ed11f9e01251",
+          "output": "9ed814e4f319419ecc608e2803de16a0542b1b139b1b512e608f3885edb3efbf",
+          "passed": true,
+          "seconds": 3.673824
+        },
+        {
+          "case": "skills",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.486076,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.569416,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 2.998455,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.000891,
+          "operation": "7ccbe8d17c23478fb2bda8caa99f4188",
+          "confirmation": "40394fc3825d5acb2da518b880a6bd84bcd3288126c8ed31c63f59b08272b6f7",
+          "run": "a64c01b6cd0a4ed0be5f438c644dfe0e",
+          "output": "145c6e4483dea7f8100afd38dcfa1fab2bad0ef3e733ff1d6e40b5810b85912d",
+          "passed": true,
+          "seconds": 4.063651
+        },
+        {
+          "case": "audit",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.462075,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.559734,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 3.406634,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.007135,
+          "operation": "47129ac5964245a7af7cf00e91919265",
+          "confirmation": "3d702c1d6f709f5df966ea3660027de7d250177f9f47cd74124af7382f574081",
+          "run": "8a13c82479fc41038c0970e44b71d43c",
+          "output": "e30c256080e3e60b221d8b5c8ea0ec3c2e1b285ef79a845dc0ffa5fd733feda3",
+          "passed": true,
+          "seconds": 4.45178
+        },
+        {
+          "case": "hermes",
+          "commands": [
+            {
+              "op": "start",
+              "s": 0.763589,
+              "exit": 0,
+              "status": "awaiting_confirmation"
+            },
+            {
+              "op": "confirm",
+              "s": 0.800746,
+              "exit": 0,
+              "status": "confirmed"
+            },
+            {
+              "op": "execute",
+              "s": 1.705321,
+              "exit": 0,
+              "status": "succeeded"
+            }
+          ],
+          "queue": 0.009511,
+          "operation": "28eb930675334451b71334bf17f525fb",
+          "confirmation": "9c1010b5bfec7b8e44e5b5bd4ffa76668fe87e2718593f6df7a4deabaa9e1fe3",
+          "run": "ef7fc47434e34e09899c1e586de437bf",
+          "output": "1be4d7e03c04d9e36dae13fa34700a0df322578ece8ba48bb9c10b256edb890a",
+          "passed": true,
+          "seconds": 3.282
+        }
+      ],
+      "seconds": 4.459201,
+      "passed": true,
+      "audited_dbs": 1,
+      "with_audit": 4.460435
+    }
+  ],
+  "passed": true,
+  "summary": [
+    {
+      "arm": "base",
+      "width": 1,
+      "shared": false,
+      "correct": 18,
+      "wall_median": 8.698802,
+      "queue_p95": 7.322721,
+      "service_p95": 3.058855
+    },
+    {
+      "arm": "rc",
+      "width": 1,
+      "shared": false,
+      "correct": 18,
+      "wall_median": 9.899876,
+      "queue_p95": 7.597865,
+      "service_p95": 2.496182
+    },
+    {
+      "arm": "base",
+      "width": 3,
+      "shared": false,
+      "correct": 18,
+      "wall_median": 3.665995,
+      "queue_p95": 1.571176,
+      "service_p95": 2.349592
+    },
+    {
+      "arm": "rc",
+      "width": 3,
+      "shared": false,
+      "correct": 18,
+      "wall_median": 4.227928,
+      "queue_p95": 1.688262,
+      "service_p95": 2.919879
+    },
+    {
+      "arm": "base",
+      "width": 6,
+      "shared": false,
+      "correct": 18,
+      "wall_median": 2.823091,
+      "queue_p95": 0.008401,
+      "service_p95": 2.964686
+    },
+    {
+      "arm": "rc",
+      "width": 6,
+      "shared": false,
+      "correct": 18,
+      "wall_median": 3.207849,
+      "queue_p95": 0.055887,
+      "service_p95": 3.233476
+    },
+    {
+      "arm": "base",
+      "width": 6,
+      "shared": true,
+      "correct": 18,
+      "wall_median": 4.459201,
+      "queue_p95": 0.009511,
+      "service_p95": 4.485025
+    },
+    {
+      "arm": "rc",
+      "width": 6,
+      "shared": true,
+      "correct": 18,
+      "wall_median": 4.566922,
+      "queue_p95": 0.00174,
+      "service_p95": 5.328136
+    }
+  ]
+}

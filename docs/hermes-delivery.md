@@ -1,5 +1,7 @@
 # 在本地 Hermes 发起一次 CSV 去重
 
+> **[ZH] 中文文档。** 本文暂未提供英文版；完整英文入口见 [README](../README.md)。
+
 在单用户、隔离的 Hermes CLI 或 Desktop 后端启用 `/rpe-csv`。用户明确给出列名、保留规则和新文件名，宿主提供原始 CSV。插件只登记提案，不注册模型工具，不调用规划模型，也没有确认或执行回调。
 
 ```text
@@ -23,7 +25,7 @@ python -B -m pytest -q -p no:cacheprovider tests/test_hermes_delivery*.py
 - 只验证 CLI 时，在上面的 pytest 命令末尾补上 `-k 'explicit_host_confirmation and cli'`。该用例给真实的 `HermesCLI._run_plugin_slash_command` 提供最小测试会话，捕获命令输出。文件和摘要来自隔离工作区，不启动交互式终端。
 - 网关用例用来源为 `desktop` 的测试会话，调用 `file.attach` 上传三条合成记录。测试宿主把返回路径和内容摘要交给插件，通过真实插件发现、`command.dispatch` 和 `slash.exec` 验证拒绝与提案。还会检查更换工作目录、私聊来源与会话路由。
 
-两项都验证追加指令和换会话被拒，之后由独立进程模拟审批，经 Host CLI 实际执行和复核，预期保留两条记录及前导零。如需在不安装 Hermes 的环境执行，请参见 [Host CLI 使用示例](host-selected-delivery.md)。
+两项都验证追加指令和换会话被拒，之后由独立进程模拟审批，经 Host CLI 实际执行和复核，预期保留两条记录及前导零。如需在不安装 Hermes 的环境执行，请参见 [Host CLI 使用示例](host-selected-delivery.zh-CN.md)。
 
 ## 为一个任务启用插件
 

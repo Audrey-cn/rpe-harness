@@ -1,0 +1,19 @@
+{
+  "optional": true,
+  "required_in_clean_checkout": false,
+  "note": "Local-only full regression logs are ignored by git and retained on the release workstation. They are listed here with expected size and SHA-256 for local audit only; missing files in a clean checkout are reported as optional and are not a failure.",
+  "files": [
+    {
+      "path": "full.log",
+      "size": 6607,
+      "sha256": "ff902a518e801ab8925e2f60de9d8d62e45c20cd2728f19cae28cdbbb54c396c",
+      "retention": "local-only release workstation log; ignored by .gitignore; not part of evidence.controlled.sha256"
+    },
+    {
+      "path": "full-final.log",
+      "size": 5622,
+      "sha256": "116b32056b6402e86dea20f8e24de0b4ad130aab96983c69e1866b43bc8e6bb6",
+      "retention": "local-only release workstation log; ignored by .gitignore; not part of evidence.controlled.sha256"
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 # C4 cancellation implementation plan
 
+> **历史计划（Historical plan，[ZH]）**：本文为历史归档记录，仅供追溯，不代表当前实现或路线图。当前文档见 [README](../../../README.md)。
+
 **Goal:** Implement the user's v1.16.0 public cancellation and release requirements.
 
 **Architecture:** A run is the existing durable public task. Cancellation and

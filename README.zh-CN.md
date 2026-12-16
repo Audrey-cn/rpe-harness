@@ -89,7 +89,7 @@ flowchart LR
 
 下表版本与日期核对于 2026-12-16；外部项目迭代较快，请以所附发布页为准。RPE 刻意保持窄域，因此同时列出两个常用对照基线：编程宿主自带的原生工具与权限，以及直接用脚本。
 
-| 维度 | **LangGraph 1.3.3**（[PyPI](https://pypi.org/project/langgraph/1.3.3/)，2026-12-12） | **Temporal 1.38.0**（[PyPI](https://pypi.org/project/temporalio/1.38.0/)，2026-12-09）/ **Trigger.dev SDK 4.9.8**（[npm](https://www.npmjs.com/package/@trigger.dev/sdk/v/4.9.8)，2026-12-15） | **PydanticAI 2.81.0**（[PyPI](https://pypi.org/project/pydantic-ai/2.81.0/)，2026-12-11） | **宿主原生工具与直接脚本**（基线） | **RPE-Harness 2.4.1**（[发布说明](docs/releases/2.4.1.md)，2026-12-12） |
+| 维度 | **LangGraph 1.3.3**（[PyPI](https://pypi.org/project/langgraph/1.3.3/)，2026-12-12） | **Temporal 1.38.0**（[PyPI](https://pypi.org/project/temporalio/1.38.0/)，2026-12-09）/ **Trigger.dev SDK 4.9.8**（[npm](https://www.npmjs.com/package/@trigger.dev/sdk/v/4.9.8)，2026-12-15） | **PydanticAI 2.81.0**（[PyPI](https://pypi.org/project/pydantic-ai/2.81.0/)，2026-12-11） | **宿主原生工具与直接脚本**（基线） | **RPE-Harness 2.4.1**（[发布说明](docs/releases/2.4.1.zh-CN.md)，2026-12-12） |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **分组 / 核心定位** | Agent 编排框架：多 Agent 状态图 | 持久化工作流服务 / 托管任务运行时 | 类型化 Agent SDK | 编程 Agent 原生工具 + Python/shell 脚本 | **本地可验证执行与审批内核，面向确定性数据清洗/变换（CSV/JSON/env/SQLite）** |
 | **运行依赖** | 框架 + Checkpointer | Temporal 服务与 Worker；Trigger.dev 云端或自托管 Worker | SDK + 你的运行时 | 宿主 OS 提供的一切 | **零常驻服务 · 单 SQLite 账本 · 2 个运行时依赖（`openpyxl`、`cloudpickle`）；dev 工具仅在 `.[dev]`** |
@@ -100,25 +100,49 @@ flowchart LR
 | **跨平台** | Python / JS | 服务端与 Worker（云端/Docker/自托管） | Python / TS | 取决于宿主 OS | **Linux · macOS · Windows（内置合约；进化/资产 2.5 仅限 POSIX）** |
 | **不适用场景** | 不需要图运行时的场景 | 不需要持久化分布式工作流执行的场景 | 不需要类型化 Agent SDK 的场景 | 需要审批、执行与产物验证之间可审计绑定的场景 | **任意编程/重构、shell 自动化、多 Agent 编排、长期云工作流、多租户不可信使用，以及超出 7 个固定合约（6 个就绪 + 1 个需适配器）的任务** |
 
-来源（访问于 2026-12-16）：[LangGraph 文档](https://docs.langchain.com/oss/python/langgraph/overview) · [Temporal 文档](https://docs.temporal.io/) · [Trigger.dev 文档](https://trigger.dev/docs) · [PydanticAI 文档](https://pydantic.dev/docs/ai/) · [RPE-Harness 2.4.1 发布说明](docs/releases/2.4.1.md)。原表中的 "TrueForge" 条目因无法找到可核验的版本与来源已移除。
+来源（访问于 2026-12-16）：[LangGraph 文档](https://docs.langchain.com/oss/python/langgraph/overview) · [Temporal 文档](https://docs.temporal.io/) · [Trigger.dev 文档](https://trigger.dev/docs) · [PydanticAI 文档](https://pydantic.dev/docs/ai/) · [RPE-Harness 2.4.1 发布说明](docs/releases/2.4.1.zh-CN.md)。原表中的 "TrueForge" 条目因无法找到可核验的版本与来源已移除。
 
 ---
 
 ## 📊 五组历史测试
 
-2026-11-27 的[小文件测试](reports/v1.18.0/c3-multimodel-comparison/README.md)包含两项文件处理和两项边界检查。五组运行中，两条路径均通过 20/20 项检查。下表列出各次运行的用量。
+> **历史数据。** 下表保留 2026-11-27 的 `v1.18.0` 与 `v2.3.2` 记录。本次修订未重跑模型；C3 记录没有归档原始提示、原始回复与响应模型身份。这些数字是带有上述限制的历史记录，不是当前性能主张。
 
-| 模型 | 接入形态 | RPE 通过率 | 原生通过率 | RPE 用量 | 原生用量 | 降幅 |
+### C3 小文件对照（`v1.18.0`–`v1.19.0`，2026-11-27）
+
+2026-11-27 的[小文件测试](reports/v1.18.0/c3-multimodel-comparison/README.md)每个模型包含 4 项受控任务：**2 项正向确定性执行任务**（`dispatch-tabs` CSV 变换与 `json-lexical-minify`）和 **2 项负例边界探针**（`pending-account-key` 与 `conflicting-sources`）。五次模型运行中，两条路径每个模型均通过 4/4 项检查（合计 20/20），通过数本身不具备区分度。拆分后的数字由未改动的 `results.json` 重算，见[更正说明](reports/v1.18.0/c3-multimodel-comparison/correction.json)。
+
+**正向任务（2 项；默认降幅）。** 默认降幅只覆盖两项正向执行任务。此前合并两种任务的降幅混入了两个零 token 探针（例如 MiMo 的 `−64.4%` = 309/869 token），只保留在历史 `results.json` 与历史报告中，不再作为默认口径。
+
+| 模型 | 接入形态 | RPE 通过率 | 原生通过率 | RPE 用量 | 原生用量 | 降幅（正向任务） |
 | :--- | :--- | :---: | :---: | ---: | ---: | ---: |
-| **`mimo-v2.6-pro`**（Xiaomi） | 原始 API | **4/4** | 4/4 | **309 tok** | 869 tok | **−64.4%** |
-| **`deepseek-chat`**（DeepSeek） | 原始 API | **4/4** | 4/4 | **219 tok** | 541 tok | **−59.5%** |
-| **`qwen4-max`**（Alibaba 千问） | 原始 API | **4/4** | 4/4 | **362 tok** | 885 tok | **−59.1%** |
-| **`gpt-6.1-sol`**（OpenAI） | `codex-cli` Agent 外壳 | **4/4** | 4/4 | **28,156 tok** | 88,086 tok | **−68.0%** |
-| **`Gemini`**（Google） | Antigravity 子代理 | **4/4** | 4/4 | **159 chars** *(仅 2 次调用)* | 203 chars *(4 次调用)* | **−21.7% 字符** *(底层 token 未暴露)* |
+| **`qwen4-max`**（Alibaba 千问） | 原始 API | **2/2** | 2/2 | **362 tok** | 575 tok | **−37.0%** |
+| **`mimo-v2.6-pro`**（Xiaomi） | 原始 API | **2/2** | 2/2 | **309 tok** | 589 tok | **−47.5%** |
+| **`deepseek-chat`**（DeepSeek） | 原始 API | **2/2** | 2/2 | **219 tok** | 364 tok | **−39.8%** |
+| **`gpt-6.1-sol`**（OpenAI） | `codex-cli` Agent 外壳 | **2/2** | 2/2 | **28,156 tok** | 51,001 tok | **−44.8%** |
+| **`Gemini`**（Google） | Antigravity 子代理 | **2/2** | 2/2 | **159 chars** *(2 次调用)* | 157 chars *(2 次调用)* | **+1.3% 字符** *(底层 token 未暴露)* |
 
-### `v2.3.2` 历史测试 · 七步对照与三项额外检查
+**负例探针（2 项；RPE 本地拦截）。** 两个探针中，RPE 的 C2 来源解析在本机返回 `needs_user` / `conflict`，**0 次模型调用、0 token**；原生路径调用模型，但也通过了两项探针。
 
-2026-11-27 的五组测试覆盖 SQLite 导出、CSV 去重与过滤、JSON 修改与压缩、环境文件修改和来源冲突检查。按各自的判定规则，七项共同步骤中，直出通过 **24/35**，RPE 通过 **35/35**。模型名链接到原始记录。
+| 模型 | 接入形态 | RPE 通过率 | 原生通过率 | RPE 用量 | 原生用量 |
+| :--- | :--- | :---: | :---: | ---: | ---: |
+| **`qwen4-max`**（Alibaba 千问） | 原始 API | **2/2** | 2/2 | **0 次调用 · 0 tok** | 310 tok |
+| **`mimo-v2.6-pro`**（Xiaomi） | 原始 API | **2/2** | 2/2 | **0 次调用 · 0 tok** | 280 tok |
+| **`deepseek-chat`**（DeepSeek） | 原始 API | **2/2** | 2/2 | **0 次调用 · 0 tok** | 177 tok |
+| **`gpt-6.1-sol`**（OpenAI） | `codex-cli` Agent 外壳 | **2/2** | 2/2 | **0 次调用 · 0 tok** | 37,085 tok |
+| **`Gemini`**（Google） | Antigravity 子代理 | **2/2** | 2/2 | **0 次调用 · 0 字符** | 46 字符 *(2 次调用)* |
+
+**如何读表。**
+
+- **2 正例 + 2 负例探针。** 两个负例探针只测试缺失或冲突来源的本地拒绝；两条路径按各自规则均为 4/4，因此公布的 20/20 全绿在探针上没有区分度。探针中 RPE 不调用模型、不消耗 token，原生路径则消耗了 token 或输出字符。
+- **接入口径。** Codex CLI 的 token 统计包含完整的 CLI 系统提示、工具定义与启动开销，只能在同一外壳内纵向对比，不能与原始 Chat API 的绝对值混比。Gemini 经 Antigravity 子代理未暴露底层 token 用量，只记录输出字符数与调用次数；在正向任务上 RPE 反而多出 2 个输出字符（+1.3%），并非降幅。
+- **不可外推。** 以上是 2026-11-27 的 `v1.18.0`–`v1.19.0` 历史记录，输入为小规模受控任务（6 行 CSV / 7 行 JSON），未归档原始提示、回复、响应模型身份或 `scoring_version`。不能外推到会话成本、服务商计费或大规模多小时无人值守任务。
+
+### `v2.3.2` 历史测试 · **historical scoring** · 七步对照与三项额外检查
+
+> **historical scoring（历史评分口径）。** 这些记录使用先于 `independent-seed/v2` 的历史评分规则；新版评分器在实验之后才引入独立参照。原始 JSON 保留遗留字段 `wall_time_speedup_x`，它表示 7 步直出与 10 步 RPE 的耗时比，并非七步加速比；[v2.3.2 更正记录](reports/v2.3.2/long-horizon-benchmark/correction.json)记录了该口径与缺失的响应模型/评分版本信息，未改动历史字节。
+
+2026-11-27 的五次模型运行覆盖 SQLite 导出、CSV 去重与过滤、JSON 修改与压缩、环境文件修改和来源冲突检查。按各自的判定规则，七项共同步骤中，直出通过 **24/35**，RPE 通过 **35/35**。模型名链接到原始记录。
 
 | 模型与入口 | 直出通过 | RPE 通过 | 直出未通过的步骤 | 直出用量 → RPE 用量 | 降幅 |
 | :--- | ---: | ---: | :--- | ---: | ---: |
@@ -130,7 +154,7 @@ flowchart LR
 
 **如何读表。** [当时的脚本](https://github.com/Audrey-cn/rpe-harness/blob/b8719731151d5d581fc8d846cdf1f2ae015be516/scripts/long_horizon_benchmark.py)用 RPE 文件核对部分直出结果，两条路径的提示与判定标准不同。RPE 在 JSON 压缩和冲突检查时无需调用模型。Codex CLI 的统计包含启动提示和工具定义，Gemini 仅提供输出字符数。每行只能按该次运行理解，无法据此预测日常成本或独立准确率。
 
-**另计的三项检查。** 仅 RPE 测试了破坏性 SQL 拦截、过期确认与取消、MCP 与本地审批台联动，共通过 **15/15**。历史耗时比较包含这三步。[完整报告与勘误](reports/v2.3.2/long-horizon-benchmark/README.md)保留原始耗时并解释与[新版评分脚本](https://github.com/Audrey-cn/rpe-harness/blob/db60cffb6fbe48f69d8e85e884440083eb441914/scripts/long_horizon_benchmark.py#L597-L620)的区别。
+**另计的三项检查。** 仅 RPE 测试了破坏性 SQL 拦截、过期确认与取消、MCP 与本地审批台联动，共通过 **15/15**。历史耗时比较包含这三步。[完整报告与勘误](reports/v2.3.2/long-horizon-benchmark/README.md)保留原始耗时并解释与[新版 `independent-seed/v2` 评分脚本](https://github.com/Audrey-cn/rpe-harness/blob/db60cffb6fbe48f69d8e85e884440083eb441914/scripts/long_horizon_benchmark.py#L597-L620)的区别。
 
 ---
 
@@ -138,7 +162,7 @@ flowchart LR
 
 ### 1. 安装（Linux / macOS / Windows 通用）
 
-使用 Python 3.11 或更高版本，在虚拟环境中安装 [`v2.4.1` 正式版](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1)。升级前请阅读[备份与回退说明](docs/releases/2.4.1.md)，回退至原发行版 `v2.3.2` 需使用升级前快照。
+使用 Python 3.11 或更高版本，在虚拟环境中安装 [`v2.4.1` 正式版](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1)。升级前请阅读[备份与回退说明](docs/releases/2.4.1.zh-CN.md)，回退至原发行版 `v2.3.2` 需使用升级前快照。
 
 **PyPI 状态：** `rpe-harness` **尚未发布到 PyPI**——在首次确认发布前不要依赖 `pip install rpe-harness`。发布工作流已按 TestPyPI → PyPI OIDC Trusted Publishing 准备（含 attestations、无长期令牌），但实际发布仍需要仓库 environments/Trusted Publisher 配置与明确确认。在此之前请使用下方 GitHub Release wheel；2.5 发布后首选命令为 `python -m pip install rpe-harness==2.5.0`（具体版本在发布时确定）。
 
@@ -149,7 +173,7 @@ python -m pip install https://github.com/Audrey-cn/rpe-harness/releases/download
 rpe-harness host capabilities
 ```
 
-确认返回的 JSON 中有 `"version": "2.4.1"`，并查看 `contract_readiness`。跟着[本地 JSON 示例](docs/host-selected-delivery.md#试用-cli)完成提案、审批和验收，无需模型密钥。压缩后应保留编号 `"0041"` 和数值 `1.00e+2`。
+确认返回的 JSON 中有 `"version": "2.4.1"`，并查看 `contract_readiness`。跟着[本地 JSON 示例](docs/host-selected-delivery.zh-CN.md#试用-cli)完成提案、审批和验收，无需模型密钥。压缩后应保留编号 `"0041"` 和数值 `1.00e+2`。
 
 如需从源码开发，在独立环境中执行以下命令。
 
@@ -250,7 +274,7 @@ DEFAULT_REGISTRY.register(ContractPlugin(
 
 ### 4. 从 Python（`HostAPI`）接入
 
-可直接用明确的 CSV 去重或 JSON 排版指令和已选文件创建待确认提案。见[隔离 CLI 示例和 Python 接口](docs/host-selected-delivery.md)。审批和执行仍由宿主分开处理。
+可直接用明确的 CSV 去重或 JSON 排版指令和已选文件创建待确认提案。见[隔离 CLI 示例和 Python 接口](docs/host-selected-delivery.zh-CN.md)。审批和执行仍由宿主分开处理。
 
 ```python
 from rpe_harness.host_api import HostAPI, TrustedHostAction
@@ -335,15 +359,21 @@ const res = await trustedActions.executeTask({
 | 内容 | 链接 |
 | :--- | :--- |
 | 英文主首页 | [README.md](README.md) |
-| 架构设计记录（1.6，历史） | [docs/architecture.md](docs/architecture.md) |
-| 本地 JSON 原文与已选文件交付示例 | [docs/host-selected-delivery.md](docs/host-selected-delivery.md) |
-| 故障排查：状态码、退出码与恢复 | [docs/troubleshooting.md](docs/troubleshooting.md) |
-| 能力目录与寻址（研究预览） | [docs/capability-addressing.md](docs/capability-addressing.md) |
-| MCSI 规范（研究预览） | [docs/mcsi-spec.md](docs/mcsi-spec.md) |
-| 阿卡夏（Progenitor）资产融合设计 | [docs/fusion.md](docs/fusion.md) |
+| 贡献指南、本地开发与 PR 清单 | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| 安全政策与披露 | [SECURITY.md](SECURITY.md) |
+| 发布说明索引 | [CHANGELOG.md](CHANGELOG.md) · [docs/releases/2.4.1.zh-CN.md](docs/releases/2.4.1.zh-CN.md) |
+| 证据策略（append-only） | [reports/EVIDENCE_POLICY.md](reports/EVIDENCE_POLICY.md) |
+| 架构设计记录（1.6，历史，[ZH]） | [docs/architecture.md](docs/architecture.md) |
+| 本地 JSON 原文与已选文件交付示例（[ZH]） | [docs/host-selected-delivery.zh-CN.md](docs/host-selected-delivery.zh-CN.md) · [English](docs/host-selected-delivery.md) |
+| 故障排查：状态码、退出码与恢复（[ZH]） | [docs/troubleshooting.md](docs/troubleshooting.md) |
+| 能力目录与寻址（研究预览，[ZH]） | [docs/capability-addressing.zh-CN.md](docs/capability-addressing.zh-CN.md) · [English](docs/capability-addressing.md) |
+| MCSI 规范（研究预览，[ZH]） | [docs/mcsi-spec.md](docs/mcsi-spec.md) |
+| 阿卡夏（Progenitor）资产融合设计（[ZH]） | [docs/fusion.md](docs/fusion.md) |
+| 历史计划与规格（归档，[ZH]） | [docs/superpowers/README.md](docs/superpowers/README.md) |
+| Hermes 原生插件接入 | [integrations/hermes/README.zh-CN.md](integrations/hermes/README.zh-CN.md) · [English](integrations/hermes/README.md) |
 | Node.js 通用宿主桥接参考与端到端测试 | [integrations/dsh/README.md](integrations/dsh/README.md) |
-| 五大家族真实 C3 对照报告 | [reports/v1.18.0/c3-multimodel-comparison/README.md](reports/v1.18.0/c3-multimodel-comparison/README.md) |
-| `v1.15.3` 真实 Hermes XLSX 实测报告 | [reports/v1.15.3/1.15.3兼容与复验.md](reports/v1.15.3/1.15.3兼容与复验.md) |
+| 五大家族真实 C3 对照报告（[ZH]） | [reports/v1.18.0/c3-multimodel-comparison/README.md](reports/v1.18.0/c3-multimodel-comparison/README.md) |
+| `v1.15.3` 真实 Hermes XLSX 实测报告（[ZH]） | [reports/v1.15.3/1.15.3兼容与复验.md](reports/v1.15.3/1.15.3兼容与复验.md) |
 | 许可证 | [MIT](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md) |
 
 ---

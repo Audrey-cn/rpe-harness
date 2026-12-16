@@ -1,0 +1,27 @@
+{
+  "schema": "rpe.prospective-engineering/v1",
+  "protocol": "prospective-engineering-20",
+  "protocol_json_sha256": "1df4fb1503d9e1dd9ad97bdc9c6e6ad332cf53fe5b07ac62101618ed9e37de8c",
+  "registered_at_utc": "2026-12-03T05:37:25Z",
+  "capacity": 20,
+  "enrolled": 0,
+  "completed": 0,
+  "status": "0/20",
+  "as_of": "2026-12-16",
+  "note": "Formal prospective registry remains empty (0 enrolled, 0 completed of 20). Synthetic engineering-stress and simulated-approval runs are reported separately and never count toward the 20 natural work orders.",
+  "sources": [
+    "this-chat",
+    "Audrey-cn/rpe-harness",
+    "Audrey-cn/universal-agent-embedding-kit"
+  ],
+  "arms": {
+    "old": {
+      "rpe": "c5da3c4b7504d24ec26b4057206d6d9853ad0998",
+      "uaek": "9b063ef4c9933b6479eff180abd09d1f865afd8c"
+    },
+    "current": {
+      "rpe": "f82985ed689ac13404b7eb16ebdb3cdefbf348d3",
+      "uaek": "d3f06133a8da3f56c9fe1bd50c073d94a5e7c704"
+    }
+  }
+}

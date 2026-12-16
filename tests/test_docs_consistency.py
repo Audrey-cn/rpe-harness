@@ -89,7 +89,8 @@ def test_positioning_metadata_is_consistent():
 
 
 def test_research_preview_markers_and_historical_architecture():
-    assert "研究预览" in _read(ROOT / "docs/capability-addressing.md")
+    assert "Research Preview" in _read(ROOT / "docs/capability-addressing.md")
+    assert "研究预览" in _read(ROOT / "docs/capability-addressing.zh-CN.md")
     assert "研究预览" in _read(ROOT / "docs/mcsi-spec.md")
     architecture = _read(ROOT / "docs/architecture.md")
     assert "历史文档" in architecture

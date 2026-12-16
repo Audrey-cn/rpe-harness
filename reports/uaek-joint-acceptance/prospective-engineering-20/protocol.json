@@ -1,0 +1,20 @@
+{
+  "intake_observed_start_utc": "2026-12-03T05:37:25.478518Z",
+  "timezone": "Asia/Shanghai",
+  "capacity": 20,
+  "sources": [
+    "this-chat",
+    "Audrey-cn/rpe-harness",
+    "Audrey-cn/universal-agent-embedding-kit"
+  ],
+  "arms": {
+    "old": {
+      "rpe": "c5da3c4b7504d24ec26b4057206d6d9853ad0998",
+      "uaek": "9b063ef4c9933b6479eff180abd09d1f865afd8c"
+    },
+    "current": {
+      "rpe": "f82985ed689ac13404b7eb16ebdb3cdefbf348d3",
+      "uaek": "d3f06133a8da3f56c9fe1bd50c073d94a5e7c704"
+    }
+  }
+}

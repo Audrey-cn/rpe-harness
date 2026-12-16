@@ -1,0 +1,48 @@
+name: Feature or contract proposal
+description: Propose a new ContractPlugin, host adapter improvement, or docs change
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What task or workflow is not covered today? Why is it in scope for a local verifiable execution and approval kernel?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Describe the behavior, inputs/outputs, failure behavior, and how verification would work independently.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - ContractPlugin / capability
+        - Host adapter (DSH, Hermes, HostAPI)
+        - CLI / MCP / inbox
+        - Docs / benchmark evidence
+        - CI / release tooling
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Existing contracts, plain scripts, or host-native tools that could solve this instead.
+    validations:
+      required: false
+  - type: checkboxes
+    id: boundaries
+    attributes:
+      label: Boundaries
+      options:
+        - label: This does not route confirm/execute/cancel/handoff into MCP or model tools.
+          required: true
+        - label: I have read the non-goals and Honest Limits in README.
+          required: true

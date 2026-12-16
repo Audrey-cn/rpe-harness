@@ -17,16 +17,31 @@ build/
 # 成型的结论放 reports/ 与 memory。
 RPE推进计划/
 
-# 本机验收证据（单个目录 500 MB+），只在本机保留
-reports/uaek-joint-acceptance/
+# 本机验收证据（单个目录 500 MB+），只在本机保留；仅前瞻登记簿索引与 0/20 状态入库
+reports/uaek-joint-acceptance/*
+!reports/uaek-joint-acceptance/prospective-engineering-20/
+reports/uaek-joint-acceptance/prospective-engineering-20/*
+!reports/uaek-joint-acceptance/prospective-engineering-20/README.md
+!reports/uaek-joint-acceptance/prospective-engineering-20/protocol.json
+!reports/uaek-joint-acceptance/prospective-engineering-20/status.json
 reports/release-2.4.1/full.log
 reports/release-2.4.1/full-final.log
 
-# 本机内部工作稿，不对外发布
+# 本机内部工作稿，不对外发布；仅 replay README 链接所需最小输入入库
 .agent-briefs/
 docs/delivery-stage-todo.md
 reports/delivery-stage-2026-12-12/
-reports/engineering-stress-2026-12-12/
+reports/engineering-stress-2026-12-12/*
+!reports/engineering-stress-2026-12-12/PLAN.md
+!reports/engineering-stress-2026-12-12/stress.py
+!reports/engineering-stress-2026-12-12/faults/
+reports/engineering-stress-2026-12-12/faults/*
+!reports/engineering-stress-2026-12-12/faults/check.py
+!reports/engineering-stress-2026-12-12/joint/
+reports/engineering-stress-2026-12-12/joint/*
+!reports/engineering-stress-2026-12-12/joint/README.md
+!reports/engineering-stress-2026-12-12/joint/initial-results.json
+!reports/engineering-stress-2026-12-12/joint/results.json
 reports/selected-delivery-2026-12-12/
 scripts/compare_delivery_stage.py
 scripts/compare_selected_delivery.py
