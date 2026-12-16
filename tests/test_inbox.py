@@ -90,11 +90,32 @@ def test_inbox_web_server_enforces_loopback_and_csrf_and_executes(tmp_path: Path
         r_html = conn.getresponse()
         body = r_html.read().decode('utf-8')
         assert r_html.status == 200
-        assert 'Local Approval Inbox' in body
+        assert 'Pairing' in body and 'X-RPE-CSRF' not in body
 
         conn.request('GET', '/api/pending')
         r_list = conn.getresponse()
+        r_list.read()
+        assert r_list.status == 401
+
+        server.auth.issue_pairing_code('test-pairing-code')
+        conn.request('POST', '/api/pair', body=json.dumps({'code': 'test-pairing-code'}),
+                     headers={'Content-Type': 'application/json'})
+        r_pair = conn.getresponse()
+        paired = json.loads(r_pair.read().decode('utf-8'))
+        assert r_pair.status == 200 and paired['status'] == 'paired'
+        cookie = r_pair.getheader('Set-Cookie').split(';', 1)[0]
+        csrf = paired['csrf_token']
+
+        conn.request('GET', '/', headers={'Cookie': cookie})
+        r_dash = conn.getresponse()
+        dash = r_dash.read().decode('utf-8')
+        assert r_dash.status == 200
+        assert 'Local Approval Inbox' in dash and 'X-RPE-CSRF' in dash
+
+        conn.request('GET', '/api/pending', headers={'Cookie': cookie})
+        r_list = conn.getresponse()
         items = json.loads(r_list.read().decode('utf-8'))['pending']
+        assert r_list.status == 200
         assert len(items) == 1 and items[0]['operation_id'] == op['operation_id']
 
         # Missing CSRF must return 403
@@ -104,15 +125,16 @@ def test_inbox_web_server_enforces_loopback_and_csrf_and_executes(tmp_path: Path
             'digest': op['digest'],
             'generation': op['generation'],
         })
-        conn.request('POST', '/api/approve', body=payload, headers={'Content-Type': 'application/json'})
+        conn.request('POST', '/api/approve', body=payload,
+                     headers={'Content-Type': 'application/json', 'Cookie': cookie})
         r_forbid = conn.getresponse()
         r_forbid.read()
         assert r_forbid.status == 403
 
-        # Valid CSRF approves and executes
+        # Valid session cookie + CSRF approves and executes
         conn.request(
             'POST', '/api/approve', body=payload,
-            headers={'Content-Type': 'application/json', 'X-RPE-CSRF': server.csrf_token},
+            headers={'Content-Type': 'application/json', 'Cookie': cookie, 'X-RPE-CSRF': csrf},
         )
         r_ok = conn.getresponse()
         approved = json.loads(r_ok.read().decode('utf-8'))

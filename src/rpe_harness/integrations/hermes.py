@@ -65,6 +65,25 @@ _RAW_USAGE_FIELDS = _USAGE_FIELDS | frozenset({
 _HOOKS = ('on_session_start', 'pre_llm_call', 'post_llm_call', 'on_session_end',
           'on_session_finalize', 'pre_tool_call', 'post_tool_call', 'pre_api_request',
           'post_api_request', 'api_request_error')
+_SPOOL_SCHEMA_VERSION = 1
+MAX_SPOOL_LINE_BYTES = 16 * 1024
+MAX_SPOOL_BYTES = 4 * 1024 * 1024
+MAX_SPOOL_LINES = 4096
+# Only non-authoritative observation/receipt kinds may cross the child spool.
+# confirmation/approval/state-transition events are constructed by the parent only.
+SPOOL_EVENT_KINDS = frozenset({
+    *_HOOKS,
+    'native_artifact_observation', 'native_cold_observation', 'native_helper_process_observation',
+    'rpe_task_received', 'rpe_task_returned',
+    'rpe_skill_rpc_received', 'rpe_skill_api_checked', 'rpe_skill_discovered',
+    'rpe_skill_loaded', 'rpe_context_recovered',
+    'rpe_clean_understood',
+    'rpe_address_understood', 'rpe_address_resolved',
+    'rpe_review_arguments_received', 'rpe_review_arguments_checked', 'rpe_review_proposed',
+    'rpe_review_protocol_recovery', 'rpe_review_skill_restored',
+    'rpe_controller_task_received', 'rpe_controller_task_returned',
+})
+_SPOOL_KEYS = frozenset({'v', 'id', 'kind', 'source_event_id', 'received_at', 'metadata'})
 
 
 def _number(value: Any) -> bool:
@@ -162,31 +181,260 @@ def _metadata(payload: dict[str, Any]) -> dict[str, Any]:
     return saved
 
 
-class HostEventStore:
-    """Separate table in the Harness DB; no prompts, tool arguments or result bodies."""
+def _secure_event_ledger(db_path):
+    for suffix in ('', '-wal', '-shm', '-journal'):
+        try:
+            candidate = Path(str(db_path) + suffix)
+            info = os.lstat(candidate)
+            if not stat.S_ISLNK(info.st_mode) and stat.S_ISREG(info.st_mode) and stat.S_IMODE(info.st_mode) != 0o600:
+                os.chmod(candidate, 0o600)
+        except OSError:
+            pass
 
-    def __init__(self, path: str | Path):
+
+def _ensure_event_tables(db):
+    db.execute('PRAGMA journal_mode=WAL')
+    db.execute('''CREATE TABLE IF NOT EXISTS hermes_host_events (
+        id INTEGER PRIMARY KEY,
+        ingest_event_id TEXT NOT NULL UNIQUE,
+        source_event_id TEXT,
+        kind TEXT NOT NULL,
+        session_id TEXT,
+        received_at REAL NOT NULL,
+        metadata_json TEXT NOT NULL)''')
+    db.execute('CREATE INDEX IF NOT EXISTS hermes_events_session '
+               'ON hermes_host_events(session_id,id)')
+
+
+def _canonical_metadata(metadata):
+    return json.dumps(metadata, ensure_ascii=False, allow_nan=False, sort_keys=True,
+                      separators=(',', ':'))
+
+
+def _metadata_json(metadata):
+    return json.dumps(metadata, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
+
+
+def _parse_spool_line(raw):
+    """Strictly parse one bounded JSONL observation line; return (event, metadata_json) or None."""
+    if type(raw) is not bytes or len(raw) > MAX_SPOOL_LINE_BYTES:
+        return None
+    try:
+        text = raw.decode('utf-8')
+        value = json.loads(text, parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
+    except (UnicodeError, ValueError, TypeError, RecursionError):
+        return None
+    if type(value) is not dict or set(value) != _SPOOL_KEYS:
+        return None
+    if type(value['v']) is not int or value['v'] != _SPOOL_SCHEMA_VERSION:
+        return None
+    event_id = value['id']
+    if type(event_id) is not str or len(event_id) != 32 or any(c not in '0123456789abcdef' for c in event_id):
+        return None
+    kind = value['kind']
+    if type(kind) is not str or kind not in SPOOL_EVENT_KINDS:
+        return None
+    source_id = value['source_event_id']
+    if source_id is not None and (type(source_id) is not str or len(source_id) > 256):
+        return None
+    received = value['received_at']
+    if (type(received) not in (int, float) or not math.isfinite(received)
+            or received < 0 or received > 10 ** 12):
+        return None
+    metadata = value['metadata']
+    if type(metadata) is not dict:
+        return None
+    try:
+        filtered = _metadata(metadata)
+    except (TypeError, ValueError, KeyError, RecursionError):
+        return None
+    # Strict schema: no unknown keys, no coerced or mis-typed values.
+    if filtered != metadata:
+        return None
+    try:
+        encoded = _metadata_json(metadata)
+    except (TypeError, ValueError):
+        return None
+    event = {'ingest_event_id': event_id, 'source_event_id': source_id, 'kind': kind,
+             'received_at': received, **metadata}
+    return event, metadata, encoded
+
+
+def _read_spool_events(spool_path):
+    path = Path(spool_path)
+    events = []
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return events
+    if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_SPOOL_BYTES:
+        return events
+    try:
+        descriptor = os.open(path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
+        try:
+            raw = os.read(descriptor, MAX_SPOOL_BYTES + 1)
+        finally:
+            os.close(descriptor)
+    except OSError:
+        return events
+    if len(raw) > MAX_SPOOL_BYTES:
+        return events
+    for line in raw.split(b'\n')[:MAX_SPOOL_LINES]:
+        if not line:
+            continue
+        parsed = _parse_spool_line(line)
+        if parsed is not None:
+            events.append(parsed[0])
+    return events
+
+
+def ingest_host_spool(spool_path, db_path, *, max_bytes=MAX_SPOOL_BYTES,
+                      max_lines=MAX_SPOOL_LINES):
+    """Parent-only ingestion of child observations with strict schema and kind allowlist."""
+    result = {'accepted': 0, 'duplicates': 0, 'rejected': 0, 'errors': []}
+
+    def reject(reason):
+        result['rejected'] += 1
+        if len(result['errors']) < 32:
+            result['errors'].append(reason)
+
+    path = Path(spool_path)
+    try:
+        info = os.lstat(path)
+    except FileNotFoundError:
+        return result
+    except OSError:
+        reject('spool_unreadable')
+        return result
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+        reject('spool_not_regular_file')
+        return result
+    if info.st_size > max_bytes:
+        reject('spool_too_large')
+        return result
+    try:
+        descriptor = os.open(path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
+        try:
+            raw = os.read(descriptor, max_bytes + 1)
+        finally:
+            os.close(descriptor)
+    except OSError:
+        reject('spool_unreadable')
+        return result
+    if len(raw) > max_bytes:
+        reject('spool_too_large')
+        return result
+    db_path = Path(db_path)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    lines = raw.split(b'\n')
+    if lines and lines[-1] == b'':
+        lines.pop()
+    accepted_limit = max(0, int(max_lines))
+    with sqlite3.connect(db_path, timeout=10) as db:
+        _ensure_event_tables(db)
+        _secure_event_ledger(db_path)
+        for index, line in enumerate(lines):
+            if index >= accepted_limit:
+                reject('spool_line_limit_exceeded')
+                continue
+            parsed = _parse_spool_line(line)
+            if parsed is None:
+                reject('invalid_spool_line')
+                continue
+            event, metadata, encoded = parsed
+            existing = db.execute(
+                'SELECT kind,source_event_id,metadata_json FROM hermes_host_events '
+                'WHERE ingest_event_id=?', (event['ingest_event_id'],)).fetchone()
+            if existing is not None:
+                try:
+                    same = (existing[0] == event['kind'] and existing[1] == event['source_event_id']
+                            and _canonical_metadata(json.loads(existing[2])) ==
+                            _canonical_metadata(json.loads(encoded)))
+                except (TypeError, ValueError):
+                    same = False
+                if same:
+                    result['duplicates'] += 1
+                else:
+                    reject('replay_conflict')
+                continue
+            db.execute('INSERT INTO hermes_host_events '
+                       '(ingest_event_id,source_event_id,kind,session_id,received_at,metadata_json) '
+                       'VALUES(?,?,?,?,?,?)',
+                       (event['ingest_event_id'], event['source_event_id'], event['kind'],
+                        metadata.get('session_id'), event['received_at'], encoded))
+            result['accepted'] += 1
+    _secure_event_ledger(db_path)
+    return result
+
+
+class HostEventStore:
+    """Separate table in the Harness DB; no prompts, tool arguments or result bodies.
+
+    Inside the Hermes sandbox (RPE_HERMES_EVENT_SPOOL set), writes append strict
+    JSONL observation lines to the bounded spool instead of touching the ledger.
+    """
+
+    def __init__(self, path: str | Path, *, spool: str | Path | None = None):
         self.path = Path(path).expanduser().absolute()
+        if spool is None:
+            spool = os.environ.get('RPE_HERMES_EVENT_SPOOL') or None
+        self.spool = Path(spool).expanduser() if spool else None
+        if self.spool is not None:
+            if not self.spool.is_absolute():
+                raise ValueError('event spool path must be absolute')
+            return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
-            db.execute('PRAGMA journal_mode=WAL')
-            db.execute('''CREATE TABLE IF NOT EXISTS hermes_host_events (
-                id INTEGER PRIMARY KEY,
-                ingest_event_id TEXT NOT NULL UNIQUE,
-                source_event_id TEXT,
-                kind TEXT NOT NULL,
-                session_id TEXT,
-                received_at REAL NOT NULL,
-                metadata_json TEXT NOT NULL)''')
-            db.execute('CREATE INDEX IF NOT EXISTS hermes_events_session '
-                       'ON hermes_host_events(session_id,id)')
+            _ensure_event_tables(db)
+        _secure_event_ledger(self.path)
 
     def _connect(self):
         return sqlite3.connect(self.path, timeout=10)
 
+    def _record_spool(self, kind, payload):
+        if kind not in SPOOL_EVENT_KINDS:
+            raise ValueError('event kind is not an allowed observation')
+        metadata = _metadata(payload)
+        source_id = payload.get('source_event_id', payload.get('event_id'))
+        source_id = source_id if isinstance(source_id, str) and source_id else None
+        event_id = uuid.uuid4().hex
+        received_at = time.time()
+        line = {'v': _SPOOL_SCHEMA_VERSION, 'id': event_id, 'kind': kind,
+                'source_event_id': source_id, 'received_at': received_at, 'metadata': metadata}
+        try:
+            encoded = json.dumps(line, ensure_ascii=False, allow_nan=False,
+                                 separators=(',', ':')).encode('utf-8')
+        except (TypeError, ValueError) as error:
+            raise ValueError('spool observation is not strict JSON') from error
+        if len(encoded) > MAX_SPOOL_LINE_BYTES:
+            raise ValueError('spool observation exceeds line limit')
+        if len(encoded) + 1 > MAX_SPOOL_BYTES:
+            raise ValueError('spool exceeds total size limit')
+        try:
+            existing = os.lstat(self.spool)
+        except FileNotFoundError:
+            existing = None
+        except OSError as error:
+            raise ValueError('spool path is unavailable') from error
+        if existing is not None:
+            if not stat.S_ISREG(existing.st_mode) or stat.S_ISLNK(existing.st_mode):
+                raise ValueError('spool must be a regular file')
+            if existing.st_size + len(encoded) + 1 > MAX_SPOOL_BYTES:
+                raise ValueError('spool exceeds total size limit')
+        descriptor = os.open(self.spool, os.O_WRONLY | os.O_CREAT | os.O_APPEND |
+                             getattr(os, 'O_NOFOLLOW', 0), 0o600)
+        try:
+            os.write(descriptor, encoded + b'\n')
+        finally:
+            os.close(descriptor)
+        return {'ingest_event_id': event_id, 'source_event_id': source_id,
+                'kind': kind, 'received_at': received_at, **metadata}
+
     def record(self, kind: str, payload: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(kind, str) or not kind or not isinstance(payload, dict):
             raise ValueError('event kind and payload object are required')
+        if self.spool is not None:
+            return self._record_spool(kind, payload)
         metadata = _metadata(payload)
         source_id = payload.get('source_event_id', payload.get('event_id'))
         source_id = source_id if isinstance(source_id, str) and source_id else None
@@ -208,10 +456,26 @@ class HostEventStore:
         if session_id is not None:
             query += ' WHERE session_id=?'
             params = (session_id,)
-        with self._connect() as db:
-            rows = db.execute(query + ' ORDER BY id', params).fetchall()
-        return [{'ingest_event_id': row[0], 'source_event_id': row[1], 'kind': row[2],
-                 'received_at': row[3], **json.loads(row[4])} for row in rows]
+        rows = []
+        if self.path.exists():
+            try:
+                with self._connect() as db:
+                    rows = db.execute(query + ' ORDER BY id', params).fetchall()
+            except sqlite3.Error:
+                if self.spool is None:
+                    raise
+        events = [{'ingest_event_id': row[0], 'source_event_id': row[1], 'kind': row[2],
+                   'received_at': row[3], **json.loads(row[4])} for row in rows]
+        if self.spool is not None:
+            seen = {event['ingest_event_id'] for event in events}
+            for event in _read_spool_events(self.spool):
+                if event['ingest_event_id'] in seen:
+                    continue
+                if session_id is not None and event.get('session_id') != session_id:
+                    continue
+                events.append(event)
+                seen.add(event['ingest_event_id'])
+        return events
 
 
 def _workspace_path(value: Any, workspace: Path) -> str:

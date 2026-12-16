@@ -1,8 +1,11 @@
 """Bounded concurrent loopback HTTP service sharing the durable runtime."""
 from __future__ import annotations
 
+import hmac
 import json
+from pathlib import Path
 import socket
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -13,6 +16,13 @@ from .runtime import HarnessRuntime, BUILTIN_IDS
 from .storage import EventConflict
 
 MAX_BODY = 1_048_576
+_WRITE_PATHS = frozenset({'/run', '/events', '/reload', '/skills/state', '/usage', '/intent/prepare'})
+
+
+def read_write_token_file(path):
+    """Experimental write bearer token from a private 0600 regular file."""
+    from .storage import read_private_secret_file
+    return read_private_secret_file(path, min_length=16)
 
 
 class APIError(ValueError):
@@ -24,11 +34,25 @@ class APIError(ValueError):
 class HarnessHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address, runtime, request_timeout, catalog_root=None, skill_snapshot_id=None):
+    def __init__(self, address, runtime, request_timeout, catalog_root=None, skill_snapshot_id=None,
+                 *, enable_write=False, write_token=None, workspace=None):
         self.runtime = runtime
         self.request_timeout = request_timeout
         self.catalog_root = catalog_root
         self.skill_snapshot_id = skill_snapshot_id
+        self.write_enabled = bool(enable_write)
+        self.write_token = None
+        self.workspace = None
+        if self.write_enabled:
+            if type(write_token) is not str or len(write_token) < 16:
+                raise ValueError('--enable-write requires a bearer token of at least 16 characters')
+            if not isinstance(workspace, (str, Path)) or not str(workspace):
+                raise ValueError('--enable-write requires --workspace')
+            root = Path(workspace).expanduser()
+            if not root.is_dir():
+                raise ValueError('write workspace must be an existing directory')
+            self.write_token = write_token
+            self.workspace = str(root.resolve())
         self._unified_catalog = None
         self.slots = threading.BoundedSemaphore(32)
         super().__init__(address, HarnessHandler)
@@ -87,9 +111,73 @@ class HarnessHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         self._dispatch(True)
 
+    @staticmethod
+    def _is_write_path(path):
+        return path in _WRITE_PATHS or (
+            path.startswith('/runs/') and path.endswith('/cancel') and path.count('/') == 3)
+
+    def _authorize_write(self):
+        server = self.server
+        if not getattr(server, 'write_enabled', False):
+            raise APIError(403, 'write endpoints are disabled by default; start with --enable-write, '
+                                '--workspace and a bearer token')
+        token = getattr(server, 'write_token', None)
+        if not isinstance(token, str) or not token:
+            raise APIError(403, 'write endpoints are disabled: bearer token not configured')
+        header = self.headers.get('Authorization', '')
+        if not isinstance(header, str) or not header.startswith('Bearer '):
+            raise APIError(401, 'bearer token required for write endpoints')
+        if not hmac.compare_digest(header.encode('utf-8'), ('Bearer ' + token).encode('utf-8')):
+            raise APIError(401, 'invalid bearer token')
+
+    def _validate_write_workspace(self, path, body):
+        workspace = getattr(self.server, 'workspace', None)
+        if not isinstance(workspace, str) or not workspace:
+            raise APIError(403, 'write workspace restriction is not configured')
+        root = Path(workspace)
+
+        def within(value):
+            if not isinstance(value, str) or not value:
+                return False
+            candidate = Path(value).expanduser()
+            if not candidate.is_absolute():
+                candidate = root / candidate
+            try:
+                resolved = candidate.resolve()
+            except OSError:
+                return False
+            return resolved == root or resolved.is_relative_to(root)
+
+        if path == '/intent/prepare':
+            requested = body.get('workspace')
+            if not isinstance(requested, str) or not requested:
+                raise APIError(403, 'workspace is required for write requests')
+            try:
+                resolved = Path(requested).expanduser().resolve()
+            except OSError:
+                raise APIError(403, 'workspace path is invalid') from None
+            if resolved != root:
+                raise APIError(403, 'workspace is outside the configured write workspace')
+            extracted = body.get('extracted')
+            execution = extracted.get('execution') if isinstance(extracted, dict) else None
+            if isinstance(execution, dict):
+                for key in ('input_path', 'output_path'):
+                    if key in execution and not within(execution[key]):
+                        raise APIError(403, 'write path outside the configured workspace')
+            return
+        execution = body.get('execution')
+        if isinstance(execution, dict):
+            for key in ('input_path', 'output_path'):
+                if key in execution and not within(execution[key]):
+                    raise APIError(403, 'write path outside the configured workspace')
+
     def _dispatch(self, post):
         try:
             self._validate_request_origin(post=post)
+            if post:
+                path = unquote(urlsplit(self.path).path)
+                if self._is_write_path(path):
+                    self._authorize_write()
             if not post:
                 self.deadline.cancel()
             body = self._read_body() if post else None
@@ -142,6 +230,8 @@ class HarnessHandler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         path = unquote(url.path)
         rt = self.runtime
+        if body is not None and path in ('/run', '/events', '/intent/prepare'):
+            self._validate_write_workspace(path, body)
         if body is None:
             if path == '/capabilities':
                 with rt.lock:
@@ -314,8 +404,10 @@ class HarnessHandler(BaseHTTPRequestHandler):
 
 
 def create_server(runtime, host='127.0.0.1', port=18400, request_timeout=2,
-                  catalog_root=None, skill_snapshot_id=None):
-    return HarnessHTTPServer((host, port), runtime, request_timeout, catalog_root, skill_snapshot_id)
+                  catalog_root=None, skill_snapshot_id=None, *, enable_write=False,
+                  write_token=None, workspace=None):
+    return HarnessHTTPServer((host, port), runtime, request_timeout, catalog_root, skill_snapshot_id,
+                             enable_write=enable_write, write_token=write_token, workspace=workspace)
 
 
 def main(argv=None):
@@ -327,10 +419,39 @@ def main(argv=None):
     parser.add_argument('--data-dir')
     parser.add_argument('--catalog-root')
     parser.add_argument('--skill-snapshot-id')
+    parser.add_argument('--enable-write', action='store_true',
+                        help='experimental: enable write endpoints (requires bearer token and --workspace)')
+    parser.add_argument('--workspace', help='workspace root restricting enabled write endpoints')
+    parser.add_argument('--write-token-file',
+                        help='0600 regular file containing the bearer token for --enable-write')
     args = parser.parse_args(argv)
-    server = create_server(HarnessRuntime(data_dir=args.data_dir, db_path=args.db), args.host, args.port,
-                           catalog_root=args.catalog_root, skill_snapshot_id=args.skill_snapshot_id)
-    print(json.dumps({'listening': f'http://{args.host}:{server.server_port}', 'version': __version__}), flush=True)
+    runtime = HarnessRuntime(data_dir=args.data_dir, db_path=args.db)
+    if args.enable_write:
+        if not args.workspace:
+            parser.error('--enable-write requires --workspace')
+        workspace = Path(args.workspace).expanduser()
+        if not workspace.is_dir():
+            parser.error('--workspace must be an existing directory')
+        if args.write_token_file:
+            try:
+                token = read_write_token_file(args.write_token_file)
+            except ValueError as error:
+                parser.error(f'--write-token-file: {error}')
+        elif sys.stdin.isatty():
+            import getpass
+            token = getpass.getpass('Write bearer token: ').strip()
+            if len(token) < 16:
+                parser.error('write bearer token must be at least 16 characters')
+        else:
+            parser.error('--enable-write without a TTY requires --write-token-file (0600)')
+        server = create_server(runtime, args.host, args.port, catalog_root=args.catalog_root,
+                               skill_snapshot_id=args.skill_snapshot_id, enable_write=True,
+                               write_token=token, workspace=str(workspace.resolve()))
+    else:
+        server = create_server(runtime, args.host, args.port, catalog_root=args.catalog_root,
+                               skill_snapshot_id=args.skill_snapshot_id)
+    print(json.dumps({'listening': f'http://{args.host}:{server.server_port}', 'version': __version__,
+                      'write_enabled': bool(args.enable_write)}), flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -139,8 +139,8 @@ def recover_review_response(agent, *, effective_task_id, api_request_id, respons
 
 
 class ReviewWorkflowStore(WorkflowStore):
-    def __init__(self, path, *, skills=False):
-        super().__init__(path)
+    def __init__(self, path, *, skills=False, workflow_dir=None):
+        super().__init__(path, workflow_dir=workflow_dir)
         self.skills = skills
 
     def get(self, native, *, create=True):
@@ -278,12 +278,14 @@ def _argument_provenance(events, state, native, actual):
 
 
 def review_extension(db_path, workspace, *, raw, source_ref, catalog_root=None, snapshot_id=None,
-                     context_sources=None, review_profile=None):
+                     context_sources=None, review_profile=None, spool_path=None, workflow_dir=None):
     """Capture current prose in the parent; model arguments can supply only a draft."""
     from .hermes import HostEventStore
     from ..proposal import create_proposal
     directory = Path(workspace).resolve()
-    events, workflows = HostEventStore(db_path), ReviewWorkflowStore(db_path, skills=catalog_root is not None)
+    events = HostEventStore(db_path, spool=spool_path)
+    workflows = ReviewWorkflowStore(db_path, skills=catalog_root is not None,
+                                    workflow_dir=workflow_dir)
     catalog = _catalog(db_path, catalog_root, snapshot_id)
     from ..skill_catalog import SkillCatalog
     skills = SkillCatalog(db_path, catalog_root) if catalog_root else None

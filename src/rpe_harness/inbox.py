@@ -3,14 +3,24 @@
 Closes the MCP human-in-the-loop last mile: models draft proposals via MCP
 (`rpe_start_task`), and the human reviews and approves/cancels them out-of-band
 from this trusted host process.
+
+Web approval requires a one-time pairing code printed to the trusted TTY (or
+preset in a 0600 file for explicit headless operation) exchanged for an
+HttpOnly session cookie plus a per-session CSRF token. Loopback and CSRF alone
+are never authentication. An optional 0600 bearer token is experimental only
+(it protects against other OS users, not same-UID code) and is never counted as
+trusted human confirmation.
 """
 from __future__ import annotations
 
+import hmac
 import html
 import json
 import secrets
 import socket
 import sys
+import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -18,8 +28,10 @@ from urllib.parse import urlsplit
 
 from .host_api import HostAPI, TrustedHostAction
 from .runtime import default_db_path
+from .storage import read_private_secret_file
 
 _LOOPBACK_HOSTS = frozenset({'127.0.0.1', 'localhost', '::1'})
+_SESSION_COOKIE = 'rpe_inbox_session'
 
 
 def list_pending(api: HostAPI, *, owner: str | None = None) -> list[dict[str, Any]]:
@@ -133,6 +145,163 @@ def reject_operation(
     return api.cancel_task(operation_id, generation, owner=owner, reason=reason)
 
 
+class InboxAuth:
+    """One-time pairing codes, short-lived sessions and per-session CSRF tokens."""
+
+    def __init__(
+        self,
+        *,
+        owner: str | None = None,
+        pairing_code: str | None = None,
+        pairing_ttl: float = 120.0,
+        session_ttl: float = 3600.0,
+        max_attempts: int = 5,
+        rate_limit: int = 10,
+        rate_window: float = 60.0,
+        experimental_token: str | None = None,
+        clock=time.monotonic,
+    ) -> None:
+        if not 0 < float(pairing_ttl) <= 600:
+            raise ValueError('pairing TTL must be between 0 and 600 seconds')
+        if type(max_attempts) is not int or max_attempts < 1:
+            raise ValueError('max_attempts must be a positive integer')
+        if type(rate_limit) is not int or rate_limit < 1 or float(rate_window) <= 0:
+            raise ValueError('rate limit configuration is invalid')
+        if experimental_token is not None and (type(experimental_token) is not str or not experimental_token):
+            raise ValueError('experimental token must be nonempty text')
+        self.owner = owner
+        self.pairing_ttl = float(pairing_ttl)
+        self.session_ttl = float(session_ttl)
+        self.max_attempts = max_attempts
+        self.rate_limit = rate_limit
+        self.rate_window = float(rate_window)
+        self.experimental_token = experimental_token
+        self.clock = clock
+        self._lock = threading.Lock()
+        self._pairing_code: str | None = None
+        self._pairing_expires = 0.0
+        self._failures = 0
+        self._attempts: list[float] = []
+        self._sessions: dict[str, dict[str, Any]] = {}
+        if pairing_code is not None:
+            self.issue_pairing_code(pairing_code)
+
+    def issue_pairing_code(self, code: str | None = None) -> str:
+        value = secrets.token_urlsafe(12) if code is None else code
+        if type(value) is not str or not 8 <= len(value) <= 256:
+            raise ValueError('pairing code must be 8 to 256 characters')
+        with self._lock:
+            self._pairing_code = value
+            self._pairing_expires = self.clock() + self.pairing_ttl
+            self._failures = 0
+        return value
+
+    def _prune_sessions(self, now: float) -> None:
+        expired = [token for token, session in self._sessions.items() if session['expires'] <= now]
+        for token in expired:
+            del self._sessions[token]
+
+    def pair(self, code: Any) -> tuple[str, dict[str, Any] | None]:
+        with self._lock:
+            now = self.clock()
+            self._attempts = [stamp for stamp in self._attempts if now - stamp < self.rate_window]
+            if len(self._attempts) >= self.rate_limit:
+                return 'rate_limited', None
+            self._attempts.append(now)
+            if self._pairing_code is None:
+                return 'invalid', None
+            if now >= self._pairing_expires:
+                self._pairing_code = None
+                return 'invalid', None
+            if (type(code) is not str or
+                    not hmac.compare_digest(code.encode('utf-8'), self._pairing_code.encode('utf-8'))):
+                self._failures += 1
+                if self._failures >= self.max_attempts:
+                    self._pairing_code = None
+                return 'invalid', None
+            self._pairing_code = None
+            self._failures = 0
+            self._prune_sessions(now)
+            token = secrets.token_urlsafe(32)
+            session = {'token': token, 'csrf': secrets.token_urlsafe(24),
+                       'owner': self.owner, 'expires': now + self.session_ttl}
+            self._sessions[token] = session
+            return 'paired', session
+
+    def session_from_cookie(self, cookie_header: str | None) -> dict[str, Any] | None:
+        if not isinstance(cookie_header, str) or not cookie_header:
+            return None
+        presented = None
+        for part in cookie_header.split(';'):
+            name, _, value = part.strip().partition('=')
+            if name == _SESSION_COOKIE:
+                if presented is not None:
+                    return None
+                presented = value
+        if not presented:
+            return None
+        with self._lock:
+            session = self._sessions.get(presented)
+            if session is None:
+                return None
+            if session['expires'] <= self.clock():
+                del self._sessions[presented]
+                return None
+            return dict(session)
+
+    @staticmethod
+    def verify_csrf(session: dict[str, Any], provided: str | None) -> bool:
+        return (type(provided) is str and bool(provided) and
+                hmac.compare_digest(provided.encode('utf-8'), session['csrf'].encode('utf-8')))
+
+    def experimental_authorized(self, authorization: str | None) -> bool:
+        if self.experimental_token is None or not isinstance(authorization, str):
+            return False
+        expected = 'Bearer ' + self.experimental_token
+        return hmac.compare_digest(authorization.encode('utf-8'), expected.encode('utf-8'))
+
+
+def _render_pair_html() -> str:
+    return """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>RPE-Harness Local Approval Inbox - Pairing</title>
+<style>
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; background:#090d16; color:#f8fafc; padding:24px; }
+  .wrap { max-width:520px; margin:48px auto; border:1px solid #1e293b; border-radius:12px; padding:24px; background:#0f172a; }
+  input { width:100%; box-sizing:border-box; padding:10px; margin:12px 0; border-radius:8px; border:1px solid #334155; background:#060a12; color:#f8fafc; }
+  button { border:none; border-radius:8px; padding:9px 16px; font-weight:600; cursor:pointer; background:#22d3ee; color:#042f2e; }
+  .meta { font-family:ui-monospace,Menlo,monospace; font-size:12px; color:#94a3b8; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>RPE-Harness · Approval Inbox Pairing</h1>
+  <div class="meta">Enter the one-time pairing code shown in the trusted terminal.</div>
+  <input id="code" autocomplete="off" spellcheck="false" />
+  <button onclick="pair()">Pair this browser</button>
+  <div id="status" class="meta"></div>
+</div>
+<script>
+async function pair() {
+  const status = document.getElementById('status');
+  try {
+    const res = await fetch('/api/pair', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({code: document.getElementById('code').value.trim()})});
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    location.reload();
+  } catch (error) {
+    status.textContent = 'Pairing failed: ' + error.message;
+  }
+}
+</script>
+</body>
+</html>"""
+
+
 def _render_html(csrf_token: str, db_path: Path) -> str:
     escaped_db = html.escape(str(db_path))
     return f"""<!doctype html>
@@ -165,7 +334,7 @@ def _render_html(csrf_token: str, db_path: Path) -> str:
   <header>
     <div>
       <h1>⚡ RPE-Harness · Local Approval Inbox</h1>
-      <div class="meta">DB: {escaped_db} · Loopback-only · Trusted Host Authority</div>
+      <div class="meta">DB: {escaped_db} · Loopback-only · Paired Session</div>
     </div>
     <button onclick="refresh()" style="background:#1e293b;color:#e2e8f0">Refresh</button>
   </header>
@@ -256,12 +425,19 @@ setInterval(refresh, 3000);
 class InboxHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address: tuple[str, int], api: HostAPI, *, owner: str | None = None) -> None:
+    def __init__(self, address: tuple[str, int], api: HostAPI, *, owner: str | None = None,
+                 pairing_code: str | None = None, pairing_ttl: float = 120.0,
+                 session_ttl: float = 3600.0, max_attempts: int = 5,
+                 rate_limit: int = 10, rate_window: float = 60.0,
+                 experimental_token: str | None = None, clock=time.monotonic) -> None:
         if address[0] not in _LOOPBACK_HOSTS:
             raise ValueError('local approval inbox must bind to loopback only (127.0.0.1 / localhost / ::1)')
         self.api = api
         self.owner_filter = owner
-        self.csrf_token = secrets.token_urlsafe(24)
+        self.auth = InboxAuth(owner=owner, pairing_code=pairing_code, pairing_ttl=pairing_ttl,
+                              session_ttl=session_ttl, max_attempts=max_attempts,
+                              rate_limit=rate_limit, rate_window=rate_window,
+                              experimental_token=experimental_token, clock=clock)
         # Keep the requested name: binding localhost may resolve to 127.0.0.1.
         self.bind_host = address[0]
         self.address_family = socket.AF_INET6 if address[0] == '::1' else socket.AF_INET
@@ -313,10 +489,20 @@ class InboxHandler(BaseHTTPRequestHandler):
             return False
         return True
 
-    def _send_json(self, code: int, payload: Any) -> None:
+    def _send_json(self, code: int, payload: Any, headers: dict[str, str] | None = None) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode('utf-8')
         self.send_response(code)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Length', str(len(body)))
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _send_html(self, code: int, page: str) -> None:
+        body = page.encode('utf-8')
+        self.send_response(code)
+        self.send_header('Content-Type', 'text/html; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -330,18 +516,26 @@ class InboxHandler(BaseHTTPRequestHandler):
             raise ValueError('request body must be a JSON object')
         return data
 
+    def _session(self) -> dict[str, Any] | None:
+        auth = getattr(self.server, 'auth', None)
+        if auth is None:
+            return None
+        return auth.session_from_cookie(self.headers.get('Cookie'))
+
     def do_GET(self) -> None:
         if not self._trusted_request():
             return
         if self.path == '/':
-            page = _render_html(self.server.csrf_token, self.server.api.db_path).encode('utf-8')
-            self.send_response(200)
-            self.send_header('Content-Type', 'text/html; charset=utf-8')
-            self.send_header('Content-Length', str(len(page)))
-            self.end_headers()
-            self.wfile.write(page)
+            session = self._session()
+            if session is None:
+                self._send_html(200, _render_pair_html())
+                return
+            self._send_html(200, _render_html(session['csrf'], self.server.api.db_path))
             return
         if self.path == '/api/pending':
+            if self._session() is None:
+                self._send_json(401, {'error': 'pairing required'})
+                return
             self._send_json(200, {
                 'pending': list_pending(self.server.api, owner=self.server.owner_filter),
                 'recent': list_recent(self.server.api, owner=self.server.owner_filter),
@@ -352,35 +546,68 @@ class InboxHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         if not self._trusted_request(post=True):
             return
-        if self.headers.get('X-RPE-CSRF') != self.server.csrf_token:
-            self._send_json(403, {'error': 'missing or invalid CSRF token'})
-            return
         try:
+            if self.path == '/api/pair':
+                body = self._read_json()
+                status, session = self.server.auth.pair(body.get('code'))
+                if status == 'paired' and session is not None:
+                    cookie = (f'{_SESSION_COOKIE}={session["token"]}; HttpOnly; SameSite=Strict; '
+                              f'Path=/; Max-Age={int(self.server.auth.session_ttl)}')
+                    self._send_json(200, {'status': 'paired', 'csrf_token': session['csrf']},
+                                    headers={'Set-Cookie': cookie})
+                elif status == 'rate_limited':
+                    self._send_json(429, {'error': 'pairing rate limit exceeded; retry later'})
+                else:
+                    self._send_json(403, {'error': 'invalid, expired, or exhausted pairing code'})
+                return
+            session = self._session()
+            experimental = False
+            if session is None:
+                if self.server.auth.experimental_authorized(self.headers.get('Authorization')):
+                    experimental = True
+                else:
+                    self._send_json(401, {'error': 'pairing required'})
+                    return
+            elif not self.server.auth.verify_csrf(session, self.headers.get('X-RPE-CSRF')):
+                self._send_json(403, {'error': 'missing or invalid CSRF token'})
+                return
+            if self.path not in ('/api/approve', '/api/cancel'):
+                self._send_json(404, {'error': 'not found'})
+                return
             body = self._read_json()
+            owner = body.get('owner')
+            if not isinstance(owner, str) or not owner:
+                raise ValueError('owner must be nonempty text')
+            if self.server.owner_filter is not None and owner != self.server.owner_filter:
+                self._send_json(403, {'error': 'owner does not match this inbox filter'})
+                return
+            actor = 'local-inbox-experimental-token' if experimental else 'local-inbox-web'
             if self.path == '/api/approve':
                 res = approve_and_execute(
                     self.server.api,
                     operation_id=body['operation_id'],
-                    owner=body['owner'],
+                    owner=owner,
                     digest=body['digest'],
                     generation=int(body['generation']),
-                    actor='local-inbox-web',
+                    actor=actor,
                 )
-                self._send_json(200, res)
-                return
-            if self.path == '/api/cancel':
+            else:
                 res = reject_operation(
                     self.server.api,
                     operation_id=body['operation_id'],
-                    owner=body['owner'],
+                    owner=owner,
                     generation=int(body['generation']),
                     reason=body.get('reason') or 'rejected-in-web-inbox',
                 )
-                self._send_json(200, res)
-                return
-            self._send_json(404, {'error': 'not found'})
+            if experimental:
+                res = {**res, 'experimental_auth': True, 'trusted_human_confirmation': False}
+            self._send_json(200, res)
         except (KeyError, ValueError, TypeError) as exc:
             self._send_json(400, {'error': str(exc)})
+
+
+def _read_pairing_file(path: str) -> str:
+    return read_private_secret_file(path, min_length=8, max_bytes=4096)
 
 
 def register_inbox(subparsers) -> None:
@@ -394,15 +621,59 @@ def register_inbox(subparsers) -> None:
     inbox.add_argument('--web', action='store_true', help='launch zero-dep loopback Web Approval UI')
     inbox.add_argument('--host', default='127.0.0.1', help='loopback bind host (default 127.0.0.1)')
     inbox.add_argument('--port', type=int, default=18401, help='loopback bind port (default 18401)')
+    inbox.add_argument('--allow-headless', action='store_true',
+                       help='explicit no-TTY ops mode; authentication is still required')
+    inbox.add_argument('--pairing-file',
+                       help='0600 file with a preset short-TTL one-time pairing code (headless only)')
+    inbox.add_argument('--experimental-token-file',
+                       help='experimental 0600 bearer token file; NOT trusted human confirmation')
+    inbox.add_argument('--pairing-ttl', type=float, default=120.0,
+                       help='pairing code lifetime in seconds (max 600)')
 
 
 def dispatch_inbox(args) -> dict[str, Any] | int:
     db_path = Path(args.db) if args.db else default_db_path()
     api = HostAPI(db_path)
     if args.web:
-        server = InboxHTTPServer((args.host, args.port), api, owner=args.owner)
+        pairing_ttl = float(getattr(args, 'pairing_ttl', 120.0))
+        if not 0 < pairing_ttl <= 600:
+            print('pairing TTL must be between 0 and 600 seconds', file=sys.stderr)
+            return 2
+        experimental_token = None
+        experimental_file = getattr(args, 'experimental_token_file', None)
+        if experimental_file:
+            try:
+                experimental_token = read_private_secret_file(experimental_file, min_length=16)
+            except ValueError as error:
+                print(f'invalid experimental token file: {error}', file=sys.stderr)
+                return 2
+        interactive = sys.stdin.isatty() and sys.stdout.isatty()
+        preset_code = None
+        allow_headless = bool(getattr(args, 'allow_headless', False))
+        pairing_file = getattr(args, 'pairing_file', None)
+        if not interactive:
+            if not allow_headless:
+                print('no TTY: pass --allow-headless with --pairing-file (short TTL) or '
+                      '--experimental-token-file; refusing to start', file=sys.stderr)
+                return 2
+            if pairing_file:
+                try:
+                    preset_code = _read_pairing_file(pairing_file)
+                except ValueError as error:
+                    print(f'invalid pairing file: {error}', file=sys.stderr)
+                    return 2
+            elif experimental_token is None:
+                print('headless approval requires --pairing-file or --experimental-token-file; '
+                      'refusing to start', file=sys.stderr)
+                return 2
+        server = InboxHTTPServer((args.host, args.port), api, owner=args.owner,
+                                 pairing_code=preset_code, pairing_ttl=pairing_ttl,
+                                 experimental_token=experimental_token)
         url_host = f'[{args.host}]' if ':' in args.host else args.host
         print(f'RPE-Harness Local Approval Inbox listening on http://{url_host}:{server.server_port}/', flush=True)
+        if interactive:
+            code = server.auth.issue_pairing_code()
+            print(f'Pairing code: {code} (one-time, expires in {int(pairing_ttl)}s)', flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

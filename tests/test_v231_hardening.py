@@ -844,19 +844,25 @@ def _v231_seed_inbox(tmp_path, owner="alice", output="out.json"):
     return api, op
 
 
+def _v231_paired_inbox_server(api, *, owner_filter=None):
+    auth = inbox.InboxAuth(owner=owner_filter)
+    status, session = auth.pair(auth.issue_pairing_code("v231-pairing-code"))
+    assert status == "paired"
+    return SimpleNamespace(
+        server_address=("127.0.0.1", 18401),
+        server_port=18401,
+        csrf_token=session["csrf"],
+        auth=auth,
+        _test_cookie="rpe_inbox_session=" + session["token"],
+        api=api,
+        owner_filter=owner_filter,
+    )
+
+
 @pytest.fixture
 def v231_inbox_server(tmp_path):
     api, op = _v231_seed_inbox(tmp_path)
-    yield (
-        SimpleNamespace(
-            server_address=("127.0.0.1", 18401),
-            server_port=18401,
-            csrf_token="v231-token",
-            api=api,
-            owner_filter=None,
-        ),
-        op,
-    )
+    yield _v231_paired_inbox_server(api), op
 
 
 class _V231MemorySocket:
@@ -873,6 +879,9 @@ class _V231MemorySocket:
 
 def _v231_inbox_request(server, method, path="/", headers=None, body=None):
     headers = dict(headers or {})
+    cookie = getattr(server, "_test_cookie", None)
+    if cookie and "Cookie" not in headers:
+        headers["Cookie"] = cookie
     host = server.server_address[0]
     headers.setdefault("Host", f"{'[' + host + ']' if ':' in host else host}:{server.server_port}")
     raw_body = (body or "").encode()
@@ -1027,13 +1036,21 @@ def test_v231_inbox_ipv6_binding_and_cli_url(tmp_path, monkeypatch, capsys):
             pass
 
     monkeypatch.setattr(inbox, "InboxHTTPServer", V231FakeV6Server)
+    pairing_path = tmp_path / "pairing.txt"
+    pairing_path.write_text("v231-headless-pairing-code", encoding="utf-8")
+    os.chmod(pairing_path, 0o600)
+    pairing_value = str(pairing_path)
 
     class V231Args:
         db = str(tmp_path / "cli.sqlite")
         web, owner, host, port = True, None, "::1", 18401
+        allow_headless, pairing_file = True, pairing_value
+        pairing_ttl, experimental_token_file = 60.0, None
 
     assert inbox.dispatch_inbox(V231Args()) == 0
-    assert "http://[::1]:18401/" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "http://[::1]:18401/" in output
+    assert "Pairing code:" not in output
 
 
 def test_v231_inbox_javascript_reports_http_failure_and_recent_status(tmp_path):
@@ -1194,13 +1211,7 @@ def test_v231_inbox_recent_failed_receipt_and_owner_filter(tmp_path):
                     ),
                 ),
             )
-    server = SimpleNamespace(
-        server_address=("127.0.0.1", 18401),
-        server_port=18401,
-        csrf_token="token",
-        api=api,
-        owner_filter="alice",
-    )
+    server = _v231_paired_inbox_server(api, owner_filter="alice")
     status, _, raw = _v231_inbox_request(server, "GET", "/api/pending")
     assert status == 200
     data = json.loads(raw)

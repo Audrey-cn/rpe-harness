@@ -223,9 +223,6 @@ def sandbox_profile(write_roots, real_home, install_root=None, database=None, re
     roots = ' '.join('(subpath '+quote(Path(p).resolve())+')' for p in write_roots)
     if database:
         database = Path(database).resolve()
-        roots += ' ' + ' '.join('(literal '+quote(str(database)+suffix)+')'
-                                for suffix in ['', '-wal', '-shm', '-journal'])
-        roots += ' (subpath '+quote(database.parent / ('.'+database.name+'.leases'))+')'
     real_home = Path(real_home).resolve()
     private_files = [real_home / name for name in ('.env', 'auth.json', 'config.yaml')]
     if install_root:
@@ -289,6 +286,21 @@ def sandbox_profile(write_roots, real_home, install_root=None, database=None, re
         while any(cursor.is_relative_to(root) for root in write_paths):
             protected_ancestors.add(cursor)
             cursor=cursor.parent
+    if database:
+        # The authority ledger and its SQLite siblings are never child-writable,
+        # even when the database lives inside a writable workspace root.
+        database_files = [Path(str(database) + suffix) for suffix in ('', '-wal', '-shm', '-journal')]
+        leases = (database.parent / ('.' + database.name + '.leases')).resolve()
+        operations = (database.parent / ('.' + database.name + '.operations')).resolve()
+        protected_scope += '\n' + '\n'.join(
+            '(deny file-write* (literal ' + quote(path) + '))' for path in database_files)
+        protected_scope += '\n(deny file-write* (subpath ' + quote(leases) + '))'
+        protected_scope += '\n(deny file-write* (subpath ' + quote(operations) + '))'
+        for item in [*database_files, leases, operations]:
+            cursor = item.parent
+            while any(cursor.is_relative_to(root) for root in write_paths):
+                protected_ancestors.add(cursor)
+                cursor = cursor.parent
     protected_scope += '\n'+'\n'.join('(deny file-write* (literal '+quote(p)+'))'
                                       for p in sorted(protected_ancestors))
     return ('(version 1)\n(allow default)\n'
@@ -814,6 +826,11 @@ def run_hermes_session(prompt, workspace, db_path, *, tool_enabled, owner_root,
             json.dump(fixed_request,stream,ensure_ascii=False,allow_nan=False)
     for name in ['tmp', 'runtime', 'terminal-tmp']:
         (session_root / name).mkdir(mode=0o700)
+    spool_dir = session_root / 'spool'
+    spool_dir.mkdir(mode=0o700)
+    spool_path = spool_dir / 'events.jsonl'
+    workflow_dir = session_root / 'workflows'
+    workflow_dir.mkdir(mode=0o700)
     prompt_file = session_root / 'prompt.txt'
     prompt_file.write_text(prompt, encoding='utf-8')
     db_path = Path(db_path).resolve()
@@ -856,6 +873,8 @@ def run_hermes_session(prompt, workspace, db_path, *, tool_enabled, owner_root,
                 'RPE_HERMES_MAX_TASK_ATTEMPTS':str(max_task_attempts),
                 'RPE_HERMES_ERROR_PATH': str(session_root / 'observer-errors.jsonl'),
                 'RPE_HERMES_PROCESS_PATH': str(session_root / 'child-processes.jsonl'),
+                'RPE_HERMES_EVENT_SPOOL': str(spool_path),
+                'RPE_HERMES_WORKFLOW_DIR': str(workflow_dir),
                 'RPE_HARNESS_PYTHON': sys.executable, 'RPE_HARNESS_IMPORT_ROOT': str(import_root),
                 'PYTHONPATH': str(import_root)})
     if entry_mode == 'review':
@@ -912,26 +931,32 @@ def run_hermes_session(prompt, workspace, db_path, *, tool_enabled, owner_root,
             if entry_mode == 'skills':
                 from .hermes_skills import skill_extension
                 extension = skill_extension(db_path,workspace,catalog_root=catalog_root,
-                    snapshot_id=snapshot['snapshot_id'],context_sources=context_sources or [])
+                    snapshot_id=snapshot['snapshot_id'],context_sources=context_sources or [],
+                    spool_path=spool_path, workflow_dir=workflow_dir)
             if entry_mode == 'address':
                 from .hermes_address import address_extension
                 extension = address_extension(db_path,workspace,catalog_root=catalog_root,
                     snapshot_id=snapshot['snapshot_id'] if snapshot else None,
-                    source_ref='user_prompt:'+original_prompt_sha)
+                    source_ref='user_prompt:'+original_prompt_sha,
+                    spool_path=spool_path, workflow_dir=workflow_dir)
             if entry_mode == 'clean':
                 from .hermes_clean import clean_extension
                 extension = clean_extension(db_path, workspace, raw=prompt,
                     source_ref='user_prompt:' + original_prompt_sha, catalog_root=catalog_root,
-                    snapshot_id=snapshot['snapshot_id'] if snapshot else None)
+                    snapshot_id=snapshot['snapshot_id'] if snapshot else None,
+                    spool_path=spool_path, workflow_dir=workflow_dir)
             if entry_mode == 'review':
                 from .hermes_review import review_extension
                 extension = review_extension(db_path, workspace, raw=prompt,
                     source_ref='user_prompt:' + original_prompt_sha, catalog_root=catalog_root,
                     snapshot_id=snapshot['snapshot_id'] if snapshot else None,
                     context_sources=context_sources,
+                    spool_path=spool_path, workflow_dir=workflow_dir,
                     **({'review_profile': review_profile} if review_profile is not None else {}))
             broker_environment = broker_stack.enter_context(execution_broker(
-                db_path=db_path, workspace=workspace, python=sys.executable,extension=extension, review_auto=entry_mode == 'review'))
+                db_path=db_path, workspace=workspace, python=sys.executable,extension=extension,
+                review_auto=entry_mode == 'review', spool_path=spool_path,
+                workflow_dir=workflow_dir))
             env.update(broker_environment)
         with stdout_path.open('w') as output, stderr_path.open('w') as errors:
             with ExitStack() as inherited:
@@ -1036,6 +1061,9 @@ def run_hermes_session(prompt, workspace, db_path, *, tool_enabled, owner_root,
             external_executor_tracked_children=external_cleanup['tracked_children'],
             external_executor_remaining_children=external_cleanup['remaining_children'],
             errors=cleanup_errors)
+        from .hermes import ingest_host_spool
+        spool_ingest = ingest_host_spool(spool_path, db_path)
+        spool_rejected = int(spool_ingest.get('rejected', 0))
         observed_events = [e for e in event_store.list() if e['ingest_event_id'] not in previous_ids]
         partial.update(events=observed_events,
             session_id=next((e.get('session_id') for e in observed_events if e.get('session_id')), None))
@@ -1064,7 +1092,7 @@ def run_hermes_session(prompt, workspace, db_path, *, tool_enabled, owner_root,
                     for e in events)
         observer_error_path = session_root / 'observer-errors.jsonl'
         observer_errors = (len(observer_error_path.read_text().splitlines())
-                           if observer_error_path.exists() else 0)
+                           if observer_error_path.exists() else 0) + spool_rejected
         usage = aggregate_usage(events)
         if observer_errors:
             usage.update(coverage_complete=False, prompt_tokens=None, output_tokens=None,

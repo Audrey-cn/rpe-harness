@@ -126,7 +126,8 @@ def _validated_skill_request(body, database, *, review_auto=False):
 
 
 @contextmanager
-def execution_broker(*, db_path, workspace, python, request_timeout=120, extension=None, review_auto=False):
+def execution_broker(*, db_path, workspace, python, request_timeout=120, extension=None, review_auto=False,
+                     spool_path=None, workflow_dir=None):
     """Yield URL/token env entries; after exit ``env.cleanup`` verifies children."""
     database, directory, interpreter = Path(db_path), Path(workspace), Path(python)
     if (not database.is_absolute() or database != database.resolve()
@@ -283,10 +284,16 @@ def execution_broker(*, db_path, workspace, python, request_timeout=120, extensi
                 if closing.is_set():
                     return 503, {'error': {'code': 'broker_closed'}}
             try:
-                payload, controller, state = prepare_controller_execution(database, directory, body)
+                options = {}
+                if spool_path is not None:
+                    options['spool_path'] = spool_path
+                if workflow_dir is not None:
+                    options['workflow_dir'] = workflow_dir
+                payload, controller, state = prepare_controller_execution(
+                    database, directory, body, **options)
                 # The durable claim precedes all process/file effects. A crash
                 # closes this authority rather than risking a second publication.
-                CleanWorkflowStore(database).claim_controller(state)
+                CleanWorkflowStore(database, workflow_dir=workflow_dir).claim_controller(state)
                 receipt = HostEventStore(database).record('rpe_controller_task_received', controller)
                 from ..path_binding import BoundExecution
                 binding = BoundExecution.capture(payload, directory, temporary.name, controller['input_sha256'])
@@ -297,7 +304,8 @@ def execution_broker(*, db_path, workspace, python, request_timeout=120, extensi
                 result = envelope.get('result') if status == 200 else None
                 if type(result) is not dict:
                     result = {'status': 'failed', 'error': envelope.get('error', {'code': 'harness_protocol_error'})}
-                task = finish_controller_execution(database, state, receipt, result)
+                task = finish_controller_execution(database, state, receipt, result,
+                                                   workflow_dir=workflow_dir)
                 response = (200, {'result': task})
             except (PermissionError, OSError, sqlite3.Error):
                 response = (403, {'error': {'code': 'broker_controller_authority_invalid'}})
@@ -351,6 +359,14 @@ def execution_broker(*, db_path, workspace, python, request_timeout=120, extensi
                 if len(data) != length:
                     raise ValueError('incomplete JSON envelope')
                 body = json.loads(data, parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
+                if spool_path is not None:
+                    from .hermes import ingest_host_spool
+                    try:
+                        ingested = ingest_host_spool(spool_path, database)
+                    except (OSError, sqlite3.Error, ValueError):
+                        return self.reply(403, {'error': {'code': 'broker_spool_invalid'}})
+                    if ingested.get('rejected', 0):
+                        return self.reply(403, {'error': {'code': 'broker_spool_rejected'}})
                 if self.path == '/skill':
                     return self.reply(*skill_response(body))
                 if isinstance(body, dict) and 'controller' in body:

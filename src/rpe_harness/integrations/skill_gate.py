@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import Counter
 import hashlib
 import json
+import os
 from pathlib import Path
 import sqlite3
 
@@ -20,7 +21,29 @@ def _one(events, kind, native, tool=None):
     return rows[0]
 
 
-def _state(database, session_id):
+def _state(database, session_id, *, workflow_dir=None):
+    directory = workflow_dir if workflow_dir is not None else os.environ.get('RPE_HERMES_WORKFLOW_DIR')
+    if directory:
+        root = Path(directory)
+        matches = []
+        if root.is_dir():
+            for path in sorted(root.glob('*.json')):
+                try:
+                    info = os.lstat(path)
+                    if os.path.islink(path) or not os.path.isfile(path) or info.st_size > 256 * 1024:
+                        continue
+                    value = json.loads(path.read_text(encoding='utf-8'))
+                    state = value.get('state') if type(value) is dict else None
+                    if (type(state) is not dict or type(value.get('state_sha256')) is not str
+                            or digest_json(state) != value['state_sha256']):
+                        continue
+                except (OSError, ValueError, KeyError):
+                    continue
+                if state.get('session_id') == session_id:
+                    matches.append(state)
+        if len(matches) != 1:
+            raise ValueError('workflow_state_missing_or_ambiguous')
+        return matches[0]
     with sqlite3.connect(Path(database).resolve().as_uri() + '?mode=ro', uri=True) as db:
         rows = db.execute('SELECT state_json,state_sha256 FROM rpe_skill_workflows WHERE session_id=?',
                           (session_id,)).fetchall()

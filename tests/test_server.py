@@ -13,7 +13,9 @@ from rpe_harness.server import create_server
 @pytest.fixture
 def api(tmp_path):
     runtime = HarnessRuntime(db_path=tmp_path / 'runs.sqlite')
-    server = create_server(runtime, port=0, request_timeout=0.4)
+    server = create_server(runtime, port=0, request_timeout=0.4,
+                           enable_write=True, write_token='test-write-token',
+                           workspace=tmp_path)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield server.server_address, runtime
@@ -25,8 +27,9 @@ def api(tmp_path):
 def call(address, path, payload=None, *, raw=None):
     connection = http.client.HTTPConnection(*address, timeout=2)
     body = raw if raw is not None else json.dumps(payload) if payload is not None else None
-    connection.request('POST' if body is not None else 'GET', path, body,
-                       {'Content-Type': 'application/json'})
+    headers = {'Content-Type': 'application/json',
+               'Authorization': 'Bearer test-write-token'}
+    connection.request('POST' if body is not None else 'GET', path, body, headers)
     response = connection.getresponse()
     result = response.status, json.loads(response.read())
     connection.close()
@@ -102,7 +105,8 @@ def test_cross_origin_plain_post_cannot_change_skill_state(api):
     address, runtime = api
     connection = http.client.HTTPConnection(*address, timeout=2)
     connection.request('POST', '/skills/state', json.dumps({'skill_id': 'builtin/csv-deduplicate', 'enabled': False}),
-                       {'Origin': 'https://untrusted.example', 'Content-Type': 'text/plain'})
+                       {'Origin': 'https://untrusted.example', 'Content-Type': 'text/plain',
+                        'Authorization': 'Bearer test-write-token'})
     response = connection.getresponse()
     assert response.status == 403
     response.read()
@@ -113,7 +117,9 @@ def test_cross_origin_plain_post_cannot_change_skill_state(api):
 def test_plain_json_without_origin_is_rejected(api):
     address, _ = api
     connection = http.client.HTTPConnection(*address, timeout=2)
-    connection.request('POST', '/reload', '{}', {'Content-Type': 'text/plain'})
+    connection.request('POST', '/reload', '{}',
+                       {'Content-Type': 'text/plain',
+                        'Authorization': 'Bearer test-write-token'})
     response = connection.getresponse()
     assert response.status == 415
     response.read()

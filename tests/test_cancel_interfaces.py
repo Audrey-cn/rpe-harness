@@ -143,7 +143,9 @@ def test_cli_cancel_invalid_reason_does_not_cancel(tmp_path, reason):
 @pytest.fixture
 def api(tmp_path):
     runtime = HarnessRuntime(db_path=tmp_path / 'runs.sqlite')
-    server = create_server(runtime, port=0, request_timeout=0.3)
+    server = create_server(runtime, port=0, request_timeout=0.3,
+                           enable_write=True, write_token='test-write-token',
+                           workspace=tmp_path)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
@@ -158,7 +160,10 @@ def http(address, path, payload=None, *, raw=None, headers=None, method='POST'):
     connection = HTTPConnection(*address, timeout=3)
     body = raw if raw is not None else json.dumps(payload) if payload is not None else None
     try:
-        connection.request(method, path, body, headers or {'Content-Type': 'application/json'})
+        fields = {'Content-Type': 'application/json',
+                  'Authorization': 'Bearer test-write-token'}
+        fields.update(headers or {})
+        connection.request(method, path, body, fields)
         response = connection.getresponse()
         return response.status, json.loads(response.read())
     finally:
@@ -295,6 +300,7 @@ def test_http_cancel_reuses_length_and_size_guards(api, length, expected):
     with socket.create_connection(address, timeout=3) as connection:
         connection.sendall(
             (f'POST {path} HTTP/1.0\r\nHost: {address[0]}:{address[1]}\r\n'
+             'Authorization: Bearer test-write-token\r\n'
              f'Content-Length: {length}\r\n\r\n').encode())
         assert f' {expected} '.encode() in connection.recv(4096)
     assert runtime.store.get(record['run_id']) == record
@@ -307,6 +313,7 @@ def test_http_cancel_incomplete_body_times_out_without_mutation(api):
     with socket.create_connection(address, timeout=3) as connection:
         connection.sendall(
             (f'POST {path} HTTP/1.0\r\nHost: {address[0]}:{address[1]}\r\n'
+             'Authorization: Bearer test-write-token\r\n'
              'Content-Length: 100\r\nContent-Type: application/json\r\n\r\n{').encode())
         assert b' 408 ' in connection.recv(4096)
     assert runtime.store.get(record['run_id']) == record
