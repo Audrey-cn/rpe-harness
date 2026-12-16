@@ -133,7 +133,12 @@ def recover_context(db_path, bundle, session_id, capability, execution, constrai
         raise ValueError('unsupported context capability')
     definition = candidates[0]
     if definition.get('plugin_options'):
-        required = [FactRequirement(name, 'string') for name in definition['required_execution']]
+        # Structured option values (lists/objects) are validated by the plugin's
+        # own plan probe, not recoverable as scalar facts; only scalar values
+        # present in the draft participate in context recovery.
+        required = [FactRequirement(name, 'string')
+                    for name in definition['required_execution']
+                    if isinstance(execution.get(name), str)]
         if capability == 'tabular.filter' and execution.get('operator') in ('equals', 'not_equals'):
             required.append(FactRequirement('value', 'string'))
         requirement = CapabilityContext(capability, definition['contract_version'], tuple(required))

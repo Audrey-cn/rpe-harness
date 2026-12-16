@@ -62,7 +62,10 @@ def capabilities(server):
 def test_contract_readiness_default_and_mcp_guidance(tmp_path):
     api = HostAPI.capabilities()
     assert set(api['contract_readiness']) == set(api['contracts'])
-    assert api['contract_readiness']['xlsx.inspect'] == {'status': 'unsupported', 'reason': 'no_adapter'}
+    expected_xlsx = ({'status': 'unsupported', 'reason': 'no_adapter'}
+                     if sys.platform == 'darwin' else
+                     {'status': 'unavailable', 'reason': 'platform_unsupported'})
+    assert api['contract_readiness']['xlsx.inspect'] == expected_xlsx
     assert api['contract_readiness']['json.normalize'] == {'status': 'ready'}
     server = StdioMCPServer(db_path=tmp_path / 'state.db', workspace=tmp_path)
     assert capabilities(server)['contract_readiness'] == api['contract_readiness']
@@ -78,7 +81,11 @@ def test_mcp_readiness_rechecks_trusted_binding_without_exposing_paths(tmp_path,
     server = StdioMCPServer(db_path=skills.db_path, workspace=tmp_path, catalog_root=skills.owned_root)
     before = capabilities(server)
     assert before['catalog_sha256'] == catalog.snapshot_id
-    assert before['contract_readiness']['xlsx.inspect'] == {'status': 'ready'}
+    if sys.platform == 'darwin':
+        assert before['contract_readiness']['xlsx.inspect'] == {'status': 'ready'}
+    else:
+        assert before['contract_readiness']['xlsx.inspect'] == {
+            'status': 'unavailable', 'reason': 'platform_unsupported'}
     assert str(tmp_path) not in json.dumps(before)
     if change == 'trust':
         with sqlite3.connect(skills.db_path) as db:
@@ -101,7 +108,9 @@ def test_cli_bound_catalog_and_live_plugin_readiness(tmp_path, capsys):
     catalog, skills = trusted_catalog(tmp_path)
     assert main(['host', 'capabilities', '--catalog-root', str(skills.owned_root),
                  '--db', str(skills.db_path), '--skill-snapshot-id', catalog.source['current_snapshot_id']]) == 0
-    assert json.loads(capsys.readouterr().out)['contract_readiness']['xlsx.inspect'] == {'status': 'ready'}
+    expected_xlsx = ({'status': 'ready'} if sys.platform == 'darwin' else
+                     {'status': 'unavailable', 'reason': 'platform_unsupported'})
+    assert json.loads(capsys.readouterr().out)['contract_readiness']['xlsx.inspect'] == expected_xlsx
     plugin = ContractPlugin(
         capability='acme.review-ready', executor_id='acme/review-ready', input_formats=('txt',),
         validate_options=lambda options, raw: options,
