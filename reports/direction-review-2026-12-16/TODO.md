@@ -428,6 +428,8 @@ D8 预登记（2.5/2.6 只做预登记，不改产品/MCSI 字段、不跑 LLM �
 
 合并后集成验证（Wave 2，2026-12-16，干净 HOME，Python 3.14.7）：`pytest -q tests` → **3652 passed, 51 skipped, 3 subtests passed**（597.37s）。
 
+合并后集成验证（Wave 3 / 2.6 合并完成，2026-12-16，干净 HOME `/private/tmp/rpe-clean-home-int26`，Python 3.14.7，HEAD `3333defce`）：`pytest -q tests` → **3709 passed, 51 skipped, 3 subtests passed**（552.95s，exit 0）。覆盖 D5/D7b/D6b 合入后的全量测试（含 D6b 会话未跑完的部分）。
+
 ---
 
 *未核验：本 TODO 由设计稿转换而来，估算为粗估；具体验收以各工作流实现时的测试与命令为准。外部写操作（PyPI 发布、reports 历史迁出、D8 启动）需在执行前再次确认。*
