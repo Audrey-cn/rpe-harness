@@ -77,3 +77,11 @@ rpe-harness host execute "$operation_id" --owner "$RPE_HERMES_OWNER" --db "$RPE_
 ```
 
 检查 `status=succeeded` 且 `delivery_verdict.passed=true`，再按 `artifact.path` 取件。可再次运行 `host show` 核对交付文件。模型或消息文本无权生成可信操作。本地同一系统用户若有权任意执行终端命令，也能操作此接口，请隔离审批端和模型的工具权限。
+
+## 信任边界与默认关闭（2.5）
+
+- **威胁模型**：模型起草的提案与 Hermes 插件/子进程都不可信；只有宿主与审批人可信。同 UID 的任意终端代码视为默认部署环境，本仓库不承诺同 UID 任意代码隔离；需要强隔离时，请把 Hermes 后端与审批/执行宿主放到不同 OS 用户或不同主机。
+- **Hermes 沙箱**：`runs.sqlite` 及 `-wal/-shm/-journal`、`.leases` 不再位于沙箱可写根，子进程写入会失败。子进程只能写入会话目录内独立的 `spool/events.jsonl`（严格 JSONL、单行 ≤16 KiB、文件 ≤4 MiB、≤4096 行）；父进程只接受 allowlist 中的 observation/progress 事件（hook 与 `rpe_*` 观测回执），经严格 schema 校验后写入观测表。确认、审批与状态迁移只能由父进程构造，伪造的授权类事件、重放冲突、类型混淆与超限行都会被拒绝。插件 workflow 状态只落在会话目录，不再写入主账本。
+- **Inbox Web 审批**：默认 fail-closed。交互终端启动时打印一次性配对码（短 TTL，最长 600 秒，带尝试上限与速率限制）；浏览器在 `POST /api/pair` 用配对码换取 HttpOnly、`SameSite=Strict` 会话 cookie 与每会话 CSRF token，之后才能访问 `/api/pending` 或提交 `/api/approve`、`/api/cancel`。未配对 GET 不返回 CSRF token 与待审批列表；配对码不进入 HTML、日志或 `/api/pending`；`POST` 强制 body 的 `owner` 与 `--owner` 过滤器一致。`--allow-headless` 不会跳过认证：无 TTY 时必须显式配合 `--allow-headless --pairing-file <0600 文件> --pairing-ttl <=600`（用户在场预置的短 TTL 配对码），否则拒绝启动。`--experimental-token-file` 的 0600 bearer token 仅为 experimental（只防其他 OS 用户，不防同 UID 代码），不计作 trusted human confirmation，响应会标记 `experimental_auth=true` 与 `trusted_human_confirmation=false`。
+- **遗留 serve 写接口**：`/run`、`/events`、`/reload`、`/skills/state`、`/runs/<id>/cancel` 等写接口默认全部禁用（403）。仅显式组合 `--enable-write`（experimental）、`--workspace <目录>` 与 bearer token（TTY 输入或 0600 `--write-token-file`，仅防其他 OS 用户）才会开启，并限制写入路径在配置工作区内。该 token 不构成人工确认。
+- **状态目录与账本权限**：默认状态目录收紧为 `0700`；SQLite 主库及 `-wal/-shm/-journal` sidecar 为 `0600`（不依赖 umask），租约目录 `0700`、租约文件 `0600`。
