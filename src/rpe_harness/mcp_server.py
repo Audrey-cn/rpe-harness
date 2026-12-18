@@ -24,6 +24,7 @@ from .host_api import HostAPI
 from .intent import _bounded, _path as _execution_path
 from .json_limits import check_json_nesting
 from .proposal import _rows as _review_rows
+from .proposal_scope import matches_scope, natural_request, natural_tool, validate_scope
 from .runtime import default_db_path
 
 PROTOCOL_VERSION = '2024-11-05'
@@ -173,7 +174,11 @@ class StdioMCPServer:
         workspace: Path | str | None = None,
         catalog_root: Path | str | None = None,
         skill_snapshot_id: str | None = None,
+        proposal_scope: str | None = None,
     ) -> None:
+        validate_scope(proposal_scope)
+        self.proposal_scope = proposal_scope
+        self.natural = (proposal_scope or "").startswith(("read-", "copy-"))
         self.db_path = Path(db_path).expanduser().resolve() if db_path else default_db_path()
         self.owner = owner
         self.session_id = session_id
@@ -189,7 +194,15 @@ class StdioMCPServer:
                                         skill_snapshot_id=self.skill_snapshot_id)
         except (ValueError, TypeError, OSError, sqlite3.Error, RuntimeError):
             caps = None
-        return _tools_for(caps)
+        if self.natural:
+            return [natural_tool(self.proposal_scope)]
+        tools = _tools_for(caps)
+        return [tool for tool in tools if self._exposed(tool['name'])]
+
+    def _exposed(self, name: str) -> bool:
+        # History and recovery belong to the desktop in a scoped turn.
+        return (self.proposal_scope is None or name == 'rpe_capabilities'
+                or (name == 'rpe_start_task' and self.proposal_scope != 'preview'))
 
     def _tool_result(self, payload: Any, *, is_error: bool = False) -> dict[str, Any]:
         return {
@@ -203,6 +216,26 @@ class StdioMCPServer:
             arguments = {}
         if not isinstance(arguments, dict):
             return self._tool_result({'error': 'tool arguments must be a JSON object'}, is_error=True)
+
+        if self.natural:
+            try:
+                if name != natural_tool(self.proposal_scope)['name']:
+                    raise ValueError('wrong tool')
+                arguments = natural_request(self.proposal_scope, arguments, self.workspace)
+                if name == 'rpe_preview_json':
+                    return self._tool_result(arguments)
+            except (ValueError, OSError, RecursionError, RuntimeError):
+                return self._tool_result({'status': 'outside_scope',
+                                          'error': 'Check the requested JSON file and scope.'},
+                                         is_error=True)
+        elif not self._exposed(name) or (
+            self.proposal_scope is not None and name == 'rpe_start_task'
+            and not matches_scope(self.proposal_scope, arguments, self.workspace)
+        ):
+            return self._tool_result({
+                'status': 'outside_scope',
+                'error': 'This action is outside the user-selected proposal scope.',
+            }, is_error=True)
 
         if name == 'rpe_capabilities':
             if arguments:
@@ -282,6 +315,11 @@ class StdioMCPServer:
                 'source_ref': 'mcp-stdio',
             }
             result = self.api.start_task(req, host_context)
+            if self.natural:
+                # The desktop independently re-reads the review. Never forward the
+                # Host context, source paths, session identifiers or internal ledger.
+                result = {'status': result.get('status'), 'executed': False,
+                          'operation_id': result.get('operation_id')}
             return self._tool_result(result)
 
         if name == 'rpe_show_task':
@@ -420,6 +458,7 @@ def register_mcp(subparsers) -> None:
         'mcp',
         help='run zero-dependency stdio MCP server exposing model-safe proposal/read tools only',
     )
+    mcp.add_argument('--proposal-scope', help='trusted preview or JSON command SHA-256')
     mcp.add_argument('--db', help='SQLite path; default ~/.local/share/rpe-harness/runs.sqlite')
     mcp.add_argument('--owner', default=os.environ.get('RPE_MCP_OWNER', 'mcp-host'),
                      help='trusted host owner bound to this MCP server process')
@@ -435,6 +474,7 @@ def dispatch_mcp(args) -> int:
     try:
         server = StdioMCPServer(
             db_path=args.db,
+            proposal_scope=getattr(args, 'proposal_scope', None),
             owner=args.owner,
             session_id=args.session_id,
             workspace=args.workspace,

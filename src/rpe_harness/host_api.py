@@ -84,6 +84,7 @@ class HostAPI(TaskOperations):
             'plugin_load_errors': plugin_load_errors,
             'catalog_sha256': snapshot,
             'mcp_stdio': True,
+            'scoped_json_v1': True,
             'automatic_confirmation': False,
             'automatic_execution': False,
             'trusted_confirmation_required': True,
