@@ -126,6 +126,51 @@ def test_csv_keeps_first_complete_record_with_leading_zero_and_multiline_text(tm
         execution().cleanup_staging(prepared)
 
 
+@pytest.mark.parametrize("source_factory", [csv_source, xlsx_source])
+def test_tabular_fsync_uses_a_writable_staging_file(tmp_path, monkeypatch, source_factory):
+    source = source_factory(tmp_path)
+    original = source.read_bytes()
+    output = tmp_path / ("result" + source.suffix)
+    sync = os.fsync
+    synced = []
+
+    def sync_writable(fd):
+        # Windows enforces write access at fsync. POSIX can accept a read-only fd.
+        if os.name == "posix":
+            import fcntl
+
+            assert (fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_ACCMODE) != os.O_RDONLY
+        sync(fd)
+        synced.append(os.fstat(fd))
+
+    monkeypatch.setattr(os, "fsync", sync_writable)
+    prepared = execution().prepare_deduplication(source, output, ["订单号"])
+    try:
+        stage = Path(prepared["staging_path"])
+        assert any(os.path.samestat(info, stage.stat()) for info in synced)
+        assert verification().verify_deduplication(prepared)["passed"]
+        assert source.read_bytes() == original
+        assert not output.exists()
+    finally:
+        execution().cleanup_staging(prepared)
+
+
+@pytest.mark.parametrize("source_factory", [csv_source, xlsx_source])
+def test_tabular_fsync_failure_removes_staging(tmp_path, monkeypatch, source_factory):
+    source = source_factory(tmp_path)
+    original = source.read_bytes()
+    output = tmp_path / ("result" + source.suffix)
+
+    def fail_sync(fd):
+        raise OSError("staging sync failed")
+
+    monkeypatch.setattr(os, "fsync", fail_sync)
+    with pytest.raises(OSError, match="staging sync failed"):
+        execution().prepare_deduplication(source, output, ["订单号"])
+    assert source.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [source]
+
+
 def test_verified_csv_publishes_without_modifying_source(tmp_path):
     source = csv_source(tmp_path)
     original = source.read_bytes()
