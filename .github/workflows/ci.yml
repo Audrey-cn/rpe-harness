@@ -95,6 +95,10 @@ jobs:
           PYTHONDONTWRITEBYTECODE: "1"
         run: >-
           pytest -p no:cacheprovider -q
+          tests/test_execution.py::test_tabular_fsync_uses_a_writable_staging_file
+          tests/test_execution.py::test_tabular_fsync_failure_removes_staging
+          tests/test_execution.py::test_verified_csv_publishes_without_modifying_source
+          tests/test_execution.py::test_xlsx_preserves_coordinates_and_formula_text_and_clears_duplicate_row
           tests/test_source_resolver.py
           tests/test_semantic_skills.py
           tests/test_host_facade.py
@@ -143,6 +147,10 @@ jobs:
           PYTHONUTF8: "1"
         run: >-
           pytest -p no:cacheprovider -v
+          tests/test_execution.py::test_tabular_fsync_uses_a_writable_staging_file
+          tests/test_execution.py::test_tabular_fsync_failure_removes_staging
+          tests/test_execution.py::test_verified_csv_publishes_without_modifying_source
+          tests/test_execution.py::test_xlsx_preserves_coordinates_and_formula_text_and_clears_duplicate_row
           tests/test_source_resolver.py
           tests/test_cross_host_handoff.py
           tests/test_cancel_interfaces.py
