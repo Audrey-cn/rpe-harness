@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml)
 
-`v2.4.1` · `Linux (bwrap) / macOS (seatbelt) / Windows (Job Object)` · `Stdio MCP + Local Approval Inbox` · `7 Built-in Contracts + SDK` · `MIT License`
+`v2.4.2` · `Linux (bwrap) / macOS (seatbelt) / Windows (Job Object)` · `Stdio MCP + Local Approval Inbox` · `7 Built-in Contracts + SDK` · `MIT License`
 
 <p><strong>English</strong> | <a href="README.zh-CN.md"><strong>简体中文</strong></a></p>
 
@@ -50,7 +50,7 @@ flowchart LR
     ORACLE -->|Verified| PUB["Atomic Publish + SQLite Audit Receipt"]
 ```
 
-### Core Capabilities (`v2.4.1`)
+### Core Capabilities (`v2.4.2`)
 
 | Layer | Module | Guarantee |
 | :--- | :--- | :--- |
@@ -109,20 +109,18 @@ Beyond 6-row toy files, we ran the same **10-step chained engineering pipeline**
 
 ### 1. Install (Linux / macOS / Windows)
 
-The `v2.4.0` tag is retained for traceability. Its Linux release checks failed, so no GitHub Release assets were published. [2.4.1](docs/releases/2.4.1.md) retains the same features and fixes a database path check that could release SQLite locks.
+[2.4.2](docs/releases/2.4.2.md) fixes CSV and XLSX deduplication on Windows. It keeps the SQLite lock fix from [2.4.1](docs/releases/2.4.1.md) and the same database format.
 
-**Install the 2.4.1 wheel after publication. For local testing before release, use the source checkout below.**
+**Install the 2.4.2 wheel once it is published. To test a candidate, use its source checkout.**
 
 ```bash
-python -m pip install https://github.com/Audrey-cn/rpe-harness/releases/download/v2.4.1/rpe_harness-2.4.1-py3-none-any.whl
+python -m pip install https://github.com/Audrey-cn/rpe-harness/releases/download/v2.4.2/rpe_harness-2.4.2-py3-none-any.whl
 rpe-harness host capabilities
 ```
 
-**Or install editable from source:**
+**Editable installation from the 2.4.2 source directory**
 
 ```bash
-git clone https://github.com/Audrey-cn/rpe-harness.git
-cd rpe-harness
 python -m venv .venv
 # macOS/Linux: source .venv/bin/activate  |  Windows: .venv\Scripts\activate
 pip install -e ".[dev]"

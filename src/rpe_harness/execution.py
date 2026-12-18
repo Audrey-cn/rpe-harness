@@ -337,7 +337,7 @@ def prepare_deduplication(
                     cell.comment = None
             workbook.save(staging)
         prepared["removed_rows"] = prepared["input_rows"] - prepared["output_rows"]
-        with Path(prepared["staging_path"]).open("rb") as handle:
+        with Path(prepared["staging_path"]).open("rb+") as handle:
             os.fsync(handle.fileno())
         return prepared
     except BaseException:
