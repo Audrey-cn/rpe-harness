@@ -56,6 +56,7 @@ class HostAPI(TaskOperations):
             'contract_readiness': readiness,
             'catalog_sha256': snapshot,
             'mcp_stdio': True,
+            'scoped_json_v1': True,
             'automatic_confirmation': False,
             'automatic_execution': False,
             'trusted_confirmation_required': True,

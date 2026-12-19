@@ -314,12 +314,12 @@ def test_v231_retry_rejected_before_plan_step_remains_visible(
 def test_v231_versions_and_release_gates():
     import tomllib
 
-    assert __version__ == "2.4.2"
+    assert __version__ == "2.4.3rc2"
     project = tomllib.loads((_V231_ROOT / "pyproject.toml").read_text())
     assert project["project"]["version"] == __version__
     assert (
         json.loads((_V231_ROOT / "integrations/dsh/package.json").read_text())["version"]
-        == __version__
+        == "2.4.3-rc.2"
     )
     workflow = (_V231_ROOT / ".github/workflows/release.yml").read_text()
     release = workflow.index("- name: Create GitHub Release")

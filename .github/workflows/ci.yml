@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, maintenance/2.4]
+    branches: [main, maintenance/2.4, dot/maintenance-2.4.2]
   pull_request:
-    branches: [main, maintenance/2.4]
+    branches: [main, maintenance/2.4, dot/maintenance-2.4.2]
 
 jobs:
   linux-core:
@@ -92,6 +92,7 @@ jobs:
           tests/test_asset_cli.py
           tests/test_causal_graph.py
           tests/test_mcp_server.py
+          tests/test_proposal_scope.py
           tests/test_contract_sdk.py
           tests/test_dev_contracts.py
           tests/test_inbox.py
@@ -138,6 +139,7 @@ jobs:
           tests/test_proposal_confirmation_boundaries.py
           tests/test_plugin_proposal_loop.py
           tests/test_mcp_server.py
+          tests/test_proposal_scope.py
           tests/test_contract_sdk.py
           tests/test_dev_contracts.py
           tests/test_inbox.py
@@ -181,6 +183,7 @@ jobs:
           tests/test_cancel_interfaces.py
           tests/test_plugin_proposal_loop.py
           tests/test_mcp_server.py
+          tests/test_proposal_scope.py
           tests/test_contract_sdk.py
           tests/test_dev_contracts.py
           tests/test_inbox.py

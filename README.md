@@ -50,6 +50,8 @@ flowchart LR
     ORACLE -->|Verified| PUB["Atomic Publish + SQLite Audit Receipt"]
 ```
 
+> Local source candidate `2.4.3rc2` adds host-scoped JSON previews and review-only copy proposals on the 2.4.2 database format. The stable installation instructions below still refer to the published 2.4.2.
+
 ### Core Capabilities (`v2.4.2`)
 
 | Layer | Module | Guarantee |
@@ -247,3 +249,17 @@ This project is openly developed and actively welcomes **Forks, Issues, and Pull
 - **Fork & build on it** — customize, extend, or embed freely under the MIT License.
 - **Open an [Issue](https://github.com/Audrey-cn/rpe-harness/issues)** — bug reports, contract ideas, benchmark feedback, and questions are all appreciated.
 - **Submit a [Pull Request](https://github.com/Audrey-cn/rpe-harness/pulls)** — small fixes, docs improvements, and new verified contracts are all welcome.
+
+### Optional scoped MCP proposals
+
+For a trusted host that launches one MCP server per turn, pass
+`--proposal-scope preview` for capabilities only. To permit a JSON proposal,
+pass the lowercase SHA-256 hex digest of the UTF-8 user command
+`[RPE] pretty input.json output.json` or its `minify` form instead.
+Use separate JSON basenames at the workspace root. The model must supply the
+same command as task and a matching json.normalize draft with no constraints
+or unresolved items. Only capabilities and start are exposed in this mode.
+The digest is a comparison value, never an approval or an authentication token.
+Build it from trusted user input before adding external context. Never source
+it from the model. Existing Host review, confirmation and execution still apply.
+Omit this flag for the conventional MCP tool set.
