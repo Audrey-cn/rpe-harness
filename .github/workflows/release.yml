@@ -76,12 +76,14 @@ jobs:
           import json
           import os
           from pathlib import Path
+          import re
           import tomllib
           from rpe_harness import __version__
 
           version = tomllib.loads(Path('pyproject.toml').read_text())['project']['version']
           dsh_version = json.loads(Path('integrations/dsh/package.json').read_text())['version']
-          if __version__ != version or dsh_version != version:
+          expected_dsh_version = re.sub(r'rc([1-9][0-9]*)$', r'-rc.\1', version)
+          if __version__ != version or dsh_version != expected_dsh_version:
               raise SystemExit(f'Package version mismatch: package={version}, '
                                f'python={__version__}, dsh={dsh_version}')
           if os.environ['GITHUB_REF_TYPE'] == 'tag':
@@ -121,6 +123,7 @@ jobs:
           tests/test_review_quote_contract.py
           tests/test_execution.py
           tests/test_mcp_server.py
+          tests/test_proposal_scope.py
           tests/test_contract_sdk.py
           tests/test_dev_contracts.py
           tests/test_inbox.py
@@ -135,9 +138,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
+          set --
+          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+rc[1-9][0-9]*$ ]]; then
+            set -- --prerelease
+          fi
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" dist/* \
             --title "RPE-Harness $TAG" \
-            --generate-notes
+            --generate-notes "$@"
       - name: Publish to PyPI (when PYPI_API_TOKEN is configured)
         if: success() && startsWith(github.ref, 'refs/tags/v')
         env:

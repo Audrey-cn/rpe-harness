@@ -33,7 +33,9 @@ test('DSH adapter enforces host identity, digest confirmation, cancellation, and
     const pkg = JSON.parse(await readFile(path.join(__dirname, 'package.json'), 'utf8'));
     const caps = await plugin.modelTools.rpe_capabilities();
     assert.equal(caps.schema_version, 'rpe.host/v1');
-    assert.equal(caps.version, pkg.version);
+    // Python reports PEP 440; the companion manifest uses equivalent npm SemVer.
+    const dshVersion = caps.version.replace(/^(\d+\.\d+\.\d+)rc([1-9]\d*)$/, '$1-rc.$2');
+    assert.equal(dshVersion, pkg.version);
     assert.equal(caps.mcp_stdio, true);
     assert.ok(caps.contracts.includes('tabular.filter'));
     assert.ok(caps.contracts.includes('json.patch'));

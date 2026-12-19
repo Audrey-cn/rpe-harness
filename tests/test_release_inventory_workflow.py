@@ -148,9 +148,9 @@ def replay_step(step, directory, overrides):
 def test_release_version_guard(workflow, tmp_path, ref_type, ref_name, mismatch, expected_error):
     if sys.version_info < (3, 11):
         pytest.skip('release guard requires tomllib on its Python 3.12 runner')
-    version = json.loads((ROOT / 'integrations/dsh/package.json').read_text())['version']
+    version = '2.4.3rc2'
     toml_version = '0.invalid' if mismatch == 'toml' else version
-    dsh_version = '0.invalid' if mismatch == 'dsh' else version
+    dsh_version = '0.invalid' if mismatch == 'dsh' else '2.4.3-rc.2'
     (tmp_path / 'pyproject.toml').write_text(f'[project]\nversion = "{toml_version}"\n')
     package = tmp_path / 'integrations/dsh/package.json'
     package.parent.mkdir(parents=True)
@@ -209,3 +209,41 @@ def test_actual_gate_command_does_not_interpret_input_as_shell(local_gate_step):
     assert result.returncode == 1, result.stderr
     assert json.loads(result.stdout)['gate_passed'] is False
     assert not (directory / 'injected-command').exists()
+
+
+@pytest.mark.parametrize(('tag', 'prerelease'), [('v2.4.3', False), ('v2.4.3rc2', True)])
+def test_create_release_marks_only_rc_as_prerelease(workflow, tmp_path, tag, prerelease):
+    shell = shutil.which('bash')
+    if shell is None or os.name == 'nt':
+        pytest.skip('GitHub Release step uses bash on Ubuntu')
+    release = next(step for step in workflow['jobs']['build-and-release']['steps']
+                   if step.get('name') == 'Create GitHub Release with dist artifacts')
+    out = tmp_path / 'args.txt'
+    gh = tmp_path / 'gh'
+    gh.write_text('#!/bin/bash\n'
+                  'if [ "$1 $2" = "release view" ]; then exit 1; fi\n'
+                  'if [ "$1 $2" != "release create" ]; then exit 2; fi\n'
+                  'printf "%s\\n" "$@" > "$MOCK_ARGS"\n')
+    gh.chmod(0o700)
+    (tmp_path / 'dist').mkdir()
+    (tmp_path / 'dist' / 'fixture.whl').touch()
+    # PATH has exactly one gh, and no token or inherited GitHub environment.
+    result = subprocess.run([shell, '-e', '-c', release['run']], cwd=tmp_path,
+                            env={'PATH': str(tmp_path), 'MOCK_ARGS': str(out),
+                                 'GITHUB_REF_NAME': tag},
+                            capture_output=True, text=True, timeout=10)
+    assert result.returncode == 0, result.stderr
+    arguments = out.read_text().splitlines()
+    assert arguments[:4] == ['release', 'create', tag, 'dist/fixture.whl']
+    assert '--generate-notes' in arguments
+    assert ('--prerelease' in arguments) is prerelease
+
+
+def test_scope_regressions_are_required_in_platform_and_release_suites(workflow):
+    ci = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())
+    for platform in ('linux', 'macos', 'windows'):
+        assert any('tests/test_proposal_scope.py' in step.get('run', '').split()
+                   for step in ci['jobs'][f'{platform}-core']['steps'])
+    release_suite = next(step for step in workflow['jobs']['build-and-release']['steps']
+                         if step.get('name') == 'Run core regression tests')
+    assert 'tests/test_proposal_scope.py' in release_suite['run'].split()
