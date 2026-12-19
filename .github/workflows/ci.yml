@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, maintenance/2.4]
+    branches: [main, maintenance/2.4, dot/maintenance-2.4.2]
   pull_request:
-    branches: [main, maintenance/2.4]
+    branches: [main, maintenance/2.4, dot/maintenance-2.4.2]
 
 jobs:
   linux-core:
