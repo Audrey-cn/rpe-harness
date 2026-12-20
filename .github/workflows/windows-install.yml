@@ -56,7 +56,7 @@ jobs:
           & $py -I -c "import pathlib, sys, rpe_harness as r; p = pathlib.Path(r.__file__).resolve(); print(p); assert p.is_relative_to(pathlib.Path(sys.prefix).resolve())"
       - name: Test Windows paths, locks, tabular writes, approval and recovery against the wheel
         run: >-
-          & $env:RPE_TEST_PYTHON -I -B -m pytest -p no:cacheprovider -ra
+          & $env:RPE_TEST_PYTHON -I -B -m pytest -p no:cacheprovider -v -ra
           tests/test_execution.py::test_tabular_fsync_uses_a_writable_staging_file
           tests/test_execution.py::test_tabular_fsync_failure_removes_staging
           tests/test_execution.py::test_verified_csv_publishes_without_modifying_source
