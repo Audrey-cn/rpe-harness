@@ -55,6 +55,22 @@ The runtime wheel needs only the two declared dependencies (`openpyxl`,
 `.[release]` adds build/twine tools. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 and [SECURITY.md](SECURITY.md).
 
+## First PR
+
+After [setup](#new-machine-setup), try the CSV preview without a model, API key, Node.js or a running agent. From the repository root:
+
+```sh
+python -m pytest -q tests/test_csv_order_preview.py
+```
+
+Compare two orders of operations on the same file. With `keep=first`, an earlier receipt that misses the filter can still suppress a later one. Filtering first can change which receipt survives. [The three-row example in #10](https://github.com/Audrey-cn/rpe-harness/issues/10) adds a second wrinkle: commas inside the key fields.
+
+1. Pick an [open starter task](https://github.com/Audrey-cn/rpe-harness/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) and check for a PR in progress. English and Chinese are both welcome.
+2. Use a synthetic file in a temporary directory. Predict the exact rows **in order** for each branch before checking the output. A matching count alone can hide a different record.
+3. In your PR, name the mistake the test would catch, include the command and state what you checked about the input file. Keep customer data, host approvals and historical evidence out of the example.
+
+For a wrong result, [file a bug](https://github.com/Audrey-cn/rpe-harness/issues/new?template=bug_report.yml) with a minimal synthetic input. The focused test above is a starting point. Run the checks relevant to your final diff below.
+
 ## Running checks locally
 
 ```sh

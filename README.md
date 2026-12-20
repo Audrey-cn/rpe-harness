@@ -385,6 +385,8 @@ Original work covered by [MITNC-1.0](LICENSE) is source-available. It does not m
 
 ## 🤝 Open Collaboration — Fork, Issues & PRs Welcome
 
+**Try a first PR with three rows of CSV.** Can two warehouse receipts share the same text when joined with commas and still be different records? [Run the offline preview](CONTRIBUTING.md#first-pr) with Python 3.11+ or [browse open starter tasks](https://github.com/Audrey-cn/rpe-harness/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22). No model or credentials required.
+
 This project is openly developed and actively welcomes **Forks, Issues, and Pull Requests**! Whether you want to plug in a new `ContractPlugin`, adapt it to another coding agent host, report an edge case, or submit a fix, feel free to jump in:
 
 - **Fork & build on it** — follow the terms for each file and preserve its notices.
