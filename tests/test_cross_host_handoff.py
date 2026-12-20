@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
+
+import pytest
 
 from rpe_harness.host_api import HostAPI, TrustedHostAction
 
@@ -99,21 +102,48 @@ def test_cross_host_handoff_rejects_unauthorized_revoked_and_cross_session_sourc
     assert api.handoff_task(op_a['operation_id'], 'intruder', target) == {'status': 'forbidden'}
 
 
-def test_cli_host_handoff_roundtrip(tmp_path):
+@pytest.fixture(params=['default', 'utf8', 'cp1252', 'gbk'])
+def cli_env(request):
+    env = os.environ.copy()
+    env.pop('PYTHONUTF8', None)
+    env.pop('PYTHONIOENCODING', None)
+    if request.param == 'utf8':
+        env['PYTHONUTF8'] = '1'
+    elif request.param != 'default':
+        env['PYTHONIOENCODING'] = request.param
+    return env
+
+
+def test_cli_host_handoff_roundtrip(tmp_path, cli_env):
     db = tmp_path / 'runs.sqlite'
     api = HostAPI(db)
     op_a, _ = _start_op(api, tmp_path)
     ctx_file = tmp_path / 'target.json'
     ctx_file.write_text(json.dumps({
-        'owner': 'dsh-bob', 'session_id': 's-dsh', 'workspace': str(tmp_path), 'host_id': 'dsh',
+        'owner': 'dsh-小林', 'session_id': 's-dsh', 'workspace': str(tmp_path), 'host_id': 'dsh',
     }), encoding='utf-8')
     completed = subprocess.run(
         [sys.executable, '-B', '-m', 'rpe_harness', 'host', 'handoff', op_a['operation_id'],
          '--source-owner', 'hermes-alice', '--target-context', str(ctx_file), '--db', str(db)],
-        capture_output=True, text=True, timeout=10,
+        capture_output=True, env=cli_env, timeout=10,
     )
     assert completed.returncode == 0, completed.stderr or completed.stdout
-    payload = json.loads(completed.stdout)
-    assert payload['owner'] == 'dsh-bob'
+    if cli_env.get('PYTHONUTF8') == '1':
+        assert '小林'.encode() in completed.stdout
+    payload = json.loads(completed.stdout.decode('utf-8'))
+    assert payload['owner'] == 'dsh-小林'
     assert payload['confirmation_id'] is None
     assert payload['handoff_lineage']['handoff_from_operation_id'] == op_a['operation_id']
+
+
+def test_cli_json_error_roundtrip(tmp_path, cli_env):
+    missing = tmp_path / '缺失.json'
+    completed = subprocess.run(
+        [sys.executable, '-B', '-m', 'rpe_harness', 'route', '--request', str(missing),
+         '--db', str(tmp_path / 'runs.sqlite')],
+        capture_output=True, env=cli_env, timeout=10,
+    )
+    assert completed.returncode == 2, completed.stderr
+    payload = json.loads(completed.stdout.decode('utf-8'))
+    assert payload['error_code'] == 'invalid_request'
+    assert missing.name in payload['error']

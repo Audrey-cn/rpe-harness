@@ -9,7 +9,11 @@ import { createDshRpePlugin } from './index.mjs';
 import { platformPython, resolveTimeoutMs } from './rpe-bridge.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = path.resolve(__dirname, '..', '..');
+// The source harness prepends src/ to PYTHONPATH. Distribution tests must
+// resolve the wheel from the supplied interpreter instead.
+const REPO_ROOT = process.env.RPE_TEST_INSTALLED === '1'
+  ? undefined
+  : path.resolve(__dirname, '..', '..');
 const PYTHON = process.env.RPE_TEST_PYTHON || process.env.RPE_HARNESS_PYTHON
   || (process.platform === 'win32' ? 'python' : 'python3');
 

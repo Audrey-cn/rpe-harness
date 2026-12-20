@@ -20,6 +20,14 @@ EXPERIMENTAL_COMMANDS = frozenset({
 })
 
 
+def _print_json(payload: dict) -> None:
+    # A legacy Windows pipe may reject Unicode or emit non-UTF-8 bytes after
+    # the operation has already committed. JSON escapes preserve those values.
+    encoding = getattr(sys.stdout, 'encoding', None) or 'utf-8'
+    escape = encoding.lower().replace('-', '') != 'utf8'
+    print(json.dumps(payload, ensure_ascii=escape, allow_nan=False))
+
+
 class _SurfaceHelpFormatter(argparse.HelpFormatter):
     """Split the top-level command list into stable and experimental groups."""
 
@@ -365,7 +373,7 @@ def main(argv=None):
                 and isinstance(result.get('summary'), str)):
             print(result['summary'])
         else:
-            print(json.dumps(result, ensure_ascii=False, allow_nan=False))
+            _print_json(result)
         if args.command == 'runs':
             return 2 if args.runs_command == 'cancel' and result.get('status') == 'conflict' else 0
         if (args.command == 'evolution' and
@@ -399,7 +407,7 @@ def main(argv=None):
         from .semantic_skills import SemanticResolutionError
         if isinstance(exc, SemanticResolutionError):
             error['planner_usage'] = exc.planner_usage
-        print(json.dumps(error, ensure_ascii=False))
+        _print_json(error)
         return 2
 
 

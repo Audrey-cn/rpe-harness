@@ -26,7 +26,7 @@ def proposed(tmp_path, candidate=None, raw=RAW):
     from rpe_harness.proposal import create_proposal
     source = tmp_path / 'input.json'
     if not source.exists():
-        source.write_text('{ "名字" : [1, 2] }')
+        source.write_text('{ "名字" : [1, 2] }', encoding='utf-8')
     return create_proposal(raw, candidate if candidate is not None else draft(),
         db_path=tmp_path / 'state.sqlite', workspace=tmp_path, session_id='s', source_ref='current:user')
 
@@ -157,7 +157,7 @@ def test_execute_uses_one_bounded_worker_event_for_concurrent_and_repeated_calls
     replay = run(None)
     assert replay['status'] == 'succeeded' and replay['run_id'] == completed[0]['run_id']
     assert replay['confirmation_id'] == confirmation['confirmation_id']
-    assert (tmp_path / 'out.json').read_text() == '{"名字":[1,2]}\n'
+    assert (tmp_path / 'out.json').read_text(encoding='utf-8') == '{"名字":[1,2]}\n'
     with sqlite3.connect(store.db_path) as db:
         assert db.execute('SELECT count(*) FROM runs').fetchone()[0] == 1
 

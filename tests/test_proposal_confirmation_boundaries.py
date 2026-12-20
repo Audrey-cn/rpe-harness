@@ -36,7 +36,7 @@ def test_changed_review_requires_its_own_explicit_digest(tmp_path, change):
     result = store.execute(confirmation['confirmation_id'], session_id='s', workspace=tmp_path)
     assert result['status'] == 'succeeded'
     expected_output = tmp_path / ('revised.json' if change == 'execution' else 'out.json')
-    assert expected_output.read_text() == '{"名字":[1,2]}\n'
+    assert expected_output.read_text(encoding='utf-8') == '{"名字":[1,2]}\n'
     if change == 'execution':
         assert not (tmp_path / 'out.json').exists()
     assert result['proposal_id'] == revised['proposal_id']
@@ -130,5 +130,5 @@ def test_confirmation_cannot_be_executed_in_another_session_or_retargeted(tmp_pa
                               workspace=tmp_path)
     assert own_result['status'] == 'succeeded'
     assert own_result['proposal_id'] == other['proposal_id']
-    assert (tmp_path / 'other.json').read_text() == '{"名字":[1,2]}\n'
+    assert (tmp_path / 'other.json').read_text(encoding='utf-8') == '{"名字":[1,2]}\n'
     assert not (tmp_path / 'out.json').exists()
