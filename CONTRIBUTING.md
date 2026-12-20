@@ -5,6 +5,13 @@ verifiable execution and approval kernel** for deterministic data cleaning and
 transformation (CSV / JSON / env / SQLite). Contributions are welcome for
 code, tests, documentation, ContractPlugins, and host adapters.
 
+## Licensing
+
+Submit new original contributions under [MITNC-1.0](LICENSE) where it applies.
+For separately licensed files, keep the existing terms and attribution.
+Identify any third-party material and its license in your PR.
+See [license scope and third-party notices](THIRD_PARTY_NOTICES.md).
+
 ## Ground rules
 
 - Keep changes small and focused; one topic per commit

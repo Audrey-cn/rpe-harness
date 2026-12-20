@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/Audrey-cn/rpe-harness)](https://github.com/Audrey-cn/rpe-harness/releases/latest)
 
-[`v2.4.1`](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1) · `Linux (bwrap) / macOS (seatbelt) / Windows (Job Object; assets/evolution supported)` · `Stdio MCP + Local Approval Inbox` · `6 ready + 1 adapter-gated Contracts + SDK` · `MIT License`
+[`v2.4.1`](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1) · `Linux (bwrap) / macOS (seatbelt) / Windows (Job Object; assets/evolution supported)` · `Stdio MCP + Local Approval Inbox` · `6 ready + 1 adapter-gated Contracts + SDK` · [Current source · MITNC-1.0](LICENSE)
 
 <p><strong>English</strong> | <a href="README.zh-CN.md"><strong>简体中文</strong></a></p>
 
@@ -375,7 +375,11 @@ We publish boundaries as openly as benchmarks:
 | Node.js universal host bridge reference & E2E tests | [integrations/dsh/README.md](integrations/dsh/README.md) |
 | 5-family live C3 comparison report [ZH] | [reports/v1.18.0/c3-multimodel-comparison/README.md](reports/v1.18.0/c3-multimodel-comparison/README.md) |
 | Real-Hermes XLSX paired verification (`v1.15.3`) [ZH] | [reports/v1.15.3/1.15.3兼容与复验.md](reports/v1.15.3/1.15.3兼容与复验.md) |
-| License | [MIT](LICENSE) · [Third-Party Notices](THIRD_PARTY_NOTICES.md) |
+| License | [MITNC-1.0](LICENSE) · [Third-Party Notices](THIRD_PARTY_NOTICES.md) |
+
+I support open research. I oppose [Anthropic’s plan](https://www.anthropic.com/news/expanding-safeguards-ai-research) to block LLM pretraining research on its next public Opus model while exempting its internal research models.
+
+Original work covered by [MITNC-1.0](LICENSE) is source-available. It does not meet the [Open Source Definition](https://opensource.org/osd). Under Section 2(c), independent users may choose their tools for their own non-Anthropic purposes. Section 2 still applies, including its ban on knowingly providing the work to excluded parties. See [scope and exceptions](THIRD_PARTY_NOTICES.md) and the [previous MIT license](https://github.com/Audrey-cn/rpe-harness/blob/ef270c5c0bae4eb6e4b4989678525ac8383dd655/LICENSE).
 
 ---
 
@@ -383,6 +387,6 @@ We publish boundaries as openly as benchmarks:
 
 This project is openly developed and actively welcomes **Forks, Issues, and Pull Requests**! Whether you want to plug in a new `ContractPlugin`, adapt it to another coding agent host, report an edge case, or submit a fix, feel free to jump in:
 
-- **Fork & build on it** — customize, extend, or embed freely under the MIT License.
+- **Fork & build on it** — follow the terms for each file and preserve its notices.
 - **Open an [Issue](https://github.com/Audrey-cn/rpe-harness/issues)** — bug reports, contract ideas, benchmark feedback, and questions are all appreciated.
 - **Submit a [Pull Request](https://github.com/Audrey-cn/rpe-harness/pulls)** — small fixes, docs improvements, and new verified contracts are all welcome.

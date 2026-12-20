@@ -1,6 +1,15 @@
 # Third-party notices
 
-RPE-Harness's own source code is released under the MIT License (see [LICENSE](LICENSE)). **That MIT License applies only to RPE-Harness's own code** — including the code adapted from `progenitor-protocol` below — and does not cover the third-party runtime dependencies, which remain under the licenses listed on this page.
+## License scope
+
+From this revision, [MITNC-1.0](LICENSE) applies only to RPE-Harness's own code and original project materials where the maintainers can grant those rights. Copies obtained under the [previous MIT license](https://github.com/Audrey-cn/rpe-harness/blob/ef270c5c0bae4eb6e4b4989678525ac8383dd655/LICENSE) retain those terms.
+
+- `src/rpe_harness/assets/identity.py` retains its MIT notice and the attribution to `progenitor-protocol` below.
+- The Nous Research XLSX fixture in `tests/fixtures/skills/productivity/xlsx/` retains its MIT license and provenance.
+- The two MIT examples retain their original terms. See `examples/capability-package.LICENSE` for `examples/capability-package/` and `examples/contract-plugin-package/LICENSE` for the installable plugin.
+- Dependencies, external skill descriptions, third-party data and recorded outputs retain their own terms. Keep their notices and attribution.
+
+The distribution metadata uses `LicenseRef-MITNC-1.0 AND MIT` because the archive contains separately licensed files. Each file keeps its applicable terms.
 
 The distribution declares exactly two runtime dependencies in `pyproject.toml`: `cloudpickle` and `openpyxl` (`openpyxl` installs `et_xmlfile` transitively). `pytest`, `pytest-asyncio`, `PyYAML`, and `ruff` are optional development tools installed only with the `.[dev]` extra; they are not required at runtime.
 

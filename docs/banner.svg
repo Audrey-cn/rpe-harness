@@ -69,6 +69,6 @@
 
   <!-- Footer metadata strip -->
   <text x="56" y="254" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#64748b">
-    Linux (bwrap) · macOS (seatbelt) · Windows (Job Object)   |   MCP + Local Approval Inbox + Contract SDK   |   MIT License
+    Linux (bwrap) · macOS (seatbelt) · Windows (Job Object)   |   MCP + Local Approval Inbox + Contract SDK   |   MITNC-1.0
   </text>
 </svg>

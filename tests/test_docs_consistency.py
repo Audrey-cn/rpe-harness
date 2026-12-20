@@ -200,6 +200,16 @@ def test_host_narrative_distinguishes_dsh_and_native_hermes():
     assert "通用宿主薄适配层" not in _read(README_ZH)
 
 
+def test_distribution_license_scope():
+    project = tomllib.loads(_read(PYPROJECT))["project"]
+    assert project["license"] == "LicenseRef-MITNC-1.0 AND MIT"
+    assert set(project["license-files"]) == {"LICENSE", NOTICES.name}
+    assert "SPDX-License-Identifier: LicenseRef-MITNC-1.0" in _read(ROOT / "LICENSE")
+    for name in ("capability-package.LICENSE", "contract-plugin-package/LICENSE"):
+        assert _read(ROOT / "examples" / name).startswith("MIT License")
+        assert f"examples/{name}" in _read(NOTICES)
+
+
 def test_third_party_notices_cover_runtime_dependencies():
     project = tomllib.loads(_read(PYPROJECT))["project"]
     names = {

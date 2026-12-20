@@ -12,6 +12,7 @@ import sqlite3
 import subprocess
 import tarfile
 import tempfile
+import tomllib
 from zipfile import ZipFile
 
 
@@ -76,8 +77,11 @@ def build_wheel(source, project, output):
                      if name.startswith("rpe_harness/")}
         expected = {name[4:]: data for name, data in source.items() if name.startswith("src/")}
         require(expected and installed == expected, "built wheel differs from the target package")
-        license_path, = [name for name in archive.namelist() if name.endswith(".dist-info/licenses/LICENSE")]
-        require(archive.read(license_path) == source["LICENSE"], "built wheel license differs from target")
+        for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+            if name in source:
+                suffix = f".dist-info/licenses/{name}"
+                entry, = [path for path in archive.namelist() if path.endswith(suffix)]
+                require(archive.read(entry) == source[name], f"built wheel {name} differs from target")
     return wheel.name, wheel.read_bytes()
 
 
@@ -105,7 +109,12 @@ def build(args):
     require(set(sources) == set(WORKFLOWS + GATE_SCRIPTS + ["pyproject.toml"]) | tests,
             "target source selection mismatch")
     files.update({"target/" + name: data for name, data in sources.items()})
-    package = from_git(args.repo, target, ["src/rpe_harness", "pyproject.toml", "LICENSE", "README.md", ".gitignore"])
+    package_paths = ["src/rpe_harness", "pyproject.toml", "LICENSE", "README.md", ".gitignore"]
+    # Older targets only include the root license in their wheels.
+    project = tomllib.loads(sources["pyproject.toml"].decode())["project"]
+    if "THIRD_PARTY_NOTICES.md" in project.get("license-files", []):
+        package_paths.append("THIRD_PARTY_NOTICES.md")
+    package = from_git(args.repo, target, package_paths)
     with tempfile.TemporaryDirectory(prefix="rpe-rehearsal-build-") as stage:
         wheel_name, wheel_data = build_wheel(package, Path(stage) / "src", Path(stage) / "dist")
     files["release-wheel/" + wheel_name] = wheel_data

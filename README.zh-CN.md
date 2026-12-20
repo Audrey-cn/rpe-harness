@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/Audrey-cn/rpe-harness)](https://github.com/Audrey-cn/rpe-harness/releases/latest)
 
-[`v2.4.1`](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1) · `Linux (bwrap) / macOS (seatbelt) / Windows（Job Object；支持进化和资产）` · `Stdio MCP + 本地审批台` · `6 ready + 1 adapter-gated 合约 + 插件 SDK` · `MIT 许可证`
+[`v2.4.1`](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1) · `Linux (bwrap) / macOS (seatbelt) / Windows（Job Object；支持进化和资产）` · `Stdio MCP + 本地审批台` · `6 ready + 1 adapter-gated 合约 + 插件 SDK` · [当前源码 · MITNC-1.0](LICENSE)
 
 <p><a href="README.md"><strong>English</strong></a> | <strong>简体中文</strong></p>
 
@@ -375,7 +375,11 @@ const res = await trustedActions.executeTask({
 | Node.js 通用宿主桥接参考与端到端测试 | [integrations/dsh/README.md](integrations/dsh/README.md) |
 | 五大家族真实 C3 对照报告（[ZH]） | [reports/v1.18.0/c3-multimodel-comparison/README.md](reports/v1.18.0/c3-multimodel-comparison/README.md) |
 | `v1.15.3` 真实 Hermes XLSX 实测报告（[ZH]） | [reports/v1.15.3/1.15.3兼容与复验.md](reports/v1.15.3/1.15.3兼容与复验.md) |
-| 许可证 | [MIT](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md) |
+| 许可证 | [MITNC-1.0](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md) |
+
+我支持开放研究，反对 [Anthropic 的这项计划](https://www.anthropic.com/news/expanding-safeguards-ai-research)。它将从下一款公开发布的 Opus 开始，限制用户借助模型开展大语言模型预训练研究，同时豁免内部研究模型。
+
+原创部分按 [MITNC-1.0](LICENSE) 公开源码，适用范围见下文。该许可不符合 [OSI 开源定义](https://opensource.org/osd)。根据第 2(c) 条，独立用户可以为自己与 Anthropic 无关的用途自选工具。第 2 条仍然适用，包括不得在明知对方属于排除对象的情况下向其提供本作品。详见[适用范围与例外](THIRD_PARTY_NOTICES.md)及[此前的 MIT 许可](https://github.com/Audrey-cn/rpe-harness/blob/ef270c5c0bae4eb6e4b4989678525ac8383dd655/LICENSE)。
 
 ---
 
@@ -383,6 +387,6 @@ const res = await trustedActions.executeTask({
 
 本项目保持开放心态，非常欢迎各位开发者 **Fork 二次开发、提 Issue 交流或提交 Pull Request**！无论你是想扩展自己的 `ContractPlugin`、适配更多编程 Agent 宿主、反馈边界问题，还是贡献代码与文档，都非常欢迎：
 
-- **欢迎 Fork** —— 在 MIT 协议下自由改造、扩展或嵌入到你自己的工作流中。
+- **欢迎 Fork** —— 请按各文件适用的许可改造和集成，保留相关声明。
 - **欢迎提 [Issue](https://github.com/Audrey-cn/rpe-harness/issues)** —— Bug 反馈、新合约需求、实测对照数据与使用疑问都会认真阅读。
 - **欢迎提 [PR](https://github.com/Audrey-cn/rpe-harness/pulls)** —— 从一行修复、文档优化到新带 Oracle 的业务合约，统统欢迎！
