@@ -65,4 +65,6 @@ jobs:
           tests/test_proposal_confirmation_boundaries.py tests/test_recovery.py
           tests/test_mcp_server.py tests/test_cross_host_handoff.py
       - name: Verify the DSH host loop with the installed interpreter
+        env:
+          RPE_TEST_INSTALLED: '1'
         run: node --test integrations/dsh/test.mjs
