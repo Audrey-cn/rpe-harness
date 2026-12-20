@@ -108,9 +108,9 @@ def test_cli_host_handoff_roundtrip(tmp_path):
         'owner': 'dsh-bob', 'session_id': 's-dsh', 'workspace': str(tmp_path), 'host_id': 'dsh',
     }), encoding='utf-8')
     completed = subprocess.run(
-        [sys.executable, '-B', '-m', 'rpe_harness', 'host', 'handoff', op_a['operation_id'],
+        [sys.executable, '-X', 'utf8', '-B', '-m', 'rpe_harness', 'host', 'handoff', op_a['operation_id'],
          '--source-owner', 'hermes-alice', '--target-context', str(ctx_file), '--db', str(db)],
-        capture_output=True, text=True, timeout=10,
+        capture_output=True, encoding='utf-8', timeout=10,
     )
     assert completed.returncode == 0, completed.stderr or completed.stdout
     payload = json.loads(completed.stdout)
