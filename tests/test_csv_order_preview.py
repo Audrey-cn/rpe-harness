@@ -120,3 +120,22 @@ def test_failed_verification_never_returns_partial_results(tmp_path, capsys, mon
     monkeypatch.setattr(csv_preview, 'verify_plan', reject)
     status, result = run_cli(source, capsys, keys=('id',), column='state', value='a')
     assert status == 2 and 'branches' not in result and list(scratch.iterdir()) == []
+
+
+def test_commas_in_different_key_fields_do_not_merge_receipts(tmp_path, capsys):
+    source = tmp_path / 'receipts.csv'
+    raw = (b'warehouse,receipt,quantity\n'
+           b'"A,B",C,1\n'
+           b'A,"B,C",99\n'
+           b'"A,B",C,99\n')
+    source.write_bytes(raw)
+
+    status, result = run_cli(source, capsys)
+
+    assert status == 0
+    assert result['status'] == 'preview_only'
+    branches = result['branches']
+    assert branches['dedup_then_filter']['rows'] == [['A', 'B,C', '99']]
+    assert branches['filter_then_dedup']['rows'] == [['A', 'B,C', '99'], ['A,B', 'C', '99']]
+    assert source.read_bytes() == raw
+    assert list(tmp_path.iterdir()) == [source]
