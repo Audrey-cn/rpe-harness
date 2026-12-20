@@ -1,0 +1,68 @@
+name: Windows distribution regression
+
+on:
+  push:
+    branches: [main, ci/windows-install]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installed:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.14']
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Install only the pinned build tools
+        run: |
+          $tools = python -c "import tomllib; print(*tomllib.load(open('pyproject.toml', 'rb'))['project']['optional-dependencies']['release'], sep=chr(10))"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m pip install --upgrade pip==26.3.1 && python -m pip install @tools
+      - name: Build wheel from sdist and verify metadata
+        run: python -m build && python -m twine check --strict dist/*.whl dist/*.tar.gz
+      - name: Install both archives separately and exercise Host API, CLI and MCP
+        run: python scripts/build_smoke.py --dist dist
+      - name: Install the wheel with test dependencies in an isolated environment
+        run: |
+          $wheel = @(Get-ChildItem dist -File -Filter '*.whl')
+          if ($wheel.Count -ne 1) { throw 'Expected one wheel' }
+          $venv = Join-Path $env:RUNNER_TEMP 'RPE Windows'
+          python -m venv $venv
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $py = Join-Path $venv 'Scripts/python.exe'
+          & $py -m pip install "$($wheel[0].FullName)[dev]" && & $py -m pip check
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "RPE_TEST_PYTHON=$py" >> $env:GITHUB_ENV
+          & $py -I -c "import pathlib, sys, rpe_harness as r; p = pathlib.Path(r.__file__).resolve(); print(p); assert p.is_relative_to(pathlib.Path(sys.prefix).resolve())"
+      - name: Test Windows paths, locks, tabular writes, approval and recovery against the wheel
+        run: >-
+          & $env:RPE_TEST_PYTHON -I -B -m pytest -p no:cacheprovider -ra
+          tests/test_execution.py::test_tabular_fsync_uses_a_writable_staging_file
+          tests/test_execution.py::test_tabular_fsync_failure_removes_staging
+          tests/test_execution.py::test_verified_csv_publishes_without_modifying_source
+          tests/test_execution.py::test_xlsx_preserves_coordinates_and_formula_text_and_clears_duplicate_row
+          tests/test_d4_windows_a.py tests/test_d4_windows_boundary.py tests/test_d4_locks.py
+          tests/test_proposal_confirmation_boundaries.py tests/test_recovery.py
+          tests/test_mcp_server.py tests/test_cross_host_handoff.py
+      - name: Verify the DSH host loop with the installed interpreter
+        run: node --test integrations/dsh/test.mjs
