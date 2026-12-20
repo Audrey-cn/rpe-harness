@@ -385,6 +385,8 @@ const res = await trustedActions.executeTask({
 
 ## 🤝 开放协作：欢迎 Fork、提 Issue 与 PR
 
+**用三行 CSV 开始第一次贡献。** 仓库名和单号本身都可能含逗号，拼起来一样，能当成同一张单吗？用 Python 3.11+ [离线跑一次预览](CONTRIBUTING.md#first-pr)，或[查看开放的入门任务](https://github.com/Audrey-cn/rpe-harness/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22)。无需模型或账号。
+
 本项目保持开放心态，非常欢迎各位开发者 **Fork 二次开发、提 Issue 交流或提交 Pull Request**！无论你是想扩展自己的 `ContractPlugin`、适配更多编程 Agent 宿主、反馈边界问题，还是贡献代码与文档，都非常欢迎：
 
 - **欢迎 Fork** —— 请按各文件适用的许可改造和集成，保留相关声明。

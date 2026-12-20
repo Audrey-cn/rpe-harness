@@ -10,6 +10,8 @@
 
 - 
 
+<!-- For data changes, use synthetic rows. Which records should survive, in what order, and what should stay unchanged? -->
+
 ## Verification
 
 <!-- List the exact commands you ran and their results. Mark what was not verified (e.g. Linux/Windows hardware, real releases). -->
