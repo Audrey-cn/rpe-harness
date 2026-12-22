@@ -27,6 +27,11 @@ def workflow():
 
 def expression_value(expression, values):
     """Evaluate only literal boolean expressions after substituting known values."""
+    # A skipped ancestor suppresses downstream jobs unless a status predicate
+    # overrides Actions' implicit success() check.
+    if values.get('ancestor_skipped') and not re.search(r'\b(always|cancelled|failure|success)\(', expression):
+        return False
+    values = {'!cancelled()': True, **values}
     text = expression.strip().removeprefix('${{').removesuffix('}}').strip()
     for token, value in sorted(values.items(), key=lambda pair: -len(pair[0])):
         text = text.replace(token, repr(value))
@@ -336,3 +341,22 @@ def test_publication_is_explicit_per_destination(workflow, event, index, expecte
     assert [name for name in ('release', 'publish-testpypi', 'publish-pypi')
             if expression_value(workflow['jobs'][name]['if'], values)] == expected
     assert '--prerelease' in (ROOT / '.github/workflows/release.yml').read_text()
+
+
+@pytest.mark.parametrize('cancelled', [False, True])
+@pytest.mark.parametrize(('event', 'index', 'expected'), [
+    ('push', 'none', ['release']),
+    ('workflow_dispatch', 'none', []),
+    ('workflow_dispatch', 'testpypi', ['publish-testpypi']),
+    ('workflow_dispatch', 'pypi', ['publish-testpypi', 'publish-pypi']),
+])
+def test_skipped_optional_ancestor_and_cancellation(workflow, event, index, expected, cancelled):
+    context = {
+        'ancestor_skipped': True, '!cancelled()': not cancelled,
+        'github.event_name': event, 'inputs.package_index': index,
+        'needs.build.result': 'success', 'needs.publish-testpypi.result': 'success',
+        "startsWith(github.ref, 'refs/tags/v')": True,
+    }
+    destinations = ('release', 'publish-testpypi', 'publish-pypi')
+    selected = [name for name in destinations if expression_value(workflow['jobs'][name]['if'], context)]
+    assert selected == ([] if cancelled else expected)

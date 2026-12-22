@@ -24,6 +24,11 @@ verified. It is paired with [compatibility.md](compatibility.md).
 
 ## Publishing controls
 
+The inventory job normally skips on tag pushes. Each destination checks
+cancellation and the required job results explicitly so that an optional skip
+does not suppress a successful build. A read-only PR rehearsal checks that
+this dependency chain reaches its final step without creating a tag or release.
+
 Tag pushes create GitHub assets only. An rc tag is marked as a prerelease.
 Manual runs default to build-only. Index jobs require an explicit manual run
 on a matching version tag with package_index set to testpypi or pypi. The
