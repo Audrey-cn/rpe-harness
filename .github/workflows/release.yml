@@ -174,7 +174,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          flags=()
+          flags=(--draft --verify-tag)
+          if [[ "$TAG" == v2.5.0 ]]; then
+            flags+=(--notes "Database upgrade / 数据库升级 · Keep the original database and migrate a copy of your active ledger. 保留原库，从当前使用的账本复制升级，不要合并两份历史。[Upgrade and rollback / 升级与回退](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/docs/releases/2.5.0.md)")
+          fi
           if [[ "$TAG" =~ rc[0-9]+$ ]]; then flags+=(--prerelease); fi
           gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1 \
             || gh release create "$TAG" dist/* \

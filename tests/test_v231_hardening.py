@@ -328,7 +328,7 @@ def test_v231_retry_rejected_before_plan_step_remains_visible(
 def test_v231_versions_and_release_gates():
     import tomllib
 
-    assert __version__ == "2.5.0rc1"
+    assert __version__ == "2.5.0"
     project = tomllib.loads((_V231_ROOT / "pyproject.toml").read_text())
     assert project["project"]["version"] == __version__
     assert (

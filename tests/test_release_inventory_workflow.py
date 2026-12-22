@@ -208,6 +208,9 @@ def test_build_generates_sha256sums_and_release_attaches_verified_dist(workflow)
                    if step.get('name') == 'Create GitHub Release with dist artifacts')
     assert 'gh release create "$TAG" dist/*' in publish['run']
     assert '--repo' in publish['run']
+    assert 'flags=(--draft --verify-tag)' in publish['run']
+    assert 'docs/releases/2.5.0.md' in publish['run']
+    assert '"${flags[@]}"' in publish['run']
 
 
 def test_publishers_use_pinned_oidc_action_with_attestations(workflow):

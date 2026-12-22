@@ -5,7 +5,13 @@ the `docs/releases/` pages are the short form; detailed acceptance records
 remain under `reports/` and are never rewritten in place (see
 [reports/EVIDENCE_POLICY.md](reports/EVIDENCE_POLICY.md)).
 
-## 2.5.0rc1 (unreleased)
+## 2.5.0 (release preparation)
+
+[Release notes](docs/releases/2.5.0.md) · [Host upgrade and rollback](docs/state-upgrade.md).
+Compatibility level `incompatible-database` relative to 2.4.x. Keep the original
+ledger and stage a copy of the active generation, including any RC1 receipts.
+
+## 2.5.0rc1 (GitHub pre-release)
 
 [Candidate notes](docs/releases/2.5.0rc1.md) · [Last stable 2.4.2](docs/releases/2.4.2.md).
 Compatibility level `incompatible-database`. The candidate uses a separate ledger
@@ -16,7 +22,7 @@ generation. A 2.4 executable must never write to its database.
 - The main branch is developing the 2.5/2.6 workstreams (trust-boundary
   fail-closed, first-success path, reliability/upgrade operations, CI and
   release supply chain, contract SDK, product-surface convergence, evidence
-  and documentation set). No 2.5 release has been cut yet.
+  and documentation set). See the release index above for the 2.5 line.
 - Progress, scope and acceptance evidence: [direction-review TODO ledger](reports/direction-review-2026-12-16/TODO.md).
 - Recent unreleased changes include Python `>=3.11` (CI matrix 3.11–3.14),
   hardened CI/release workflows with SHA256SUMS and OIDC trusted publishing

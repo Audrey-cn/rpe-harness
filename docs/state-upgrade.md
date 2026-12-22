@@ -1,5 +1,9 @@
 # State database upgrade operations (2.5)
 
+**Host operators on 2.4.x or 2.5.0rc1** should follow the
+[offline copy procedure](#offline-host-generation-drill-for-250) below.
+For managed Oria installations use the host component manager.
+
 The shared state database carries a schema watermark (`PRAGMA user_version`).
 Every writable store refuses a database stamped by a newer release, so an
 accidental downgrade cannot write a newer schema with older code. Maintenance
@@ -53,7 +57,7 @@ Exit codes: `0` healthy or legacy, `1` corrupt / future schema / unavailable,
 - A legacy database is copied with `user_version = 0`; a future schema is
   refused (`state_schema_too_new`).
 
-## Upgrade procedure
+## Upgrade procedure for standalone stores only
 
 1. Stop all writers against the database.
 2. `rpe-harness snapshot --db <path> --out <path>.pre-upgrade.sqlite`
@@ -62,7 +66,7 @@ Exit codes: `0` healthy or legacy, `1` corrupt / future schema / unavailable,
 5. `rpe-harness doctor --db <path>`; confirm `user_version = 1` and
    `integrity = ok`.
 
-## Rollback
+## Rollback for standalone stores only
 
 1. Stop the new release.
 2. Restore `<path>` from `<path>.pre-upgrade.sqlite` (the old binary's own
@@ -89,10 +93,17 @@ owner exited is converged once to `interrupted` / `abandoned` by `reconcile`,
 `cancel` or the next `execute`; it is never replayed into a second
 publication. See `docs/review-skill-context.md` for the review flow itself.
 
-## Offline Host generation drill for 2.5.0rc1
+<a id="offline-host-generation-drill-for-250rc1"></a>
+
+## Offline Host generation drill for 2.5.0
+
+Use the active database as `host.sqlite`. For RC1 this means the current
+2.5 ledger, even if a 2.4.2 database is still available. Check the recorded
+operation IDs before switching. Keep a branch of history created after a
+rollback separate. Resolve diverging histories explicitly before proceeding.
 
 Stop writers, finish or cancel pending work and check for live workers first. Use
-the candidate interpreter for the following commands. Keep the old interpreter
+the new interpreter for the following commands. Keep the old interpreter
 and its ledger at the original absolute location. Use a private destination.
 
 ```sh

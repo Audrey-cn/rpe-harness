@@ -43,7 +43,7 @@ The following are frozen for 2.5–2.6; only defect and security fixes land:
   embed through the stable `rpe.host/v1` API, MCP, or the `rpe-harness host` CLI;
   no new in-tree adapters are added.
 - **New MCP tools.** The MCP stdio server exposes exactly four model-safe tools
-  and no privileged action ever enters MCP. The 2.5.0rc1 exception is a
+  and no privileged action ever enters MCP. The 2.5.0 exception is a
   host-selected, single-turn restricted subset or named read-only JSON preview.
   The unscoped four-tool surface and host approval rules remain frozen.
 - **New signing or release mechanisms.** Official assets come from the existing

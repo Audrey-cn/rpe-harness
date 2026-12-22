@@ -1,5 +1,5 @@
 name: rpe-harness
-version: 2.5.0rc1
+version: 2.5.0
 description: Durable RPE task and host observations
 kind: standalone
 provides_tools:
