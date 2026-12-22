@@ -46,7 +46,8 @@ def test_native_file_bootstrap_stops_after_real_terminal_artifact_with_one_sdk_r
         'from pathlib import Path;Path(' + repr(target) + ').write_text(' + repr(draft) + ')')
     args = tmp_path / 'tool-args.json'
     args.write_text(json.dumps({'command': command, 'timeout': 5}))
-    environment.update(PYTHONPATH=str(hermes_root),
+    spool = home / 'events.jsonl'
+    environment.update(PYTHONPATH=str(hermes_root), RPE_HERMES_EVENT_SPOOL=str(spool),
         RPE_HERMES_INSTALL_ROOT=str(hermes_root), RPE_HERMES_TOOL_ENABLED='0',
         RPE_HERMES_ENTRY_MODE='optional', RPE_HARNESS_IMPORT_ROOT=str(source),
         RPE_HERMES_DB=str(tmp_path / 'events.sqlite'), RPE_HERMES_WORKSPACE=str(tmp_path),
@@ -78,6 +79,13 @@ def test_native_file_bootstrap_stops_after_real_terminal_artifact_with_one_sdk_r
     (tmp_path / 'native-finish.stdout.log').write_text(child.stdout)
     (tmp_path / 'native-finish.stderr.log').write_text(child.stderr)
     assert child.returncode == 0, child.stderr[-6000:] + child.stdout[-4000:]
+    # Only the trusted parent imports observations into SQLite.
+    from rpe_harness.integrations.hermes import HostEventStore, ingest_host_spool
+    db = tmp_path / 'events.sqlite'
+    assert not db.exists()
+    ingested = ingest_host_spool(spool, db)
+    assert ingested['rejected'] == 0 and ingested['accepted'] > 0
+    assert [row['kind'] for row in HostEventStore(db).list()].count('on_session_end') == 1
     records = []
     for line in child.stdout.splitlines():
         try:

@@ -316,3 +316,48 @@ def test_workflow_store_file_mode_roundtrip_and_controller_claim_cas(tmp_path):
     assert clean.get(clean_native, create=False)['controller_claimed'] is True
     with pytest.raises(PermissionError):
         CleanWorkflowStore(db, workflow_dir=workflow_dir).claim_controller(dict(clean_state))
+
+
+def test_spool_round_trips_only_projected_tool_metadata(tmp_path):
+    db, spool = tmp_path / 'ledger.sqlite', tmp_path / 'events.jsonl'
+    writer = HostEventStore(db, spool=spool)
+    writer.record('pre_api_request', {'request': {'body': {'tools': [
+        {'function': {'name': 'terminal', 'description': 'private-description'}},
+        {'function': {'name': 'read_file'}},
+    ]}}})
+    writer.record('post_api_request', {'response': {'assistant_message': {'tool_calls': [
+        {'id': 'one', 'function': {'name': 'terminal', 'arguments': 'private-arguments'}},
+        {'id': 'two', 'name': 'read_file'},
+    ]}}})
+    writer.record('post_api_request', {'response': {'assistant_message': {'tool_calls': []}}})
+    assert 'private-' not in spool.read_text(encoding='utf-8')
+    assert not db.exists()
+    imported = ingest_host_spool(spool, db)
+    assert imported['accepted'] == 3 and imported['rejected'] == 0
+    before, after, empty = HostEventStore(db).list()
+    assert before['request_tool_names'] == ['read_file', 'terminal']
+    assert after['model_tool_calls'] == [
+        {'tool_call_id': 'one', 'tool_name': 'terminal'},
+        {'tool_call_id': 'two', 'tool_name': 'read_file'},
+    ]
+    assert empty['model_tool_calls'] == []
+    assert ingest_host_spool(spool, db)['duplicates'] == 3
+
+
+@pytest.mark.parametrize('kind,metadata', [
+    ('pre_api_request', {'request_tool_names': [False]}),
+    ('pre_api_request', {'request_tool_names': 'terminal'}),
+    ('post_api_request', {'model_tool_calls': [{'tool_name': 'terminal'}]}),
+    ('post_api_request', {'model_tool_calls': [{'tool_call_id': 1, 'tool_name': 'terminal'}]}),
+    ('post_api_request', {'model_tool_calls': [{'tool_call_id': 'one', 'tool_name': 'terminal',
+                                               'arguments': 'private-arguments'}]}),
+    ('post_api_request', {'model_tool_calls': [None]}),
+    ('pre_tool_call', {'model_tool_calls': []}),
+    ('post_api_request', {'request_tool_names': ['terminal']}),
+])
+def test_spool_rejects_malformed_or_misplaced_tool_summaries(tmp_path, kind, metadata):
+    db, spool = tmp_path / 'ledger.sqlite', tmp_path / 'events.jsonl'
+    spool.write_text(_spool_line(uuid.uuid4().hex, kind, metadata), encoding='utf-8')
+    imported = ingest_host_spool(spool, db)
+    assert imported['rejected'] == 1 and imported['accepted'] == 0
+    assert HostEventStore(db).list() == []
