@@ -278,7 +278,7 @@ def test_native_sandbox_records_owned_cold_skill_source(skill_env, monkeypatch):
                                'base_url': 'https://example.invalid/v1'})
     environment = {key: launch['environment'][key] for key in ('HERMES_HOME', 'TMPDIR', 'HERMES_RUNTIME_DIR',
         'HERMES_DISABLE_LAZY_INSTALLS', 'RPE_HERMES_TOOL_ENABLED', 'RPE_HERMES_DB', 'RPE_HERMES_WORKSPACE',
-        'RPE_HERMES_SKILL_CONFIG')}
+        'RPE_HERMES_SKILL_CONFIG', 'RPE_HERMES_EVENT_SPOOL')}
     home = Path(environment['HERMES_HOME'])
     snapshot = json.loads(Path(environment['RPE_HERMES_SKILL_CONFIG']).read_text())
     row = next(row for row in snapshot['entries'] if row['skill_id'] == 'productivity/xlsx')
@@ -327,6 +327,9 @@ for relative in ('integrations/hermes_skills.py','integrations/hermes_gate.py','
         cwd=workspace, capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stderr
     assert skill.is_file() and not archive.exists()
+    assert not hermes.HostEventStore(db).list('native-cold')
+    imported = hermes.ingest_host_spool(Path(environment['RPE_HERMES_EVENT_SPOOL']), db)
+    assert imported['accepted'] == 3 and imported['rejected'] == 0
     pre, post, wrong_name = hermes.HostEventStore(db).list('native-cold')
     assert pre['kind'] == 'pre_tool_call' and post['kind'] == 'post_tool_call'
     assert pre['arguments_sha256'] == post['arguments_sha256'] == digest_json({'name': row['load_name']})

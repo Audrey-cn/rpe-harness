@@ -251,6 +251,18 @@ def _parse_spool_line(raw):
         filtered = _metadata(metadata)
     except (TypeError, ValueError, KeyError, RecursionError):
         return None
+    # The writer has already discarded request/response bodies. Validate their
+    # projections here without accepting precomputed summaries from raw hooks.
+    names = metadata.get('request_tool_names')
+    if kind == 'pre_api_request' and isinstance(names, list) and all(
+            isinstance(name, str) for name in names):
+        filtered['request_tool_names'] = names
+    calls = metadata.get('model_tool_calls')
+    if kind == 'post_api_request' and isinstance(calls, list) and all(
+            isinstance(call, dict) and set(call) == {'tool_call_id', 'tool_name'}
+            and all(value is None or isinstance(value, str) for value in call.values())
+            for call in calls):
+        filtered['model_tool_calls'] = calls
     # Strict schema: no unknown keys, no coerced or mis-typed values.
     if filtered != metadata:
         return None
