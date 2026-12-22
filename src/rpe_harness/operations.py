@@ -695,11 +695,17 @@ class TaskOperations:
                         'operation_id': operation_id, 'generation': row['generation']}
             return self._forbidden()
         ctx = view['host_context']
-        result = self.proposals.execute(
-            confirmation_id,
-            session_id=ctx['session_id'],
-            workspace=ctx['workspace'],
-            timeout=timeout,
-        )
+        from .intent import ChangedStateCatalog
+        try:
+            result = self.proposals.execute(
+                confirmation_id,
+                session_id=ctx['session_id'],
+                workspace=ctx['workspace'],
+                timeout=timeout,
+            )
+        except ChangedStateCatalog:
+            return {'status': 'stale', 'operation_id': operation_id, 'generation': row['generation'],
+                    'error_code': 'review_required', 'executed': False,
+                    'message': 'The capability catalog changed. Submit a new proposal and review it.'}
         updated = self.reconcile_task(operation_id, owner)
         return {**updated, 'execution_result': result}

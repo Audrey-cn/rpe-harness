@@ -18,7 +18,7 @@ def smoke():
     return module
 
 
-def fake_dist(tmp_path, version="2.4.1"):
+def fake_dist(tmp_path, version="2.5.0rc1"):
     dist = tmp_path / "dist"
     dist.mkdir()
     wheel = dist / f"rpe_harness-{version}-py3-none-any.whl"
@@ -29,17 +29,17 @@ def fake_dist(tmp_path, version="2.4.1"):
 
 
 def test_expected_version_matches_pyproject(smoke):
-    assert smoke.expected_version(ROOT) == "2.4.1"
+    assert smoke.expected_version(ROOT) == "2.5.0rc1"
 
 
 def test_discover_artifacts_requires_exact_version(smoke, tmp_path):
     dist, wheel, sdist = fake_dist(tmp_path)
-    assert smoke.discover_artifacts(dist, "2.4.1") == (wheel, sdist)
+    assert smoke.discover_artifacts(dist, "2.5.0rc1") == (wheel, sdist)
     with pytest.raises(SystemExit):
         smoke.discover_artifacts(dist, "9.9.9")
-    (dist / "rpe_harness-2.4.1-extra.whl").write_bytes(b"duplicate")
+    (dist / "rpe_harness-2.5.0rc1-extra.whl").write_bytes(b"duplicate")
     with pytest.raises(SystemExit):
-        smoke.discover_artifacts(dist, "2.4.1")
+        smoke.discover_artifacts(dist, "2.5.0rc1")
 
 
 def test_verify_sha256sums_accepts_valid_and_rejects_tampering(smoke, tmp_path):

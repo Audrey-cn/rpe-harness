@@ -12,6 +12,7 @@ import json
 import os
 import sqlite3
 import stat
+import tempfile
 import time
 import uuid
 from pathlib import Path
@@ -85,6 +86,18 @@ def _pending_claims(db):
              'admitted_at': row[3]} for row in rows]
 
 
+def _claim_layout(db):
+    columns = tuple(row[1] for row in db.execute('PRAGMA table_info(rpe_proposal_executions)'))
+    legacy = ('confirmation_id', 'event_id', 'result')
+    if not columns:
+        return 'absent'
+    if columns == legacy:
+        return 'legacy'
+    if columns == legacy + ('claimant', 'lease', 'admitted_at'):
+        return 'current'
+    return 'unknown'
+
+
 def doctor_database(db_path):
     """Return (report, exit_code) without creating or modifying any file."""
     path = Path(db_path)
@@ -103,6 +116,13 @@ def doctor_database(db_path):
             else:
                 report['integrity'] = 'failed'
                 report['integrity_errors'] = integrity[:20]
+            layout = report['execution_layout'] = _claim_layout(db)
+            if (layout == 'unknown' or (version and layout == 'legacy')
+                    or (not version and layout == 'current')
+                    or (layout == 'absent' and db.execute(
+                        "SELECT 1 FROM sqlite_schema WHERE name='rpe_operations'").fetchone())):
+                report.update(status='incomplete', error_code='incomplete_state_schema')
+                return report, 1
             report['pending_execution_claims'] = _pending_claims(db)
     except StateSchemaTooNew as exc:
         report.update(exc.to_dict())
@@ -239,11 +259,73 @@ def snapshot_database(db_path, out_path):
         lock.close()
 
 
+def _host_fingerprint(path):
+    # Compare the original projection, excluding only the three new claim fields.
+    with connect_read_only(path) as db:
+        db.execute('PRAGMA trusted_schema=OFF')
+        if db.execute("SELECT 1 FROM sqlite_schema WHERE type IN ('trigger','view')").fetchone():
+            raise ValueError('unexpected schema')
+        if db.execute('PRAGMA foreign_key_check').fetchone() or _pending_claims(db):
+            raise ValueError('unresolved state')
+        if db.execute("SELECT 1 FROM runs WHERE status IN ('running','received')").fetchone():
+            raise ValueError('active run')
+        fingerprints = {}
+        for table in ('runs', 'events', 'rpe_operations', 'rpe_proposals',
+                      'rpe_confirmations', 'rpe_proposal_executions'):
+            fields = 'confirmation_id,event_id,result' if table == 'rpe_proposal_executions' else '*'
+            digest = hashlib.sha256()
+            for row in db.execute(f'SELECT {fields} FROM {table} ORDER BY rowid'):
+                digest.update(repr(row).encode('utf-8') + b'\n')
+            fingerprints[table] = digest.hexdigest()
+        return fingerprints
+
+
+def upgrade_copy(db_path, out_path):
+    """Prepare an offline Host generation. Never migrate the source or replace a destination."""
+    from .host_api import HostAPI
+    out = Path(out_path).absolute()
+    if out.exists() or out.is_symlink():
+        return {'status': 'error', 'error_code': 'output_exists'}, 2
+    try:
+        with tempfile.TemporaryDirectory(dir=out.parent, prefix='.upgrade-') as folder:
+            work = Path(folder) / 'new.sqlite'
+            saved, code = snapshot_database(db_path, work)
+            if code:
+                return saved, code
+            before, code = doctor_database(work)
+            if code or before.get('execution_layout') not in ('legacy', 'current'):
+                raise ValueError('unsupported Host schema')
+            records = _host_fingerprint(work)
+            HostAPI(work)
+            with sqlite3.connect(work) as writer:
+                if writer.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()[0]:
+                    raise ValueError('busy ledger')
+            writer.close()
+            report, code = doctor_database(work)
+            if (code or report.get('execution_layout') != 'current'
+                    or report['user_version'] != STATE_SCHEMA_VERSION
+                    or records != _host_fingerprint(work)):
+                raise ValueError('incomplete migration')
+            digest, size = _digest_file(work)
+            with work.open('r+b') as stream:
+                os.fsync(stream.fileno())
+            if any(Path(str(out) + suffix).exists() for suffix in ('-wal', '-shm', '-journal')):
+                raise ValueError('destination has sidecars')
+            os.link(work, out)
+            return {'status': 'ok', 'from_version': saved['user_version'],
+                    'user_version': STATE_SCHEMA_VERSION, 'sha256': digest,
+                    'source_sha256': saved['sha256'], 'size': size, 'integrity': 'ok'}, 0
+    except (ValueError, OSError, sqlite3.Error):
+        return {'status': 'error', 'error_code': 'upgrade_copy_failed'}, 1
+
+
 def register_maintenance(commands):
     doctor = commands.add_parser('doctor', help='read-only database integrity and residual state check')
     doctor.add_argument('--db', required=True, help='SQLite database path')
     snapshot = commands.add_parser('snapshot', help='consistent database snapshot under the write lock')
     snapshot.add_argument('--db', required=True, help='SQLite database path')
+    snapshot.add_argument('--upgrade-copy', action='store_true',
+                          help='create a migrated Host copy for a new generation, with all writers stopped')
     snapshot.add_argument('--out', required=True, help='new snapshot file path')
 
 
@@ -251,6 +333,7 @@ def dispatch_maintenance(args):
     if args.command == 'doctor':
         report, code = doctor_database(args.db)
     else:
-        report, code = snapshot_database(args.db, args.out)
+        operation = upgrade_copy if args.upgrade_copy else snapshot_database
+        report, code = operation(args.db, args.out)
     print(json.dumps(report, ensure_ascii=False, allow_nan=False))
     return code

@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/Audrey-cn/rpe-harness)](https://github.com/Audrey-cn/rpe-harness/releases/latest)
 
-[`v2.4.1`](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1) · `Linux (bwrap) / macOS (seatbelt) / Windows (Job Object; assets/evolution supported)` · `Stdio MCP + Local Approval Inbox` · `6 ready + 1 adapter-gated Contracts + SDK` · [Current source · MITNC-1.0](LICENSE)
+[`v2.4.2`](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.2) · `Linux (bwrap) / macOS (seatbelt) / Windows (Job Object; assets/evolution supported)` · `Stdio MCP + Local Approval Inbox` · `6 ready + 1 adapter-gated Contracts + SDK` · [Current source · MITNC-1.0](LICENSE)
 
 <p><strong>English</strong> | <a href="README.zh-CN.md"><strong>简体中文</strong></a></p>
 
@@ -60,7 +60,7 @@ flowchart LR
     ORACLE -->|Verified| PUB["Atomic Publish + SQLite Audit Receipt"]
 ```
 
-### Core Capabilities (`v2.4.1`)
+### Core Capabilities (`v2.5.0rc1`)
 
 | Layer | Module | Guarantee |
 | :--- | :--- | :--- |
@@ -162,18 +162,19 @@ On 2026-11-27, five model runs covered SQLite export, CSV deduplication and filt
 
 ### 1. Install (Linux / macOS / Windows)
 
-Install the published [`v2.4.1` wheel](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1) in a virtual environment with Python 3.11 or newer. Review the [upgrade notes](docs/releases/2.4.1.md) before upgrading. Rolling back to the original `v2.3.2` requires a pre-upgrade snapshot.
+The stable release is [v2.4.2](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.2). To test the local [v2.5.0rc1](docs/releases/2.5.0rc1.md) build, use an isolated Python 3.11+ environment and a copy of the ledger. Read the [upgrade and rollback instructions](docs/state-upgrade.md) first.
 
 **PyPI status:** `rpe-harness` is **not yet published to PyPI** — do not rely on `pip install rpe-harness` until the first confirmed release. The release workflow is prepared for TestPyPI → PyPI OIDC Trusted Publishing with attestations and no long-lived tokens, but publishing requires repository environments/Trusted Publisher setup and explicit confirmation. Until then use the GitHub Release wheel below. After the 2.5 release, the preferred command will be `python -m pip install rpe-harness==2.5.0` (the exact version is fixed at release time).
 
 The `v2.4.0` tag remains for traceability after its [Linux release check failed](https://github.com/Audrey-cn/rpe-harness/actions/runs/48959090451). Version `2.4.1` [fixed a read-only check that could release SQLite locks](https://github.com/Audrey-cn/rpe-harness/pull/4) and added a [two-process regression test](tests/test_review_execution_selection.py#L20-L53).
 
 ```bash
-python -m pip install https://github.com/Audrey-cn/rpe-harness/releases/download/v2.4.1/rpe_harness-2.4.1-py3-none-any.whl
+python -m build --wheel
+python -m pip install ./dist/rpe_harness-2.5.0rc1-py3-none-any.whl
 rpe-harness host capabilities
 ```
 
-Look for `"version": "2.4.1"` and inspect `contract_readiness`. The [local JSON walkthrough](docs/host-selected-delivery.md#try-the-cli) uses temporary files and requires no model key. After approval and execution, check that the output keeps both `"0041"` and `1.00e+2`.
+Look for `"version": "2.5.0rc1"` and inspect `contract_readiness`. The [local JSON walkthrough](docs/host-selected-delivery.md#try-the-cli) uses temporary files and requires no model key. After approval and execution, check that the output keeps both `"0041"` and `1.00e+2`.
 
 To work from source, use a separate environment and run the following commands.
 

@@ -88,3 +88,24 @@ Exit codes: `0` healthy or legacy, `1` corrupt / future schema / unavailable,
 owner exited is converged once to `interrupted` / `abandoned` by `reconcile`,
 `cancel` or the next `execute`; it is never replayed into a second
 publication. See `docs/review-skill-context.md` for the review flow itself.
+
+## Offline Host generation drill for 2.5.0rc1
+
+Stop writers, finish or cancel pending work and check for live workers first. Use
+the candidate interpreter for the following commands. Keep the old interpreter
+and its ledger at the original absolute location. Use a private destination.
+
+```sh
+rpe-harness doctor --db host.sqlite
+rpe-harness snapshot --db host.sqlite --out before.sqlite
+rpe-harness snapshot --db before.sqlite --out next.sqlite --upgrade-copy
+rpe-harness doctor --db next.sqlite
+```
+
+Verify snapshot SHA-256, integrity, foreign keys and receipt counts. Require the
+current six-column execution layout, then run a separate synthetic delivery.
+Only activate the candidate with its own copy. Pending claims block conversion.
+A changed path or catalog invalidates prior approval. Re-submit for review.
+For rollback stop writers, retain the new generation and reconcile its outputs,
+then select the old interpreter and original database together. Never combine
+WAL files from different generations. A database rollback does not undo files.

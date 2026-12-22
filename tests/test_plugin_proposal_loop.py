@@ -526,6 +526,12 @@ def test_dynamic_plugin_revision_change_invalidates_review(start_task, tmp_path,
         assert _confirm(api, operation)['status'] == 'stale'
     else:
         assert confirmed['status'] == 'confirmed'
-        with pytest.raises(ValueError):
-            _execute(api, operation, confirmed)
+        blocked = _execute(api, operation, confirmed)
+        assert blocked['status'] == 'stale'
+        assert blocked['operation_id'] == operation['operation_id']
+        assert blocked['generation'] == confirmed['generation']
+        assert blocked['error_code'] == 'review_required'
+        assert blocked['executed'] is False
+        assert api.cancel_task(operation['operation_id'], confirmed['generation'],
+                               owner='alice')['status'] == 'cancelled'
     assert not (tmp_path / 'output.txt').exists()

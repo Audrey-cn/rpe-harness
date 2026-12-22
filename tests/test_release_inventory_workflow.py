@@ -136,11 +136,13 @@ def test_root_permissions_are_read_only_and_privileged_jobs_are_explicit(workflo
 def test_release_and_testpypi_require_success_and_tag(workflow, result, expected):
     for name in ('release', 'publish-testpypi'):
         job = workflow['jobs'][name]
-        assert expression_value(job['if'], {
+        context = {'github.event_name': 'push' if name == 'release' else 'workflow_dispatch',
+                   'inputs.package_index': 'testpypi'}
+        assert expression_value(job['if'], {**context,
             'needs.build.result': result,
             "startsWith(github.ref, 'refs/tags/v')": True,
         }) is expected
-        assert expression_value(job['if'], {
+        assert expression_value(job['if'], {**context,
             'needs.build.result': result,
             "startsWith(github.ref, 'refs/tags/v')": False,
         }) is False
@@ -158,6 +160,7 @@ def test_pypi_requires_build_success_testpypi_success_and_tag(workflow, build, t
     job = workflow['jobs']['publish-pypi']
     assert job['needs'] == ['build', 'publish-testpypi']
     values = {
+        'github.event_name': 'workflow_dispatch', 'inputs.package_index': 'pypi',
         'needs.build.result': build,
         'needs.publish-testpypi.result': testpypi,
         "startsWith(github.ref, 'refs/tags/v')": True,
@@ -315,3 +318,21 @@ def test_actual_gate_command_does_not_interpret_input_as_shell(local_gate_step):
     assert result.returncode == 1, result.stderr
     assert json.loads(result.stdout)['gate_passed'] is False
     assert not (directory / 'injected-command').exists()
+
+
+@pytest.mark.parametrize('event,index,expected', [
+    ('push', 'none', ['release']),
+    ('push', 'pypi', ['release']),
+    ('workflow_dispatch', 'none', []),
+    ('workflow_dispatch', 'testpypi', ['publish-testpypi']),
+    ('workflow_dispatch', 'pypi', ['publish-testpypi', 'publish-pypi']),
+])
+def test_publication_is_explicit_per_destination(workflow, event, index, expected):
+    triggers = workflow.get('on', workflow.get(True))
+    assert triggers['workflow_dispatch']['inputs']['package_index']['default'] == 'none'
+    values = {'github.event_name': event, 'inputs.package_index': index,
+              'needs.build.result': 'success', 'needs.publish-testpypi.result': 'success',
+              "startsWith(github.ref, 'refs/tags/v')": True}
+    assert [name for name in ('release', 'publish-testpypi', 'publish-pypi')
+            if expression_value(workflow['jobs'][name]['if'], values)] == expected
+    assert '--prerelease' in (ROOT / '.github/workflows/release.yml').read_text()

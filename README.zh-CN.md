@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/Audrey-cn/rpe-harness/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/Audrey-cn/rpe-harness)](https://github.com/Audrey-cn/rpe-harness/releases/latest)
 
-[`v2.4.1`](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1) · `Linux (bwrap) / macOS (seatbelt) / Windows（Job Object；支持进化和资产）` · `Stdio MCP + 本地审批台` · `6 ready + 1 adapter-gated 合约 + 插件 SDK` · [当前源码 · MITNC-1.0](LICENSE)
+[`v2.4.2`](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.2) · `Linux (bwrap) / macOS (seatbelt) / Windows（Job Object；支持进化和资产）` · `Stdio MCP + 本地审批台` · `6 ready + 1 adapter-gated 合约 + 插件 SDK` · [当前源码 · MITNC-1.0](LICENSE)
 
 <p><a href="README.md"><strong>English</strong></a> | <strong>简体中文</strong></p>
 
@@ -60,7 +60,7 @@ flowchart LR
     ORACLE -->|验真通过| PUB["独占原子发布 + SQLite 审计回执"]
 ```
 
-### 核心能力矩阵（`v2.4.1`）
+### 核心能力矩阵（`v2.5.0rc1`）
 
 | 模块 | 代码入口 | 核心保证 |
 | :--- | :--- | :--- |
@@ -162,18 +162,19 @@ flowchart LR
 
 ### 1. 安装（Linux / macOS / Windows 通用）
 
-使用 Python 3.11 或更高版本，在虚拟环境中安装 [`v2.4.1` 正式版](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.1)。升级前请阅读[备份与回退说明](docs/releases/2.4.1.zh-CN.md)，回退至原发行版 `v2.3.2` 需使用升级前快照。
+稳定版为 [v2.4.2](https://github.com/Audrey-cn/rpe-harness/releases/tag/v2.4.2)。以下命令用于在独立的 Python 3.11+ 环境验证本地构建的 [v2.5.0rc1](docs/releases/2.5.0rc1.md)。请先阅读[迁移和回退说明](docs/state-upgrade.md)，仅使用账本副本。
 
 **PyPI 状态：** `rpe-harness` **尚未发布到 PyPI**——在首次确认发布前不要依赖 `pip install rpe-harness`。发布工作流已按 TestPyPI → PyPI OIDC Trusted Publishing 准备（含 attestations、无长期令牌），但实际发布仍需要仓库 environments/Trusted Publisher 配置与明确确认。在此之前请使用下方 GitHub Release wheel；2.5 发布后首选命令为 `python -m pip install rpe-harness==2.5.0`（具体版本在发布时确定）。
 
 `v2.4.0` 未通过 [Linux 发行检查](https://github.com/Audrey-cn/rpe-harness/actions/runs/48959090451)，保留标签供追溯。`v2.4.1` [修复了只读检查导致的 SQLite 锁丢失](https://github.com/Audrey-cn/rpe-harness/pull/4)，并加入[双进程回归测试](tests/test_review_execution_selection.py#L20-L53)。
 
 ```bash
-python -m pip install https://github.com/Audrey-cn/rpe-harness/releases/download/v2.4.1/rpe_harness-2.4.1-py3-none-any.whl
+python -m build --wheel
+python -m pip install ./dist/rpe_harness-2.5.0rc1-py3-none-any.whl
 rpe-harness host capabilities
 ```
 
-确认返回的 JSON 中有 `"version": "2.4.1"`，并查看 `contract_readiness`。跟着[本地 JSON 示例](docs/host-selected-delivery.zh-CN.md#试用-cli)完成提案、审批和验收，无需模型密钥。压缩后应保留编号 `"0041"` 和数值 `1.00e+2`。
+确认返回的 JSON 中有 `"version": "2.5.0rc1"`，并查看 `contract_readiness`。跟着[本地 JSON 示例](docs/host-selected-delivery.zh-CN.md#试用-cli)完成提案、审批和验收，无需模型密钥。压缩后应保留编号 `"0041"` 和数值 `1.00e+2`。
 
 如需从源码开发，在独立环境中执行以下命令。
 
