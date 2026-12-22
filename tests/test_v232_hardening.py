@@ -247,7 +247,7 @@ def test_v232_versions_and_three_os_ci_gates():
     import tomllib
 
     root = Path(__file__).resolve().parents[1]
-    assert __version__ == "2.5.0rc1"
+    assert __version__ == "2.5.0"
     assert tomllib.loads((root / "pyproject.toml").read_text())["project"]["version"] == __version__
     assert json.loads((root / "integrations/dsh/package.json").read_text())["version"] == __version__
     ci = (root / ".github/workflows/ci.yml").read_text()

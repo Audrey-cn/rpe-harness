@@ -29,7 +29,10 @@ cancellation and the required job results explicitly so that an optional skip
 does not suppress a successful build. A read-only PR rehearsal checks that
 this dependency chain reaches its final step without creating a tag or release.
 
-Tag pushes create GitHub assets only. An rc tag is marked as a prerelease.
+Tag pushes create a **draft** GitHub release only. An rc tag is marked as a prerelease.
+Before publication verify the draft hashes against the same-commit build and run
+the exact wheel on all three platforms with 2.4.2 and RC1 ledgers. Check the
+migration warning and rollback instructions. Obtain publication approval separately.
 Manual runs default to build-only. Index jobs require an explicit manual run
 on a matching version tag with package_index set to testpypi or pypi. The
 production choice also requires the TestPyPI job to succeed first. Do not

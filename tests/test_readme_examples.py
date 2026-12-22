@@ -51,7 +51,7 @@ def test_installation_notes_pypi_status_and_release_wheel():
     for readme in _READMES:
         text = (ROOT / readme).read_text(encoding='utf-8')
         assert 'not yet published' in text or '尚未发布' in text
-        assert 'releases/tag/v2.4.2' in text and 'v2.5.0rc1' in text
+        assert 'releases/tag/v2.4.2' in text and 'v2.5.0' in text
 
 
 @pytest.mark.parametrize('readme', _READMES)
