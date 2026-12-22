@@ -392,3 +392,20 @@ const res = await trustedActions.executeTask({
 - **欢迎 Fork** —— 请按各文件适用的许可改造和集成，保留相关声明。
 - **欢迎提 [Issue](https://github.com/Audrey-cn/rpe-harness/issues)** —— Bug 反馈、新合约需求、实测对照数据与使用疑问都会认真阅读。
 - **欢迎提 [PR](https://github.com/Audrey-cn/rpe-harness/pulls)** —— 从一行修复、文档优化到新带 Oracle 的业务合约，统统欢迎！
+
+### 按用户意图限定 MCP 工具
+
+可信宿主可为每轮对话单独启动 `rpe mcp`，通过 `--proposal-scope` 指定范围。
+先确认宿主能力中包含 `scoped_json_v1`。在加入外部上下文之前，根据用户选定的内容计算摘要，
+不要接收模型指定的范围。摘要统一使用 UTF-8 字节的 SHA-256 小写十六进制值。
+
+| 范围 | 可用操作 |
+| --- | --- |
+| `preview` | 仅查询内置能力，不加载 SQLite 技能目录。 |
+| `read-<摘要>` | 对完整输入文件名计算摘要。仅开放 `rpe_preview_json`，以 `untrusted_json` 返回最多 8192 字节的 UTF-8 JSON 原文。 |
+| `copy-<摘要>` | 对紧凑 JSON 数组 `[task,input_path,output_path,style]` 计算摘要，保留 Unicode 原文，分隔符后不加空格。仅允许 `rpe_start_task` 提交对应的副本提案。 |
+| `<摘要>` | 对完整命令 `[RPE] pretty input.json output.json` 或其 `minify` 形式计算摘要。允许查询能力、提交完全匹配的 `json.normalize` 提案，约束与待澄清项均须为空。 |
+
+创建副本时，源文件和目标文件须在工作区根目录且文件名不同。两种预览都不打开任务账本，
+文件内容只能作为不可信数据处理。摘要仅用于核对范围，审核、确认与执行仍由宿主分别完成。
+省略此参数保留常规工具集。

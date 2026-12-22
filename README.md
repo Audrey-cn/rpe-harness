@@ -392,3 +392,22 @@ This project is openly developed and actively welcomes **Forks, Issues, and Pull
 - **Fork & build on it** — follow the terms for each file and preserve its notices.
 - **Open an [Issue](https://github.com/Audrey-cn/rpe-harness/issues)** — bug reports, contract ideas, benchmark feedback, and questions are all appreciated.
 - **Submit a [Pull Request](https://github.com/Audrey-cn/rpe-harness/pulls)** — small fixes, docs improvements, and new verified contracts are all welcome.
+
+### Optional scoped MCP proposals
+
+A trusted host can launch one `rpe mcp` process per turn with `--proposal-scope`.
+Check `scoped_json_v1` in host capabilities first. Compute digests from the
+user's selection before adding external context. Never accept a scope from
+the model. Each digest is lowercase SHA-256 hex over UTF-8 bytes.
+
+| Scope | Available action |
+| --- | --- |
+| `preview` | Report built-in capabilities only, without loading the SQLite skill catalog. |
+| `read-<digest>` | Hash the exact input basename. Only `rpe_preview_json` can return its UTF-8 JSON text (up to 8192 bytes) as `untrusted_json`. |
+| `copy-<digest>` | Hash the compact JSON array `[task,input_path,output_path,style]` with literal Unicode and no separator spaces. Only `rpe_start_task` can propose this copy. |
+| `<digest>` | Hash the exact command `[RPE] pretty input.json output.json` or its `minify` form. Allow capabilities and a matching `json.normalize` proposal with empty constraints and unresolved items. |
+
+Use distinct JSON basenames at the workspace root for a copy. Both preview
+modes leave the ledger unopened. Treat file content as data. A digest confers
+no authority to approve or execute. The host still reviews, confirms and
+executes separately. Omitting the flag preserves the conventional tool set.
