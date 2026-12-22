@@ -1,0 +1,37 @@
+name: Release dependency rehearsal
+on:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .github/workflows/release-gate-check.yml
+      - tests/test_release_inventory_workflow.py
+
+permissions: {}
+
+jobs:
+  inventory:
+    if: ${{ false }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: exit 1
+  build:
+    needs: inventory
+    if: ${{ always() && needs.inventory.result == 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo 'Simulate verified build'
+  destination:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo 'Reached destination after optional skip, no write permissions'
+  verify:
+    needs: [inventory, build, destination]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          test "${{ needs.inventory.result }}" = skipped
+          test "${{ needs.build.result }}" = success
+          test "${{ needs.destination.result }}" = success

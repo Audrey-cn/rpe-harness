@@ -151,10 +151,12 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # An optional skipped inventory job is a transitive dependency. Override
+  # implicit success() on every destination, but require a successful build.
   release:
     name: GitHub Release with dist artifacts and SHA256SUMS
     needs: build
-    if: ${{ github.event_name == 'push' && needs.build.result == 'success' && startsWith(github.ref, 'refs/tags/v') }}
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.build.result == 'success' && startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -183,7 +185,7 @@ jobs:
   publish-testpypi:
     name: Publish to TestPyPI (OIDC Trusted Publishing)
     needs: build
-    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.package_index == 'testpypi' || inputs.package_index == 'pypi') && needs.build.result == 'success' && startsWith(github.ref, 'refs/tags/v') }}
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && (inputs.package_index == 'testpypi' || inputs.package_index == 'pypi') && needs.build.result == 'success' && startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
@@ -215,7 +217,7 @@ jobs:
   publish-pypi:
     name: Publish to PyPI (OIDC Trusted Publishing)
     needs: [build, publish-testpypi]
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.package_index == 'pypi' && needs.build.result == 'success' && needs.publish-testpypi.result == 'success' && startsWith(github.ref, 'refs/tags/v') }}
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.package_index == 'pypi' && needs.build.result == 'success' && needs.publish-testpypi.result == 'success' && startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
