@@ -218,6 +218,10 @@ def assess_contract(extracted, *, catalog, workspace):
             'catalog_sha256': result['catalog_sha256'], 'input_sha256': result['input_sha256']}
 
 
+class ChangedStateCatalog(ValueError):
+    """Previously reviewed capabilities no longer match this runtime."""
+
+
 class ChangedStateInput(ValueError):
     """The current input differs from the content-bound request."""
 
@@ -230,7 +234,7 @@ def _validate_document(document, *, session_id, catalog_sha256):
     if document['session_id'] != session_id:
         raise ValueError('minimal state belongs to another session')
     if document['catalog_sha256'] != catalog_sha256:
-        raise ValueError('minimal state catalog changed')
+        raise ChangedStateCatalog('minimal state catalog changed')
     request = document['request']
     if request.get('session_id') != session_id or request.get('source_ref') != document['source_ref']:
         raise ValueError('minimal state source/session integrity failed')

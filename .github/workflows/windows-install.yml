@@ -63,6 +63,7 @@ jobs:
           tests/test_execution.py::test_xlsx_preserves_coordinates_and_formula_text_and_clears_duplicate_row
           tests/test_d4_windows_a.py tests/test_d4_windows_boundary.py tests/test_d4_locks.py
           tests/test_proposal_confirmation_boundaries.py tests/test_recovery.py
+          tests/test_upgrade_copy.py
           tests/test_mcp_server.py tests/test_proposal_scope.py tests/test_cross_host_handoff.py
       - name: Verify the DSH host loop with the installed interpreter
         env:

@@ -156,7 +156,7 @@ def test_version_single_source_covers_readme_and_hermes_template():
         assert f'"version": "{version}"' in text, readme
         assert (f"docs/releases/{version}.md" in text or
                 f"docs/releases/{version}.zh-CN.md" in text), readme
-        wheels = set(re.findall(r"rpe_harness-(\d+\.\d+\.\d+)-py3-none-any\.whl", text))
+        wheels = set(re.findall(r"rpe_harness-(\d+\.\d+\.\d+(?:rc[1-9]\d*)?)-py3-none-any\.whl", text))
         assert wheels == {version}, (readme, wheels)
     assert (ROOT / "docs/releases" / f"{version}.md").is_file()
 

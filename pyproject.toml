@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "rpe-harness"
-version = "2.4.1"
+version = "2.5.0rc1"
 description = "Local verifiable execution and approval kernel for deterministic data cleaning and transformation (CSV/JSON/env/SQLite)"
 readme = "README.md"
 requires-python = ">=3.11"

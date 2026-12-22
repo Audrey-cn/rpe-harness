@@ -22,6 +22,14 @@ verified. It is paired with [compatibility.md](compatibility.md).
   target, and rejects any tag whose name differs from
   `v{version}`.
 
+## Publishing controls
+
+Tag pushes create GitHub assets only. An rc tag is marked as a prerelease.
+Manual runs default to build-only. Index jobs require an explicit manual run
+on a matching version tag with package_index set to testpypi or pypi. The
+production choice also requires the TestPyPI job to succeed first. Do not
+select either destination without separate authorization.
+
 ## 2. Official release assets
 
 The official release assets are the ones attached to the GitHub Release by the

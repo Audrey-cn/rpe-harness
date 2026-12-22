@@ -5,6 +5,12 @@ the `docs/releases/` pages are the short form; detailed acceptance records
 remain under `reports/` and are never rewritten in place (see
 [reports/EVIDENCE_POLICY.md](reports/EVIDENCE_POLICY.md)).
 
+## 2.5.0rc1 (unreleased)
+
+[Candidate notes](docs/releases/2.5.0rc1.md) · [Last stable 2.4.2](docs/releases/2.4.2.md).
+Compatibility level `incompatible-database`. The candidate uses a separate ledger
+generation. A 2.4 executable must never write to its database.
+
 ## Unreleased (2.5 / 2.6 development)
 
 - The main branch is developing the 2.5/2.6 workstreams (trust-boundary
