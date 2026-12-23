@@ -294,6 +294,13 @@ def smoke_artifact(artifact: Path, version: str) -> dict:
         if caps.get("schema_version") != "rpe.host/v1" or caps.get("version") != version:
             raise SystemExit(f"unexpected host capabilities payload: {caps}")
 
+        if caps.get("scoped_json_v1") is not True:
+            raise SystemExit("installed host does not advertise scoped JSON")
+        subprocess.run(
+            [str(python), "-I", "-B", str(REPO / "scripts" / "check_installed_scope.py")],
+            cwd=workdir, env=env, timeout=120, check=True,
+        )
+
         messages = "\n".join([
             json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize",
                         "params": {"protocolVersion": "2024-11-05"}}),

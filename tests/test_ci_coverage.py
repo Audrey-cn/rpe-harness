@@ -130,7 +130,8 @@ def test_ci_ruff_covers_scripts_integrations_and_examples():
 
 def test_build_smoke_job_builds_and_installs_clean_artifacts():
     job = CI["jobs"]["build-smoke"]
-    assert job["runs-on"] == "ubuntu-latest"
+    assert job["runs-on"] == "${{ matrix.os }}"
+    assert set(job["strategy"]["matrix"]["os"]) == {"ubuntu-latest", "macos-latest", "windows-latest"}
     assert 15 <= job["timeout-minutes"] <= 30
     runs = [step.get("run", "") for step in job["steps"]]
     assert "python -m build" in runs
