@@ -26,7 +26,7 @@ from .address_comparison import (
     _safe_path, _save, _sha, _trial, _unique_pairs, evaluate_native_address_session,
     score_address_artifact,
 )
-from .cost_ledger import PhaseLedger, summarize_phases
+from .cost_ledger import PhaseLedger, recompute_report_costs, summarize_phases
 from .skill_comparison import exact_json
 from ..path_binding import read_regular_file
 from ..skill_catalog import SkillCatalog, XLSX_SKILL_ID
@@ -773,7 +773,7 @@ def verify_review_evidence(destination):
         if binding_required and plan['approval_binding_schema']!=_APPROVAL_BINDING:
             raise ValueError('unknown_approval_binding_schema')
         phases = _read(root/'cost-phases.json')['records']
-        if summarize_phases(phases)!=summary['costs']:
+        if recompute_report_costs(phases, summary['costs'])!=summary['costs']:
             raise ValueError('cost_summary_changed')
         _verify_phase_records(plan, summary, phases)
         drivers = summary.get('driver_records', [])

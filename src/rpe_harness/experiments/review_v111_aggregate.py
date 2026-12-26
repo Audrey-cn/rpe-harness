@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 
 from ..storage import canonical_json
-from .cost_ledger import summarize_phases
+from .cost_ledger import recompute_report_costs
 
 _ARMS = ('native', 'review')
 _SHA = re.compile(r'[0-9a-f]{64}\Z')
@@ -58,6 +58,9 @@ def verify_aggregates(plan, summary, phases, formal_freeze=None):
             phase['phase'] == 'execute' and phase['arm'] == 'native' for phase in phases),
             'native_execution_sessions')
 
+        def costs(selected):
+            return recompute_report_costs(selected, summary['costs'])
+
         expected_arms = {}
         for arm in _ARMS:
             rows = [row for row in formal if row['arm'] == arm]
@@ -68,8 +71,8 @@ def verify_aggregates(plan, summary, phases, formal_freeze=None):
                                                  if row['category'] == 'production'),
                 'probe_correct': sum(row['accepted'] is True and row.get('probe_correct') is True
                                      for row in rows if row['category'] == 'contract_probe'),
-                'costs': summarize_phases(phase for phase in phases if phase['arm'] == arm),
-                'formal_costs': summarize_phases(phase for phase in phases if phase['arm'] == arm
+                'costs': costs(phase for phase in phases if phase['arm'] == arm),
+                'formal_costs': costs(phase for phase in phases if phase['arm'] == arm
                                                  and phase['attempt_id'].startswith('formal-'))}
         _same(summary['by_arm'], expected_arms, 'by_arm')
 
@@ -90,7 +93,7 @@ def verify_aggregates(plan, summary, phases, formal_freeze=None):
                 ('formal_costs', [phase for phase in phases if phase['attempt_id'].startswith('formal-')]),
                 ('pilot_costs', [phase for phase in phases if phase['attempt_id'].startswith('pilot-')]),
                 ('shared_costs', [phase for phase in phases if phase['arm'] == 'shared'])):
-            _same(summary[key], summarize_phases(selected), key)
+            _same(summary[key], costs(selected), key)
 
         if formal_freeze is not None:
             _same(formal_freeze['registration_sha256'], registration, 'formal_registration')

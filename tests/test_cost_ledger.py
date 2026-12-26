@@ -147,3 +147,167 @@ def test_local_only_receipt_cannot_hide_nonzero_model_usage(tmp_path, bucket):
     with pytest.raises(ValueError):
         ledger.finish('local', {'status': 'completed', 'elapsed_seconds': 1.0,
                                'usage': {'api_requests': 0, bucket: 20}})
+
+
+def test_phase_statuses_are_disjoint_and_keep_the_original_failure_total(tmp_path):
+    module = ledger_module()
+    ledger = module.PhaseLedger(tmp_path)
+    for status in ('completed', 'failed', 'timed_out', 'refused', 'incomplete'):
+        ledger.reserve('rpe', 'delivery', status, api_expected=False)
+        if status != 'incomplete':
+            ledger.finish(status, {'status': status, 'elapsed_seconds': 3})
+    result = module.summarize_phases(ledger.records())
+    assert result['phase_status_counts'] == {
+        'completed': 1, 'refused': 1, 'failed': 1, 'timed_out': 1, 'incomplete': 1,
+    }
+    assert sum(result['phase_status_counts'].values()) == result['phase_count'] == 5
+    assert result['failed_phases'] == 2 and result['incomplete_phases'] == 1
+    assert result['known_elapsed_seconds_sum'] == 12 and result['elapsed_seconds_sum'] is None
+    with pytest.raises(ValueError, match='unknown cost phase status'):
+        module.summarize_phases([{**ledger.records()[0], 'status': 'unknown'}])
+
+    for name in ('incorrect', 'unreviewed'):
+        ledger.reserve('rpe', 'delivery', name, api_expected=False)
+        ledger.finish(name, {'status': 'refused', 'elapsed_seconds': 1})
+    records = ledger.records()
+    jobs = {'task': [{'phase_ids': [r['attempt_id'] for r in records]}]}
+    original = module.summarize_deliveries(records, jobs)
+    assert original['correct_refusals'] == original['incorrect_refusals'] == 0
+    assert original['unverified_refusals'] == 3
+    reviewed = module.summarize_deliveries(records, jobs,
+        refusal_reviews={'refused': True, 'incorrect': False})
+    assert reviewed['correct_refusals'] == reviewed['incorrect_refusals'] == reviewed['unverified_refusals'] == 1
+    assert reviewed['costs'] == original['costs'] and records == ledger.records()
+    assert reviewed['failed_audit_tasks'] == reviewed['accepted_tasks'] == 0
+    for invalid in ({'completed': True}, {'missing': False}, {'refused': 1}, {'refused': None}, []):
+        with pytest.raises(ValueError, match='refusal'):
+            module.summarize_deliveries(records, jobs, refusal_reviews=invalid)
+
+
+def audited(run_id, passed):
+    return {'status': 'succeeded' if passed else 'failed', 'run_id': run_id,
+            'delivery_verdict': {'passed': passed}}
+
+
+def test_delivery_metrics_count_all_work_and_each_final_verdict_once(tmp_path):
+    module = ledger_module()
+    ledger = module.PhaseLedger(tmp_path)
+    for name, status in [('try', 'timed_out'), ('retry', 'completed'),
+                         ('other', 'completed'), ('bad-output', 'completed')]:
+        ledger.reserve('rpe', 'generation', name)
+        ledger.finish(name, {'status': status, 'elapsed_seconds': 2, 'usage': usage(5)})
+    jobs = {
+        'repeat': [{'phase_ids': ['try'], 'human_seconds': 2},
+                   {'phase_ids': ['retry'], 'view': audited('r1', True), 'human_seconds': 3}],
+        'one': [{'phase_ids': ['other'], 'view': audited('r2', True), 'human_seconds': 0}],
+        'bad': [{'phase_ids': ['bad-output'], 'view': audited('r3', False), 'human_seconds': 1}],
+    }
+    report = module.summarize_deliveries(ledger.records(), jobs)
+    assert report['task_count'] == 3 and report['attempt_count'] == 4
+    assert report['first_pass_accepted_tasks'] == report['first_pass_unknown_tasks'] == 1
+    assert report['reworked_tasks'] == report['rework_attempts'] == 1
+    assert report['first_pass_rate'] is None and report['rework_human_seconds'] == 3
+    assert report['accepted_tasks'] == 2 and report['failed_audit_tasks'] == 1
+    assert report['unknown_audit_tasks'] == report['missing_human_seconds_attempts'] == 0
+    assert report['per_accepted_task'] == {'tokens': 10, 'phase_seconds': 4, 'human_seconds': 3}
+    del jobs['bad'][0]['human_seconds']
+    assert module.summarize_deliveries(ledger.records(), jobs)['per_accepted_task']['human_seconds'] is None
+
+
+def test_first_pass_and_rework_use_distinct_measurement_windows():
+    summarize = ledger_module().summarize_deliveries
+    first = {'phase_ids': [], 'view': audited('first', False)}
+    retry = {'phase_ids': [], 'view': audited('second', True), 'human_seconds': 0}
+    jobs = {'repeat': [first, retry], 'one': [{'phase_ids': [], 'view': audited('third', True)}]}
+    report = summarize([], jobs)
+    assert report['first_pass_rate'] == 0.5 and report['accepted_tasks'] == 2
+    assert report['rework_human_seconds'] == 0 and report['per_accepted_task']['human_seconds'] is None
+    del retry['human_seconds']
+    assert summarize([], jobs)['rework_human_seconds'] is None
+    assert summarize([], {})['first_pass_rate'] is None
+
+
+@pytest.mark.parametrize('missing', [None, {'status': 'succeeded'},
+                          {'run_id': 'legacy', 'delivery_verdict': {'passed': True}},
+                          {'status': 'succeeded', 'delivery_verdict': {'passed': True}},
+                          {'status': 'failed', 'run_id': 'unknown',
+                           'delivery_verdict': {'passed': False, 'reason': 'cannot_verify_delivery'}}])
+def test_missing_audit_never_becomes_a_pass_failure_or_zero_cost(missing):
+    jobs = {'missing': [{'phase_ids': [], 'view': missing, 'human_seconds': 0}],
+            'known': [{'phase_ids': [], 'view': audited('other', True), 'human_seconds': 0}]}
+    report = ledger_module().summarize_deliveries([], jobs)
+    assert report['unknown_audit_tasks'] == report['accepted_tasks'] == 1
+    assert not report['failed_audit_tasks'] and report['unmetered_attempts'] == 2
+    assert report['first_pass_rate'] is None
+    assert all(v is None for v in report['per_accepted_task'].values())
+
+
+def test_missing_usage_only_suppresses_the_affected_rate_and_no_pass_has_no_rate():
+    module = ledger_module()
+    phase = {'attempt_id': 'try', 'status': 'completed', 'api_expected': True, 'elapsed_seconds': 3}
+    job = {'phase_ids': ['try'], 'view': audited('one', True), 'human_seconds': 0}
+    report = module.summarize_deliveries([phase], {'task': [job]})
+    assert report['per_accepted_task'] == {'tokens': None, 'phase_seconds': 3, 'human_seconds': 0}
+    job['view'] = audited('two', False)
+    report = module.summarize_deliveries([phase], {'task': [job]})
+    assert all(v is None for v in report['per_accepted_task'].values())
+
+
+def test_delivery_inputs_must_not_double_count_or_discard_receipts(tmp_path):
+    module = ledger_module()
+    ledger = module.PhaseLedger(tmp_path)
+    ledger.reserve('rpe', 'generation', 'p')
+    attempt = {'phase_ids': ['p'], 'view': audited('one', True)}
+    for attempts in [[], [attempt, attempt], [attempt, dict(attempt, phase_ids=[])],
+                     [dict(attempt, phase_ids=['unknown'])], [dict(attempt, phase_ids=[])],
+                     [dict(attempt, human_seconds=-1)], [dict(attempt, view=audited('one', 1))],
+                     [dict(attempt, view=dict(audited('one', True), status='failed'))]]:
+        with pytest.raises(ValueError):
+            module.summarize_deliveries(ledger.records(), {'job': attempts})
+
+
+def test_selected_delivery_rechecks_artifact_and_counts_refusal_separately(tmp_path):
+    from hashlib import sha256
+
+    from rpe_harness.host_api import HostAPI, TrustedHostAction
+
+    module = ledger_module()
+    ledger = module.PhaseLedger(tmp_path / 'ledger')
+    api = HostAPI(tmp_path / 'state.db')
+    source = tmp_path / 'input.json'
+    source.write_bytes(b'{ "identifier": "0041", "price": 1.00e+2 }')
+    selected = {'path': source.name, 'sha256': sha256(source.read_bytes()).hexdigest()}
+    context = {'owner': 'fixture', 'session_id': 'local', 'workspace': str(tmp_path)}
+    instruction = 'Minify input.json into out.json.'
+    output = tmp_path / 'out.json'
+    ledger.reserve('rpe', 'prepare', 'bad-selection', api_expected=False)
+    denied = api.start_task(instruction, context, selected_input=dict(selected, sha256='0'*64))
+    assert denied['status'] == 'conflict' and 'operation_id' not in denied and not output.exists()
+    ledger.finish('bad-selection', {'status': 'refused', 'elapsed_seconds': 1})
+    ledger.reserve('rpe', 'delivery', 'corrected', api_expected=False)
+    op = api.start_task(instruction, context, selected_input=selected)
+    action = TrustedHostAction('fixture', op['operation_id'], op['generation'], op['digest'],
+                               actor='simulated-reviewer')
+    approved = api.confirm_task(op['operation_id'], op['digest'], action)
+    assert approved['status'] == 'confirmed' and not output.exists()
+    api.execute_task(op['operation_id'], 'fixture', confirmation_id=approved['confirmation_id'])
+    assert output.read_bytes() == b'{"identifier":"0041","price":1.00e+2}\n'
+    ledger.finish('corrected', {'status': 'completed', 'elapsed_seconds': 2})
+
+    def observe():
+        current = api.show_task(op['operation_id'], 'fixture')
+        return module.summarize_deliveries(ledger.records(), {'job': [
+            {'phase_ids': ['bad-selection'], 'view': denied},
+            {'phase_ids': ['corrected'], 'view': current},
+        ]}, refusal_reviews={'bad-selection': True})
+
+    report = observe()
+    assert report['costs']['phase_status_counts']['refused'] == report['correct_refusals'] == 1
+    assert report['incorrect_refusals'] == report['unverified_refusals'] == 0
+    assert report['costs']['failed_phases'] == report['first_pass_accepted_tasks'] == 0
+    assert report['accepted_tasks'] == report['reworked_tasks'] == 1
+    assert report['per_accepted_task'] == {'tokens': 0, 'phase_seconds': 3, 'human_seconds': None}
+    output.write_bytes(b'{}')
+    changed = observe()
+    assert changed['failed_audit_tasks'] == 1 and changed['accepted_tasks'] == 0
+    assert changed['costs'] == report['costs']

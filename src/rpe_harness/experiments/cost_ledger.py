@@ -11,6 +11,7 @@ import math
 import os
 import re
 import time
+from collections.abc import Mapping
 from pathlib import Path
 
 from ..path_binding import _directory, read_regular_file
@@ -187,6 +188,7 @@ def summarize_phases(records):
     records = list(records)
     if len({r['attempt_id'] for r in records}) != len(records):
         raise ValueError('duplicate cost phase')
+    counts = dict.fromkeys(('completed', 'refused', 'failed', 'timed_out', 'incomplete'), 0)
     token_sum = request_sum = elapsed_sum = 0
     token_complete = request_complete = elapsed_complete = True
     missing = 0
@@ -198,6 +200,9 @@ def summarize_phases(records):
     peaks = []
     starts, ends = [], []
     for record in records:
+        if record.get('status') not in counts:
+            raise ValueError('unknown cost phase status')
+        counts[record['status']] += 1
         elapsed = record.get('elapsed_seconds')
         if elapsed is None:
             elapsed_complete = False
@@ -229,8 +234,10 @@ def summarize_phases(records):
             else:
                 detail_complete[field] = False
     result = {'phase_count': len(records),
-        'failed_phases': sum(r['status'] in {'failed', 'timed_out'} for r in records),
-        'incomplete_phases': sum(r['status'] == 'incomplete' for r in records),
+        'phase_status_counts': counts,
+        # The historical failure total includes timeouts, never policy refusals.
+        'failed_phases': counts['failed'] + counts['timed_out'],
+        'incomplete_phases': counts['incomplete'],
         'total_tokens': token_sum if token_complete else None, 'known_total_tokens': token_sum,
         'api_requests': request_sum if request_complete else None, 'known_api_requests': request_sum,
         'usage_complete': bool(token_complete), 'missing_observations': missing,
@@ -244,3 +251,108 @@ def summarize_phases(records):
         result[field] = detail_sums[field] if detail_complete[field] else None
         result['known_'+field] = detail_sums[field]
     return result
+
+
+def recompute_report_costs(records, reference):
+    """Replay every cost section using the top-level report's original field set."""
+    result = summarize_phases(records)
+    if 'phase_status_counts' not in reference:
+        del result['phase_status_counts']
+    return result
+
+
+def _delivery_audit(view, seen_runs):
+    if view is None:
+        return None
+    run_id = view.get('run_id')
+    if run_id is not None:
+        if _name(run_id) in seen_runs:
+            raise ValueError('duplicate delivery run')
+        seen_runs.add(run_id)
+    verdict = view.get('delivery_verdict') or {}
+    passed = verdict.get('passed')
+    if passed is not None and type(passed) is not bool:
+        raise ValueError('delivery verdict must be boolean')
+    if not run_id or not view.get('status') or verdict.get('reason') == 'cannot_verify_delivery':
+        return None
+    if passed is True and view['status'] != 'succeeded':
+        raise ValueError('delivery verdict conflicts with host status')
+    return passed
+
+
+def summarize_deliveries(records, tasks, *, refusal_reviews=None):
+    """Account once for each delivery and all of its work, including retries.
+
+    Supply one cohort's ledger and a mapping of task IDs to chronological
+    attempts. Each attempt lists its phase_ids, optional human_seconds and the
+    trusted HostAPI.show_task view captured at review. This read-only reduction
+    does not authenticate snapshots, run work or infer human acceptance.
+    Optional independent reviews map refused phase IDs to correctness booleans.
+    """
+    records = list(records)
+    costs = summarize_phases(records)
+    refused = {phase['attempt_id'] for phase in records if phase['status'] == 'refused'}
+    reviews = {} if refusal_reviews is None else refusal_reviews
+    if not isinstance(reviews, Mapping) or not refused.issuperset(reviews):
+        raise ValueError('refusal reviews must be keyed by refused phase IDs')
+    if any(type(value) is not bool for value in reviews.values()):
+        raise ValueError('refusal reviews must be boolean')
+    correct = sum(reviews.values())
+
+    remaining = {phase['attempt_id'] for phase in records}
+    seen_runs = set()
+    first = unknown_first = accepted = reworked = unknown = unmeasured = attempts = 0
+    human_seconds = rework_seconds = 0
+    missing_human = missing_rework = 0
+    for history in tasks.values():
+        if not isinstance(history, (list, tuple)) or not history:
+            raise ValueError('each task requires a chronological attempt list')
+        reworked += len(history) > 1
+        for index, attempt in enumerate(history):
+            attempts += 1
+            ids = attempt['phase_ids']
+            if not isinstance(ids, (list, tuple)):
+                raise ValueError('phase_ids must be a list')
+            unmeasured += not ids
+            for phase_id in ids:
+                if phase_id not in remaining:
+                    raise ValueError('duplicate or unknown delivery phase')
+                remaining.remove(phase_id)
+            seconds = attempt.get('human_seconds')
+            if seconds is None:
+                missing_human += 1
+                missing_rework += index > 0
+            else:
+                human_seconds += _number(seconds)
+                if index > 0:
+                    rework_seconds += seconds
+
+            passed = _delivery_audit(attempt.get('view'), seen_runs)
+            if index == 0:
+                first += passed is True
+                unknown_first += passed is None
+        accepted += passed is True
+        unknown += passed is None
+    if remaining:
+        raise ValueError('unallocated delivery phases')
+
+    def per_accepted(total):
+        return total / accepted if accepted and not unknown and total is not None else None
+
+    return {
+        'task_count': len(tasks), 'attempt_count': attempts, 'reworked_tasks': reworked,
+        'correct_refusals': correct, 'incorrect_refusals': len(reviews) - correct,
+        'unverified_refusals': len(refused) - len(reviews),
+        'first_pass_accepted_tasks': first, 'first_pass_unknown_tasks': unknown_first,
+        'first_pass_rate': first / len(tasks) if tasks and not unknown_first else None,
+        'accepted_tasks': accepted, 'rework_attempts': attempts - len(tasks),
+        'rework_human_seconds': rework_seconds if tasks and not missing_rework else None,
+        'failed_audit_tasks': len(tasks) - accepted - unknown, 'unknown_audit_tasks': unknown,
+        'unmetered_attempts': unmeasured, 'missing_human_seconds_attempts': missing_human,
+        'known_human_seconds': human_seconds, 'costs': costs,
+        'per_accepted_task': {
+            'tokens': per_accepted(None if unmeasured else costs['total_tokens']),
+            'phase_seconds': per_accepted(None if unmeasured else costs['elapsed_seconds_sum']),
+            'human_seconds': per_accepted(None if missing_human else human_seconds),
+        },
+    }

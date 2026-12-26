@@ -43,3 +43,29 @@ Hermes CLI 可能省略工具调用 ID。producer 模式只在唯一终端参数
 当前Xiaomi生成profile显式发送thinking.type=disabled和8192输出token上限，仅作用于producer-only；正式原生/RPE生产参数不变。MiMo可能忽略非auto的tool_choice，故“写入→总结”是客户端准入约束，不能声称模型服务端必然服从。官方字段见[MiMo API](https://mimo.mi.com/docs/en-US/api/chat/openai-api)。
 
 本机1.7真实对照已完成48次：原生16/16、内置14/16、学习15/16正确产物；学习程序完整证明的直接复用为14/16。任务约束遗漏和Tab转义错误仍会使准入拒绝；已有`required_request`绑定补验为4/6，未在三次任务尝试预算内消除Tab错误。自动化调用应显式管理结构化参数与有限纠错预算，不能把本轮结果当作稳定无人值守或学习收益证明。详见[1.7报告](../reports/v1.7.0/1.7开发与验收报告.md)。
+
+## 核对阶段成本和交付验收
+
+[成本账本](../src/rpe_harness/experiments/cost_ledger.py)属于[内部实验](release-boundaries.md)。以下统计仅读取给定记录，不触发审批、重试、模型调用或上传。
+
+`summarize_phases` 返回互斥的 `phase_status_counts`，包括完成、拒绝、失败、超时及未结束。旧字段 `failed_phases` 仍合并失败与超时，`incomplete_phases` 仍表示未结束。拒绝的合理性由任务契约判定。旧报告按原字段复核，不补写新统计。
+
+对使用[已选文件交付](host-selected-delivery.zh-CN.md)的同一组任务，按实际尝试顺序保存每次验收时的可信 `HostAPI.show_task` 结果。同一任务使用同一键，重试追加到任务列表。每次尝试列出成本账本的阶段 ID，每个 ID 只能分配一次。以下示例中，第一次选择的文件与预期摘要不符，宿主拒绝。第二次重新选择并独立审批后，宿主核验交付物。
+
+```python
+summary = summarize_deliveries(ledger.records(), {
+    "order-1": [
+        {"phase_ids": ["bad-selection"], "view": denied},
+        {"phase_ids": ["corrected"], "view": api.show_task(operation_id, owner)},
+    ]
+}, refusal_reviews={"bad-selection": True})
+```
+
+- 只有独立复核过任务契约的拒绝才填写 `refusal_reviews`。键为被拒绝的阶段 ID，值为复核结果。严格布尔值 `True` 计入 `correct_refusals`，`False` 计入 `incorrect_refusals`，未给出的拒绝计入 `unverified_refusals`。三项之和等于拒绝阶段总数。复核结果不改变交付验收、失败数或原始账本。
+- 一次交付要有运行 ID、`status=succeeded` 以及 `delivery_verdict.passed=true` 才计入通过。自动验收不代表用户满意。缺少审计或无法核验的结果记为未知。复查原运行时更新当前视图，同一运行不重复计数。
+- 首次和最终验收分别取列表首项和末项。上例对应一个任务、两次尝试、一次返工、首轮没有可复核的交付物，最终通过。账本里的拒绝、失败和超时耗费均计入本组总成本。
+- `first_pass_rate` 用首轮通过任务数除以任务总数。没有任务或任何首轮缺测时返回 `None`。`rework_human_seconds` 只累计第二次及以后尝试的人工秒数。首轮耗时缺失不影响返工统计，重试耗时缺失时保留 `None`。
+- `per_accepted_task` 分别用本组总 token、阶段耗时之和、人工秒数除以最终通过任务数。阶段耗时可能重叠，不能当作墙钟时间。没有通过或仍有任务最终验收不明时，三个比值都返回 `None`。
+- 计量不全时，受影响的比值保留 `None`。完全未计量的一次尝试写 `phase_ids=[]`。只在确有记录时填 `human_seconds`，实测零秒写 `0`。已知部分单独汇总，不据此推算总量。
+
+[本地回归示例](../tests/test_cost_ledger.py)使用合成输入、模拟审批和示例耗时，覆盖交付后文件变化、重复计量、缺测和失败重试。真实业务结果须另外采集。

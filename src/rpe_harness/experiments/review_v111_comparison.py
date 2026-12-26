@@ -36,7 +36,7 @@ from .address_comparison import (
     evaluate_native_address_session,
     score_address_artifact,
 )
-from .cost_ledger import PhaseLedger, summarize_phases
+from .cost_ledger import PhaseLedger, recompute_report_costs, summarize_phases
 from .review_comparison import (
     _compact_draft_gate,
     _contract,
@@ -1031,7 +1031,7 @@ def verify_review_evidence(destination, *, profile):
             summary['fingerprint'] != plan['controller_registration_sha256'] or
             summary['reviewer_kind'] != _REVIEWER or summary['human_confirmation_verified'] is not False):
             raise ValueError('registration_identity_changed')
-        if summarize_phases(phases) != summary['costs']:
+        if recompute_report_costs(phases, summary['costs']) != summary['costs']:
             raise ValueError('cost_summary_changed')
         from .review_v111_aggregate import verify_aggregates
         formal_path = root/'formal-freeze.json'

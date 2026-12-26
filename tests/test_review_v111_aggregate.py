@@ -101,3 +101,22 @@ def test_formal_freeze_is_bound_to_public_registration(evidence, field):
         freeze[field] = 'f' * 64
     with pytest.raises(ValueError):
         verifier()(plan, summary, phases, freeze)
+
+
+def test_legacy_aggregate_replays_without_mixing_old_and_new_shapes(evidence):
+    plan, summary, phases, freeze = evidence
+    for section in [summary, *summary['by_arm'].values()]:
+        for key, value in section.items():
+            if key.endswith('costs'):
+                del value['phase_status_counts']
+    assert verifier()(plan, summary, phases, freeze) is None
+    summary['costs']['phase_status_counts'] = summarize_phases(phases)['phase_status_counts']
+    with pytest.raises(ValueError, match='aggregate_changed:by_arm'):
+        verifier()(plan, summary, phases, freeze)
+
+
+def test_relabelled_refusal_is_rejected_even_if_failure_total_matches(evidence):
+    plan, summary, phases, freeze = evidence
+    phases[0]['status'] = 'refused'
+    with pytest.raises(ValueError, match='aggregate_changed:by_arm'):
+        verifier()(plan, summary, phases, freeze)

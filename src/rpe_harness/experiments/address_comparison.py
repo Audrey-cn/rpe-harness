@@ -22,7 +22,7 @@ import subprocess
 import sys
 import time
 
-from .cost_ledger import PhaseLedger, summarize_phases
+from .cost_ledger import PhaseLedger, recompute_report_costs, summarize_phases
 from .skill_comparison import exact_json
 from ..path_binding import read_regular_file
 from ..skill_catalog import SkillCatalog, XLSX_SKILL_ID
@@ -1109,7 +1109,7 @@ def verify_clean_evidence(destination):
         if summary['fingerprint']!=plan['controller_registration_sha256']:
             raise ValueError('registration_summary_link_changed')
         costs = _read(root/'cost-phases.json')['records']
-        if summarize_phases(costs)!=summary['costs']:
+        if recompute_report_costs(costs, summary['costs'])!=summary['costs']:
             raise ValueError('cost_summary_changed')
         documents = _read(root/'source-requirements.json')['documents']
         cases = {case['case_id']:case for case in plan['cases']}
