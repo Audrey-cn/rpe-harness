@@ -24,10 +24,12 @@ verified. It is paired with [compatibility.md](compatibility.md).
 
 ## Publishing controls
 
-The inventory job normally skips on tag pushes. Each destination checks
-cancellation and the required job results explicitly so that an optional skip
-does not suppress a successful build. A read-only PR rehearsal checks that
-this dependency chain reaches its final step without creating a tag or release.
+The saved-inventory integration has retired. The only manual input is
+`package_index`. Legacy inventory requests block the build if forwarded.
+The normal path requires successful same-commit CI and a skipped legacy
+guard. A read-only PR rehearsal checks that an intentionally skipped guard
+does not suppress an eligible destination. Each destination still requires
+a successful build and checks cancellation.
 
 Tag pushes create a **draft** GitHub release only. An rc tag is marked as a prerelease.
 Before publication verify the draft hashes against the same-commit build and run
@@ -128,7 +130,7 @@ format. The installed version must equal the tag and the wheel filename.
 4. The build job produces wheel, sdist, and `SHA256SUMS`; `twine check`,
    build smoke, and `sha256sum --check --strict SHA256SUMS` pass before the
    Release job and before either PyPI publish job.
-5. Optional saved-inventory gate (workflow_dispatch) remains off by default;
+5. Do not use historical inventory receipts as current release approval,
    see [release-inventory-check.md](release-inventory-check.md).
 
 `tests/test_surface_compat.py` checks that this document, the release workflow

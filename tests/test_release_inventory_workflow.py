@@ -43,58 +43,37 @@ def expression_value(expression, values):
     return eval(compile(parsed, '<local-workflow-guard>', 'eval'), {'__builtins__': {}})
 
 
-def test_tag_push_keeps_inventory_opt_in_and_dispatch_defaults_disabled(workflow):
-    events = workflow.get('on', workflow.get(True))  # PyYAML's YAML1.1 "on" spelling.
+def test_only_package_index_is_available_for_manual_runs(workflow):
+    events = workflow.get('on', workflow.get(True))
     assert events['push'] == {'tags': ['v*']}
-    assert isinstance(events['workflow_dispatch'], dict)
-    inputs = events['workflow_dispatch']['inputs']
-    assert inputs['inventory_check']['type'] == 'boolean'
-    assert inputs['inventory_check']['default'] is False
-    for name in ('inventory_run', 'inventory_run_sha256', 'inventory_batch'):
-        assert inputs[name]['type'] == 'string'
-        assert inputs[name]['default'] == ''
+    assert set(events['workflow_dispatch']['inputs']) == {'package_index'}
+    assert not (ROOT / '.github/workflows/inventory-rehearsal.yml').exists()
+    assert not any('self-hosted' in str(job) for job in workflow['jobs'].values())
 
 
-@pytest.mark.parametrize(('event', 'enabled', 'expected'), [
-    ('push', False, False), ('push', True, False),
-    ('workflow_dispatch', False, False), ('workflow_dispatch', True, True),
-])
-def test_inventory_job_runs_only_when_explicitly_enabled(workflow, event, enabled, expected):
-    assert 'inventory_check' in workflow['jobs']
+LEGACY = ('inventory_check', 'inventory_run', 'inventory_run_sha256', 'inventory_batch')
+
+
+@pytest.mark.parametrize('event', ['push', 'workflow_dispatch'])
+@pytest.mark.parametrize('legacy', [None, *LEGACY])
+def test_forwarded_legacy_inputs_can_only_block_release(workflow, event, legacy):
     job = workflow['jobs']['inventory_check']
-    assert expression_value(job['if'], {
-        'github.event_name': event, 'inputs.inventory_check': enabled,
-    }) is expected
+    values = {'github.event_name': event}
+    values.update({f'github.event.inputs.{name}': name == legacy for name in LEGACY})
+    assert expression_value(job['if'], values) is (event == 'workflow_dispatch' and legacy is not None)
 
 
-def test_inventory_job_preserves_original_workspace_and_forwards_inputs_via_env(workflow):
-    assert 'inventory_check' in workflow['jobs']
+def test_legacy_rejection_never_checks_out_or_reads_a_workspace(workflow, tmp_path):
     job = workflow['jobs']['inventory_check']
-    assert job['runs-on'] == 'self-hosted'
-    assert job['permissions'] == {'contents': 'read'}
-    checkout, preflight, gate = job['steps']
-    assert checkout['uses'].startswith('actions/checkout@')
-    assert checkout['with']['path'] == '.inventory-gate-tool'
-    assert checkout['with']['clean'] is False
-    assert checkout['with']['persist-credentials'] is False
-    assert preflight['run'].split() == [
-        'python', '.inventory-gate-tool/scripts/release_inventory_preflight.py', '--from-env',
-    ]
-    assert preflight['env'] == gate['env']
-    assert 'if' not in preflight and 'continue-on-error' not in preflight
-    assert gate['run'].split() == [
-        'python', '.inventory-gate-tool/scripts/release_inventory_check.py', '--from-env',
-    ]
-    assert gate['env'] == {
-        'RPE_INVENTORY_ENABLED': 'true',
-        'RPE_INVENTORY_PHASE': 'verify',
-        'RPE_INVENTORY_RUN': '${{ inputs.inventory_run }}',
-        'RPE_INVENTORY_RUN_SHA256': '${{ inputs.inventory_run_sha256 }}',
-        'RPE_INVENTORY_BATCH': '${{ inputs.inventory_batch }}',
-        'RPE_INVENTORY_EXPECTED_RELEASE_REF': '${{ github.sha }}',
-    }
-    assert 'if' not in gate  # Empty enabled inputs must reach validation and fail.
-    assert 'continue-on-error' not in gate
+    assert job['permissions'] == {}
+    assert 'continue-on-error' not in job
+    step, = job['steps']
+    assert set(step) == {'name', 'run'}
+    assert '${{' not in step['run']
+    result = replay_step(step, tmp_path, {})
+    assert result.returncode == 1
+    assert 'No inventory was verified' in result.stdout
+    assert not list(tmp_path.iterdir())
 
 
 def test_release_calls_the_reusable_ci_workflow_before_building(workflow):
@@ -104,26 +83,27 @@ def test_release_calls_the_reusable_ci_workflow_before_building(workflow):
 
 
 @pytest.mark.parametrize(('inventory', 'ci', 'expected'), [
-    ('skipped', 'success', True), ('success', 'success', True),
+    ('skipped', 'success', True), ('success', 'success', False),
     ('failure', 'success', False), ('cancelled', 'success', False),
     ('skipped', 'failure', False), ('skipped', 'cancelled', False),
     ('skipped', 'skipped', False),
 ])
-def test_build_allows_default_skip_and_verified_gate_but_requires_ci_success(
-        workflow, inventory, ci, expected):
+@pytest.mark.parametrize('cancelled', [True, False])
+def test_build_requires_skipped_legacy_guard_successful_ci_and_no_cancellation(
+        workflow, inventory, ci, expected, cancelled):
     job = workflow['jobs']['build']
     assert job['runs-on'] == 'ubuntu-latest'
     assert expression_value(job['if'], {
-        'always()': True,
+        '!cancelled()': not cancelled,
         'needs.inventory_check.result': inventory,
         'needs.ci.result': ci,
-    }) is expected
+    }) is (expected and not cancelled)
 
 
 def test_root_permissions_are_read_only_and_privileged_jobs_are_explicit(workflow):
     assert workflow['permissions'] == {'contents': 'read'}
     jobs = workflow['jobs']
-    assert jobs['inventory_check']['permissions'] == {'contents': 'read'}
+    assert jobs['inventory_check']['permissions'] == {}
     assert jobs['ci']['permissions'] == {'contents': 'read'}
     assert jobs['build']['permissions'] == {'contents': 'read'}
     assert jobs['release']['permissions'] == {'contents': 'write'}
@@ -238,15 +218,9 @@ def test_all_checkouts_disable_persisted_credentials(workflow):
 
 
 def replay_step(step, directory, overrides):
-    environment = {key: value for key, value in os.environ.items()
-                   if not key.startswith('RPE_INVENTORY_')}
+    environment = os.environ.copy()
     environment['PATH'] = str(Path(sys.executable).parent) + os.pathsep + environment['PATH']
     environment['PYTHONDONTWRITEBYTECODE'] = '1'
-    inputs = {'inventory_run': '', 'inventory_run_sha256': '', 'inventory_batch': ''}
-    substitutions = {f'${{{{ inputs.{key} }}}}': value for key, value in inputs.items()}
-    substitutions['${{ github.sha }}'] = 'a' * 40
-    environment.update({key: substitutions.get(value, value)
-                        for key, value in step.get('env', {}).items()})
     environment.update(overrides)
     shell = shutil.which('sh')
     if shell is None:
@@ -281,51 +255,6 @@ def test_release_version_guard(workflow, tmp_path, ref_type, ref_name, mismatch,
     assert result.returncode == (1 if expected_error else 0), result.stderr
     if expected_error:
         assert expected_error in result.stderr
-
-
-@pytest.fixture
-def local_gate_step(workflow, tmp_path):
-    # Execute the checked-out adapter at the exact relative path used by the job.
-    tool = tmp_path / '.inventory-gate-tool' / 'scripts'
-    tool.mkdir(parents=True)
-    shutil.copyfile(ROOT / 'scripts/release_inventory_check.py', tool / 'release_inventory_check.py')
-    step = workflow['jobs']['inventory_check']['steps'][-1]
-    return step, tmp_path
-
-
-def test_actual_gate_command_rejects_missing_enabled_inputs(local_gate_step):
-    step, directory = local_gate_step
-    result = replay_step(step, directory, {})
-    assert result.returncode == 1, result.stderr
-    payload = json.loads(result.stdout)
-    assert payload['enabled'] is True
-    assert payload['phase'] == 'verify'
-    assert payload['gate_passed'] is False
-    assert payload['release_approval'] is False
-    assert not list(directory.rglob('*.sqlite'))
-
-
-def test_actual_gate_command_disabled_control_needs_no_uaek_or_state(local_gate_step):
-    step, directory = local_gate_step
-    result = replay_step(step, directory, {'RPE_INVENTORY_ENABLED': 'false'})
-    assert result.returncode == 0, result.stderr
-    payload = json.loads(result.stdout)
-    assert payload['status'] == 'skipped'
-    assert payload['gate_passed'] is False
-    assert list(directory.iterdir()) == [directory / '.inventory-gate-tool']
-
-
-def test_actual_gate_command_does_not_interpret_input_as_shell(local_gate_step):
-    step, directory = local_gate_step
-    injected = '$(touch injected-command); touch injected-command'
-    result = replay_step(step, directory, {
-        'RPE_INVENTORY_RUN': injected,
-        'RPE_INVENTORY_RUN_SHA256': 'b' * 64,
-        'RPE_INVENTORY_BATCH': injected,
-    })
-    assert result.returncode == 1, result.stderr
-    assert json.loads(result.stdout)['gate_passed'] is False
-    assert not (directory / 'injected-command').exists()
 
 
 @pytest.mark.parametrize('event,index,expected', [

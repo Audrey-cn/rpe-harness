@@ -3,10 +3,9 @@ from datetime import datetime, timedelta
 import hashlib
 import json
 from pathlib import Path
-import runpy
+import re
 import socket
 import subprocess
-from types import SimpleNamespace
 
 import pytest
 
@@ -15,7 +14,6 @@ from inventory_checkout_timing import timings, validate_binding
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/fixtures/inventory_rehearsal/terminal"
-OPERATOR = runpy.run_path(str(ROOT / "scripts/inventory_rehearsal.py"))["Rehearsal"]
 FINGERPRINT = {
     "check-written": "5f6979c7e88482eb1fe7b9f920985fdaec62647d0bdb4fb87f1a5678dedeb12a",
     "cleanup-reply": "9939d7927b0ec2202de29a772c2ff726f9cf9c7744033b394d7070f389d93e7c",
@@ -42,9 +40,18 @@ def trial(request):
     return request.param, json.loads((FIXTURES / (request.param + ".json")).read_bytes())
 
 
-def checkpoint(receipt):
-    context = SimpleNamespace(record=receipt, run_id=receipt["run_id"], runner_id=receipt["runner"]["id"])
-    return OPERATOR.result_checkpoint(context)
+def checkpoint(record):
+    """Read the frozen checkpoint contract without loading the retired runner."""
+    result, = record["material_after"]["records"]
+    assert re.fullmatch(r"[a-f0-9]{64}", result["sha256"])
+    assert result["gate_passed"] is True
+    assert result["checkpoint_sha256"] == record["material_before"]["checkpoint_sha256"]
+    keys = ("case", "runner_instance", "target", "container", "runner", "dispatch_intent", "dispatch_evidence",
+            "run_id", "run", "job", "material_before", "material_after", "uploaded_artifacts", "log",
+            "node_warning_annotations", "release_before")
+    return {"run_id": record["run_id"], "job_id": record["job"]["id"], "runner_id": record["runner"]["id"],
+            "container_id": record["container"]["id"], "check_record_sha256": result["sha256"],
+            "evidence_sha256": digest({k: record[k] for k in keys})}
 
 
 def replay(scene, data):

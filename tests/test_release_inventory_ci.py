@@ -1,4 +1,4 @@
-"""Keep optional inventory contract checks and full-suite gates in hosted CI."""
+"""Keep offline inventory evidence checks and full-suite gates in hosted CI."""
 
 from pathlib import Path
 import re
@@ -12,16 +12,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 INVENTORY_TESTS = {
-    "tests/test_release_inventory_check.py",
     "tests/test_release_inventory_workflow.py",
-    "tests/test_release_inventory_preflight.py",
-    "tests/test_inventory_rehearsal_workflow.py",
-    "tests/test_inventory_rehearsal_operator.py",
-    "tests/test_inventory_rehearsal_recovery.py",
-    "tests/test_inventory_rehearsal_resume_json.py",
-    "tests/test_inventory_rehearsal_inflight.py",
-    "tests/test_inventory_rehearsal_checkout.py",
-    "tests/test_inventory_rehearsal_terminal.py",
     "tests/test_inventory_rehearsal_saved_evidence.py",
     "tests/test_inventory_rehearsal_delayed_receipt.py",
     "tests/test_inventory_rehearsal_delayed_sources.py",

@@ -23,8 +23,10 @@ EXCLUSIONS: dict[str, tuple[str, str]] = {}
 REQUIRED_TESTS = {
     "tests/test_v231_hardening.py",
     "tests/test_v232_hardening.py",
-    "tests/test_release_inventory_check.py",
-    "tests/test_release_inventory_preflight.py",
+    "tests/test_inventory_rehearsal_saved_evidence.py",
+    "tests/test_inventory_rehearsal_delayed_receipt.py",
+    "tests/test_inventory_rehearsal_delayed_sources.py",
+    "tests/test_task_handoff_acceptance.py",
     "tests/test_release_inventory_workflow.py",
     "tests/test_release_inventory_ci.py",
 }

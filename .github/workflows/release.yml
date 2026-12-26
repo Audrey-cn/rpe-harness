@@ -18,58 +18,23 @@ on:
         type: choice
         options: [none, testpypi, pypi]
         default: none
-      inventory_check:
-        description: Verify a completed inventory in its original self-hosted workspace
-        type: boolean
-        default: false
-      inventory_run:
-        description: Original absolute release inventory run directory
-        type: string
-        default: ""
-      inventory_run_sha256:
-        description: Caller-pinned checkpoint SHA256 returned by prepare
-        type: string
-        default: ""
-      inventory_batch:
-        description: Completed batch at its original absolute directory
-        type: string
-        default: ""
 
 permissions:
   contents: read
 
 jobs:
   inventory_check:
-    name: Optional saved release inventory check
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.inventory_check }}
-    runs-on: self-hosted
-    timeout-minutes: 5
-    permissions:
-      contents: read
+    # Reject legacy dispatches even if a client forwards undeclared inputs.
+    name: Reject retired inventory requests
+    if: ${{ github.event_name == 'workflow_dispatch' && (github.event.inputs.inventory_check || github.event.inputs.inventory_run || github.event.inputs.inventory_run_sha256 || github.event.inputs.inventory_batch) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          path: .inventory-gate-tool
-          clean: false
-      - name: Read-only original workspace preflight
-        env:
-          RPE_INVENTORY_ENABLED: "true"
-          RPE_INVENTORY_PHASE: verify
-          RPE_INVENTORY_RUN: ${{ inputs.inventory_run }}
-          RPE_INVENTORY_RUN_SHA256: ${{ inputs.inventory_run_sha256 }}
-          RPE_INVENTORY_BATCH: ${{ inputs.inventory_batch }}
-          RPE_INVENTORY_EXPECTED_RELEASE_REF: ${{ github.sha }}
-        run: python .inventory-gate-tool/scripts/release_inventory_preflight.py --from-env
-      - name: Verify saved inventory check
-        env:
-          RPE_INVENTORY_ENABLED: "true"
-          RPE_INVENTORY_PHASE: verify
-          RPE_INVENTORY_RUN: ${{ inputs.inventory_run }}
-          RPE_INVENTORY_RUN_SHA256: ${{ inputs.inventory_run_sha256 }}
-          RPE_INVENTORY_BATCH: ${{ inputs.inventory_batch }}
-          RPE_INVENTORY_EXPECTED_RELEASE_REF: ${{ github.sha }}
-        run: python .inventory-gate-tool/scripts/release_inventory_check.py --from-env
+      - name: Refuse retired verification
+        run: |
+          echo "::error::The saved inventory gate is retired. No inventory was verified."
+          exit 1
 
   ci:
     name: Same-commit CI
@@ -80,7 +45,7 @@ jobs:
   build:
     name: Build Sdist/Wheel, SHA256SUMS & Verify Tag
     needs: [inventory_check, ci]
-    if: ${{ always() && (needs.inventory_check.result == 'skipped' || needs.inventory_check.result == 'success') && needs.ci.result == 'success' }}
+    if: ${{ !cancelled() && needs.inventory_check.result == 'skipped' && needs.ci.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -151,7 +116,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # An optional skipped inventory job is a transitive dependency. Override
+  # The skipped legacy dispatch guard is a transitive dependency. Override
   # implicit success() on every destination, but require a successful build.
   release:
     name: GitHub Release with dist artifacts and SHA256SUMS
